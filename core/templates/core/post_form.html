@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}发帖 · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="box">
+  <h2 style="margin-top:0;">发布新帖</h2>
+  <p class="help" style="margin-bottom: 16px;">新帖默认进入「最新」流；优质分享会被推送到首页精选。</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-row">
+      <label for="{{ form.post_type.id_for_label }}">类型</label>
+      {{ form.post_type }}
+      {{ form.post_type.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.title.id_for_label }}">标题</label>
+      {{ form.title }}
+      {{ form.title.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.url.id_for_label }}">外链 URL（可选）</label>
+      {{ form.url }}
+      {{ form.url.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.body_md.id_for_label }}">正文（支持 Markdown）</label>
+      {{ form.body_md }}
+      {{ form.body_md.errors }}
+    </div>
+    <button type="submit" class="btn">发布到最新流</button>
+  </form>
+</div>
+{% endblock %}

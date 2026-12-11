@@ -1,0 +1,56 @@
+{% load static %}
+<article id="c-{{ comment.pk }}" class="comment-item">
+  {% if comment.is_folded %}
+    <div class="comment-folded">
+      [该条评论已被站长静默折叠]
+      {% if user.is_staff %}
+        <button
+          type="button"
+          class="staff-btn"
+          hx-post="{% url 'staff_toggle_fold' comment.pk %}"
+          hx-target="#c-{{ comment.pk }}"
+          hx-swap="outerHTML"
+        >[取消折叠]</button>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="comment-meta">
+      <a href="{% url 'profile' comment.author.username %}">
+        <img class="px-icon" src="{% static comment.author.pixel_icon_path %}" alt="">
+        <strong>{{ comment.author.username }}</strong>
+      </a>
+      {% if comment.author_id == post.author_id %}
+        <span class="post-tag">楼主</span>
+      {% endif %}
+      {% if comment.reply_to_user %}
+        <span>回复 <a href="{% url 'profile' comment.reply_to_user.username %}">@{{ comment.reply_to_user.username }}</a></span>
+      {% endif %}
+      <span>{{ comment.created_at|timesince }}前</span>
+
+      {% include "partials/helpful_badge.html" with comment=comment post=post %}
+
+      {% if user.is_authenticated %}
+        <button
+          type="button"
+          class="link-btn"
+          hx-get="{% url 'reply_form' comment.pk %}"
+          hx-target="#reply-slot-{{ comment.pk }}"
+          hx-swap="innerHTML"
+        >回复</button>
+      {% endif %}
+
+      {% if user.is_staff %}
+        <button
+          type="button"
+          class="staff-btn"
+          hx-post="{% url 'staff_toggle_fold' comment.pk %}"
+          hx-target="#c-{{ comment.pk }}"
+          hx-swap="outerHTML"
+        >[静默折叠]</button>
+      {% endif %}
+    </div>
+
+    <div class="md-body">{{ comment.body_html }}</div>
+    <div id="reply-slot-{{ comment.pk }}" class="reply-slot"></div>
+  {% endif %}
+</article>

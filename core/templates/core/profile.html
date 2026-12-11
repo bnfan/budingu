@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ member.username }} · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="box">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+    <div>
+      <h2 style="margin:0 0 6px;">
+        <img class="px-icon" src="{% static member.pixel_icon_path %}" alt="">
+        {{ member.username }}
+      </h2>
+      {% if member.working_on %}
+        <p style="margin:0 0 8px;">正在折腾：{{ member.working_on }}</p>
+      {% endif %}
+      <div class="help" style="margin:0;">
+        入谷于 {{ member.date_joined|date:"Y-m-d" }}
+        {% if helpful_count %} · 获「帮了大忙」印章 {{ helpful_count }} 次{% endif %}
+        {% if member.github_url %} · <a href="{{ member.github_url }}" target="_blank" rel="noopener noreferrer"><u>GitHub</u></a>{% endif %}
+        {% if member.blog_url %} · <a href="{{ member.blog_url }}" target="_blank" rel="noopener noreferrer"><u>Blog</u></a>{% endif %}
+      </div>
+    </div>
+    {% if user == member %}
+      <a class="btn btn-ghost" href="{% url 'profile_edit' %}">编辑资料</a>
+    {% endif %}
+  </div>
+
+  <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border);">
+    <div class="help" style="margin:0 0 4px;">公开邀请树溯源</div>
+    <div class="invite-chain">
+      {% for node in invite_chain %}
+        <a href="{% url 'profile' node.username %}">{{ node.username }}</a>{% if not forloop.last %} &rarr; {% endif %}
+      {% endfor %}
+    </div>
+    {% if invitees %}
+      <div class="help" style="margin-top: 8px;">
+        已邀请：
+        {% for child in invitees %}
+          <a href="{% url 'profile' child.username %}"><u>{{ child.username }}</u></a>{% if not forloop.last %}、{% endif %}
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<h3>最近发布</h3>
+{% if recent_posts %}
+  <ul class="post-list">
+    {% for post in recent_posts %}
+      <li class="post-row">
+        <div class="post-main">
+          <span class="post-tag post-tag-{{ post.post_type }}">{{ post.get_post_type_display }}</span>
+          <a href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
+          <span class="help">· {{ post.created_at|date:"Y-m-d" }} · 感谢 {{ post.thanks_count }}</span>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="help">暂无公开发帖。</p>
+{% endif %}
+{% endblock %}

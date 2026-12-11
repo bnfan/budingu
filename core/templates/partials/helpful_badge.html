@@ -1,0 +1,20 @@
+{% load static %}
+<span id="helpful-{{ comment.pk }}">
+  {% if comment.is_helpful %}
+    <span class="helpful-stamp">
+      <img class="px-icon" src="{% static 'icons/stamp.svg' %}" alt="帮了大忙">
+      帮了大忙
+    </span>
+  {% endif %}
+  {% if user.is_authenticated and post.post_type == 'ask' and post.author_id == user.id %}
+    <button
+      type="button"
+      class="link-btn"
+      hx-post="{% url 'toggle_helpful' comment.pk %}"
+      hx-target="#helpful-{{ comment.pk }}"
+      hx-swap="outerHTML"
+    >
+      {% if comment.is_helpful %}[取消印章]{% else %}[帮了大忙]{% endif %}
+    </button>
+  {% endif %}
+</span>

@@ -1,0 +1,94 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}布丁谷 · budingu.com{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'icons/maple-tree.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <script src="{% static 'js/htmx.min.js' %}" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <header class="site-header">
+    <div class="wrap nav">
+      <div class="nav-left">
+        <a class="brand" href="{% url 'home' %}">
+          <img class="brand-logo" src="{% static 'icons/maple-tree.svg' %}" alt="布丁谷枫树">
+          <span>布丁谷</span>
+          <span class="brand-sub">budingu</span>
+        </a>
+        <nav class="nav-links" aria-label="主导航">
+          <a href="{% url 'home' %}" class="{% if feed == 'home' %}active{% endif %}">精选</a>
+          <a href="{% url 'latest' %}" class="{% if feed == 'latest' %}active{% endif %}">最新</a>
+          {% if user.is_authenticated %}
+            <a href="{% url 'bookmarks' %}" class="{% if feed == 'bookmarks' %}active{% endif %}">收藏</a>
+          {% else %}
+            <a href="{% url 'knock' %}">敲门</a>
+          {% endif %}
+        </nav>
+      </div>
+
+      <div class="nav-right">
+        <form class="nav-search" method="get" action="{% url 'latest' %}">
+          <input
+            type="search"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="搜索谷内帖子…"
+            aria-label="搜索谷内帖子"
+          >
+        </form>
+        {% if user.is_authenticated %}
+          <a class="btn btn-sm" href="{% url 'post_create' %}">+ 发帖</a>
+          <a href="{% url 'profile' user.username %}" style="display:inline-flex;align-items:center;gap:5px;font-size:13.5px;">
+            <img class="px-icon" src="{% static user.pixel_icon_path %}" alt="">
+            <span>{{ user.username }}</span>
+          </a>
+          {% if user.is_staff %}
+            <a href="/admin/" style="font-size:13px;color:var(--maple);">后台</a>
+          {% endif %}
+          <form class="inline-form" method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="link-btn" style="font-size:13px;">退出</button>
+          </form>
+        {% else %}
+          <a class="btn btn-ghost btn-sm" href="{% url 'login' %}">登录</a>
+          <a class="btn btn-sm" href="{% url 'knock' %}">敲门入谷</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <div class="layout">
+      <section class="main-col">
+        {% block content %}{% endblock %}
+      </section>
+      <aside class="side-col">
+        {% include "partials/sidebar.html" %}
+      </aside>
+    </div>
+  </main>
+
+  <footer class="wrap site-footer">
+    <span>
+      <img class="px-icon" src="{% static 'icons/maple-tree.svg' %}" alt="">
+      布丁谷 budingu.com · 极简开发者小社区（Django + SQLite + HTMX）
+    </span>
+    <span>
+      <a href="{% url 'home' %}">首页精选</a> ·
+      <a href="{% url 'latest' %}">全部最新</a> ·
+      <a href="{% url 'knock' %}">敲门申请</a>
+    </span>
+  </footer>
+</body>
+</html>

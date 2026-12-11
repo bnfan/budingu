@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}邀请码管理 · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="box">
+  <h2 style="margin-top:0;">邀请新朋友入谷</h2>
+  <p class="help">
+    你当前剩余 <strong>{{ user.invite_quota }}</strong> 枚邀请额度。你的名字会永久显示在受邀人的公开邀请树上，请优先邀请乐于分享的同行。
+  </p>
+  {% if user.invite_quota > 0 %}
+    <form method="post" style="margin-top: 12px; display:flex; gap:8px; flex-wrap:wrap;">
+      {% csrf_token %}
+      <input type="text" name="note" placeholder="可选备注（例如：发给小王）" style="flex:1; min-width:200px;">
+      <button type="submit" class="btn">生成一枚邀请码</button>
+    </form>
+  {% endif %}
+</div>
+
+<h3>我发放的邀请码</h3>
+{% if user_invites %}
+  <ul class="post-list">
+    {% for inv in user_invites %}
+      <li class="post-row">
+        <div class="post-main">
+          <code>{{ inv.code }}</code>
+          {% if inv.used_by %}
+            · 已被 <a href="{% url 'profile' inv.used_by.username %}"><u>{{ inv.used_by.username }}</u></a> 使用
+          {% elif inv.is_valid %}
+            · 有效（有效期至 {{ inv.expires_at|date:"Y-m-d" }}）
+            · <a href="{% url 'register' %}?code={{ inv.code }}"><u>注册直链</u></a>
+          {% else %}
+            · 已过期
+          {% endif %}
+          {% if inv.note %}<span class="help"> · {{ inv.note }}</span>{% endif %}
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="help">你还没有生成过邀请码。</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,2 @@
+{% include "partials/comment_item.html" with comment=comment post=post is_reply=True %}
+<div id="reply-slot-{{ target.pk }}" class="reply-slot" hx-swap-oob="true"></div>

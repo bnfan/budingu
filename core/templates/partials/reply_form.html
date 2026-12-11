@@ -1,0 +1,24 @@
+<form
+  class="box"
+  style="padding: 10px; margin: 6px 0;"
+  hx-post="{% url 'create_reply' target.pk %}"
+  hx-target="#replies-{{ root.pk }}"
+  hx-swap="beforeend"
+>
+  {% csrf_token %}
+  <div class="help" style="margin: 0 0 6px;">
+    回复 <strong>{{ target.author.username }}</strong>（归入当前楼层，不产生三级嵌套）：
+  </div>
+  {{ form.body_md }}
+  {% if form.body_md.errors %}
+    <ul class="errorlist">{% for e in form.body_md.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% endif %}
+  <div style="margin-top: 8px; display: flex; gap: 8px;">
+    <button type="submit" class="btn">发送回复</button>
+    <button
+      type="button"
+      class="btn btn-ghost"
+      onclick="document.getElementById('reply-slot-{{ target.pk }}').innerHTML=''"
+    >取消</button>
+  </div>
+</form>

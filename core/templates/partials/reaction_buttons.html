@@ -1,0 +1,47 @@
+{% load static %}
+<span id="reactions-{{ post.pk }}" class="reactions">
+  {% if user.is_authenticated %}
+    <button
+      type="button"
+      class="react-btn {% if post.user_thanked %}active{% endif %}"
+      hx-post="{% url 'toggle_reaction' post.pk 'thank' %}"
+      hx-vals='{"compact": "{% if compact %}1{% else %}0{% endif %}"}'
+      hx-target="#reactions-{{ post.pk }}"
+      hx-swap="outerHTML"
+      title="感谢分享"
+    >
+      {% if post.user_thanked %}
+        <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="已感谢">
+      {% else %}
+        <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="感谢">
+      {% endif %}
+      <span>{% if not compact %}感谢 {% endif %}{{ post.thanks_count }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="react-btn {% if post.user_bookmarked %}bookmarked{% endif %}"
+      hx-post="{% url 'toggle_reaction' post.pk 'bookmark' %}"
+      hx-vals='{"compact": "{% if compact %}1{% else %}0{% endif %}"}'
+      hx-target="#reactions-{{ post.pk }}"
+      hx-swap="outerHTML"
+      title="收藏"
+    >
+      {% if post.user_bookmarked %}
+        <img class="px-icon" src="{% static 'icons/bookmark-lit.svg' %}" alt="已收藏">
+      {% else %}
+        <img class="px-icon" src="{% static 'icons/bookmark.svg' %}" alt="收藏">
+      {% endif %}
+      <span>{% if not compact %}收藏 {% endif %}{{ post.bookmark_count }}</span>
+    </button>
+  {% else %}
+    <a class="react-btn" href="{% url 'login' %}?next={{ request.path }}" title="登录后感谢">
+      <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="感谢">
+      <span>{{ post.thanks_count }}</span>
+    </a>
+    <a class="react-btn" href="{% url 'login' %}?next={{ request.path }}" title="登录后收藏">
+      <img class="px-icon" src="{% static 'icons/bookmark.svg' %}" alt="收藏">
+      <span>{{ post.bookmark_count }}</span>
+    </a>
+  {% endif %}
+</span>

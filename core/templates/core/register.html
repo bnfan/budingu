@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}邀请码注册 · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="box">
+  <h2 style="margin-top:0;">凭邀请码入谷</h2>
+  <p class="help" style="margin-bottom: 16px;">
+    还没有邀请码？可以先提交一份 <a href="{% url 'knock' %}"><u>敲门申请</u></a>。
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-row">
+      <label for="{{ form.invite_code.id_for_label }}">邀请码</label>
+      {{ form.invite_code }}
+      {{ form.invite_code.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.username.id_for_label }}">用户名</label>
+      {{ form.username }}
+      {{ form.username.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.email.id_for_label }}">邮箱</label>
+      {{ form.email }}
+      {{ form.email.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.password1.id_for_label }}">密码</label>
+      {{ form.password1 }}
+      {{ form.password1.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.password2.id_for_label }}">确认密码</label>
+      {{ form.password2 }}
+      {{ form.password2.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.pixel_icon.id_for_label }}">16×16 像素信物</label>
+      {{ form.pixel_icon }}
+      <div class="icon-picker">
+        {% for key, label in pixel_icons %}
+          <span class="icon-chip">
+            <img class="px-icon" src="{% static 'icons/'|add:key|add:'.svg' %}" alt="{{ label }}">
+            {{ label }}
+          </span>
+        {% endfor %}
+      </div>
+      {{ form.pixel_icon.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.working_on.id_for_label }}">最近在折腾（一句话）</label>
+      {{ form.working_on }}
+      {{ form.working_on.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.github_url.id_for_label }}">GitHub 主页（可选）</label>
+      {{ form.github_url }}
+      {{ form.github_url.errors }}
+    </div>
+    <button type="submit" class="btn">完成注册</button>
+  </form>
+</div>
+{% endblock %}

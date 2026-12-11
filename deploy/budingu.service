@@ -1,0 +1,22 @@
+[Unit]
+Description=Budingu Django App (Gunicorn)
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/budingu
+Environment="DJANGO_DEBUG=0"
+Environment="DJANGO_SECRET_KEY=replace-with-strong-random-secret"
+Environment="DJANGO_ALLOWED_HOSTS=budingu.com,www.budingu.com"
+Environment="DJANGO_CSRF_TRUSTED_ORIGINS=https://budingu.com,https://www.budingu.com"
+ExecStart=/srv/budingu/.venv/bin/gunicorn config.wsgi:application \
+    --bind 127.0.0.1:8000 \
+    --workers 3 \
+    --timeout 30 \
+    --access-logfile -
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

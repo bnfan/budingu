@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ post.title }} · 布丁谷{% endblock %}
+
+{% block content %}
+<article class="card card-pad">
+  <div class="post-header">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+      <span class="post-tag post-tag-{{ post.post_type }}">{{ post.get_post_type_display }}</span>
+      {% if post.is_draft %}<span class="post-tag">草稿预览</span>{% endif %}
+      {% include "partials/staff_post_toggle.html" with post=post %}
+    </div>
+
+    <h1>
+      {% if post.url %}
+        <a href="{{ post.url }}" target="_blank" rel="noopener noreferrer">{{ post.title }}</a>
+        <span class="post-domain">({{ post.domain }})</span>
+      {% else %}
+        {{ post.title }}
+      {% endif %}
+    </h1>
+
+    <div class="post-meta">
+      <a href="{% url 'profile' post.author.username %}" style="display:inline-flex;align-items:center;gap:5px;">
+        <img class="px-icon" src="{% static post.author.pixel_icon_path %}" alt="">
+        <strong>{{ post.author.username }}</strong>
+      </a>
+      {% if post.author.working_on %}
+        <span class="meta-dot">·</span>
+        <span>{{ post.author.working_on }}</span>
+      {% endif %}
+      <span class="meta-dot">·</span>
+      <span>{{ post.created_at|date:"Y-m-d H:i" }}</span>
+      <span style="margin-left:auto;">
+        {% include "partials/reaction_buttons.html" with post=post compact=False %}
+      </span>
+    </div>
+  </div>
+
+  {% if post.body_md %}
+    <div class="md-body">{{ post.body_html }}</div>
+  {% else %}
+    <p class="help" style="margin:0;">外链分享：<a href="{{ post.url }}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);text-decoration:underline;">{{ post.url }}</a></p>
+  {% endif %}
+</article>
+
+<section id="comments" class="card comments-card">
+  <div class="card-head">
+    <strong style="font-size:14px;">讨论区（{{ top_comments|length }} 条主评）</strong>
+    <span class="help" style="margin:0;">主评平铺 · 子回复最多两级</span>
+  </div>
+
+  <div>
+    {% for comment in top_comments %}
+      <div class="comment-thread">
+        {% include "partials/comment_item.html" with comment=comment post=post is_reply=False %}
+        <div id="replies-{{ comment.pk }}" class="comment-replies">
+          {% for reply in comment.replies.all %}
+            {% include "partials/comment_item.html" with comment=reply post=post is_reply=True %}
+          {% endfor %}
+        </div>
+      </div>
+    {% empty %}
+      <div class="card-pad">
+        <p class="help" style="margin:0;">还没有人留言，来写下第一条有价值的回复吧。</p>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="card card-pad" style="margin-top: 14px;">
+  {% if user.is_authenticated %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-row" style="margin-bottom: 10px;">
+        <label for="{{ comment_form.body_md.id_for_label }}">发表主评</label>
+        {{ comment_form.body_md }}
+        {{ comment_form.body_md.errors }}
+      </div>
+      <button type="submit" class="btn">提交评论</button>
+    </form>
+  {% else %}
+    <p class="help" style="margin:0;">
+      <a href="{% url 'login' %}?next={{ request.path }}" style="color:var(--maple);"><u>登录</u></a> 后参与讨论，或先来 <a href="{% url 'knock' %}" style="color:var(--maple);"><u>敲门入谷</u></a>。
+    </p>
+  {% endif %}
+</div>
+{% endblock %}

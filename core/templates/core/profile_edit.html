@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}编辑资料 · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="box">
+  <h2 style="margin-top:0;">编辑个人信物与近况</h2>
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-row">
+      <label for="{{ form.pixel_icon.id_for_label }}">16×16 像素信物</label>
+      {{ form.pixel_icon }}
+      <div class="icon-picker">
+        {% for key, label in pixel_icons %}
+          <span class="icon-chip">
+            <img class="px-icon" src="{% static 'icons/'|add:key|add:'.svg' %}" alt="{{ label }}">
+            {{ label }}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="form-row">
+      <label for="{{ form.working_on.id_for_label }}">最近在折腾</label>
+      {{ form.working_on }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.github_url.id_for_label }}">GitHub 主页</label>
+      {{ form.github_url }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.blog_url.id_for_label }}">个人博客</label>
+      {{ form.blog_url }}
+    </div>
+    <button type="submit" class="btn">保存</button>
+    <a class="btn btn-ghost" href="{% url 'profile' user.username %}">返回主页</a>
+  </form>
+</div>
+{% endblock %}

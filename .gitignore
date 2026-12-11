@@ -1,0 +1,20 @@
+# Python & virtualenvs
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Django & SQLite
+db.sqlite3
+db.sqlite3-wal
+db.sqlite3-shm
+staticfiles/
+media/
+
+# Environment & OS
+.env
+.env.local
+.DS_Store
+*.log

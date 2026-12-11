@@ -1,0 +1,9 @@
+dbs:
+  - path: /srv/budingu/db.sqlite3
+    replicas:
+      - type: s3
+        bucket: budingu-sqlite-backup
+        path: db.sqlite3
+        endpoint: https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+        region: auto
+        sync-interval: 1s

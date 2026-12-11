@@ -1,0 +1,14 @@
+[project]
+name = "budingu"
+version = "0.1.0"
+description = "Budingu (布丁谷) — 极简开发者社区 (Django + SQLite + HTMX)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "django>=5.1,<6.0",
+    "django-htmx>=1.21,<2.0",
+    "whitenoise>=6.8,<7.0",
+    "markdown-it-py>=3.0,<4.0",
+    "nh3>=0.2.20,<1.0",
+    "gunicorn>=23.0,<24.0",
+]

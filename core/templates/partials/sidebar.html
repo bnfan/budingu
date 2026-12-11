@@ -1,0 +1,129 @@
+{% load static %}
+
+<!-- 1. Member / Welcome Card -->
+<div class="card card-pad">
+  {% if user.is_authenticated %}
+    <div class="side-user-head">
+      <a href="{% url 'profile' user.username %}" class="author-token">
+        <img src="{% static user.pixel_icon_path %}" alt="{{ user.username }}">
+      </a>
+      <div style="min-width:0;">
+        <div style="font-weight:700;font-size:15px;">
+          <a href="{% url 'profile' user.username %}">{{ user.username }}</a>
+        </div>
+        <div class="help" style="margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          {{ user.working_on|default:"去个人资料写一句正在折腾的事" }}
+        </div>
+      </div>
+    </div>
+
+    <div class="side-stats-grid">
+      <a class="stat-cell" href="{% url 'profile' user.username %}">
+        <span class="stat-num">{{ sidebar_user_counts.posts }}</span>
+        <span class="stat-label">发帖</span>
+      </a>
+      <a class="stat-cell" href="{% url 'bookmarks' %}">
+        <span class="stat-num">{{ sidebar_user_counts.bookmarks }}</span>
+        <span class="stat-label">收藏</span>
+      </a>
+      <a class="stat-cell" href="{% url 'invites' %}">
+        <span class="stat-num">{{ sidebar_user_counts.invites }}</span>
+        <span class="stat-label">邀请额度</span>
+      </a>
+    </div>
+
+    <a class="btn btn-block" href="{% url 'post_create' %}">+ 发布新帖</a>
+
+    <div class="side-links">
+      <a href="{% url 'profile_edit' %}">编辑资料</a>
+      <a href="{% url 'invites' %}">发放邀请码</a>
+      {% if user.is_staff %}
+        <a href="/admin/" style="color:var(--maple);">审校后台</a>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="side-user-head">
+      <div class="author-token" style="background:var(--maple-bg);border-color:var(--maple-border);">
+        <img src="{% static 'icons/maple-tree.svg' %}" alt="布丁谷枫树">
+      </div>
+      <div>
+        <div style="font-weight:700;font-size:15px;">欢迎来到布丁谷</div>
+        <div class="help" style="margin:0;">慢一点、实一点的技术谷地</div>
+      </div>
+    </div>
+    <p class="help" style="margin: 0 0 12px; line-height: 1.55;">
+      纯文本极简社区，采用老成员邀请树与「敲门入谷」双轨准入。只留感谢与收藏，无踩无算法焦虑。
+    </p>
+    <div style="display:flex; gap:8px;">
+      <a class="btn" style="flex:1;" href="{% url 'knock' %}">敲门入谷</a>
+      <a class="btn btn-ghost" style="flex:1;" href="{% url 'login' %}">登录</a>
+    </div>
+    <div class="side-links" style="justify-content:center;">
+      <a href="{% url 'register' %}">已有邀请码？直接注册 &rarr;</a>
+    </div>
+  {% endif %}
+</div>
+
+<!-- 2. Board / Category Quick Navigation -->
+<div class="card card-pad">
+  <h3 class="side-title">
+    <span>板块直达</span>
+    <a href="{% url 'latest' %}" style="font-size:12px;font-weight:400;color:var(--muted);">全部 &rarr;</a>
+  </h3>
+  <div class="side-board-grid">
+    <a class="side-board-link" href="{% url 'home' %}">
+      <span>首页精选</span>
+      <span style="font-size:11px;color:var(--maple);">HOT</span>
+    </a>
+    <a class="side-board-link" href="{% url 'latest' %}">
+      <span>全部最新</span>
+      <span style="font-size:11px;color:var(--muted);">NEW</span>
+    </a>
+    {% for key, label in sidebar_post_types %}
+      <a class="side-board-link" href="{% url 'latest' %}?type={{ key }}">
+        <span>{{ label }}</span>
+        <span class="post-tag post-tag-{{ key }}" style="font-size:10px;padding:0 4px;">{{ key }}</span>
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- 3. Community Stats & Recent Members -->
+<div class="card card-pad">
+  <h3 class="side-title">谷内概况</h3>
+  <div class="side-stats-grid" style="margin-top:0;">
+    <div class="stat-cell">
+      <span class="stat-num">{{ sidebar_stats.members }}</span>
+      <span class="stat-label">谷民</span>
+    </div>
+    <div class="stat-cell">
+      <span class="stat-num">{{ sidebar_stats.posts }}</span>
+      <span class="stat-label">主题</span>
+    </div>
+    <div class="stat-cell">
+      <span class="stat-num">{{ sidebar_stats.comments }}</span>
+      <span class="stat-label">回复</span>
+    </div>
+  </div>
+
+  {% if sidebar_recent_members %}
+    <div class="help" style="margin: 10px 0 6px;">最近入谷伙伴</div>
+    <div class="member-chips">
+      {% for m in sidebar_recent_members %}
+        <a class="member-chip" href="{% url 'profile' m.username %}">
+          <img class="px-icon" src="{% static m.pixel_icon_path %}" alt="">
+          <span>{{ m.username }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+
+<!-- 4. Minimal Community Rule Card -->
+<div class="card card-pad">
+  <h3 class="side-title">双流与秩序</h3>
+  <p class="help" style="margin:0;line-height:1.6;">
+    · 新帖默认进入「最新」，精选流按感谢与收藏重力排序，拒绝回复顶帖。<br>
+    · 讨论最多两级嵌套；Ask 帖楼主可给好答案盖上「帮了大忙」印章。
+  </p>
+</div>

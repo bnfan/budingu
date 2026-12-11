@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}敲门入谷 · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="box">
+  <h2 style="margin-top:0;">敲门申请</h2>
+  <p class="help" style="margin-bottom: 16px;">
+    没有老成员邀请码也没关系。留下你的 GitHub 或个人博客，用两句话聊聊你在折腾什么；站长审核通过后会向你的邮箱发放邀请码。
+  </p>
+
+  {% if submitted %}
+    <div style="padding: 12px; background: #ecfdf5; border: 1px solid #a7f3d0; margin-bottom: 14px;">
+      已收到你的敲门申请！请留意邮箱，收到邀请码后可前往 <a href="{% url 'register' %}"><u>邀请码注册</u></a>。
+    </div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-row">
+      <label for="{{ form.email.id_for_label }}">联系邮箱</label>
+      {{ form.email }}
+      {{ form.email.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.handle.id_for_label }}">期望 ID（可选）</label>
+      {{ form.handle }}
+      {{ form.handle.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.profile_url.id_for_label }}">GitHub 或博客链接</label>
+      {{ form.profile_url }}
+      {{ form.profile_url.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.intro.id_for_label }}">两句自我介绍</label>
+      {{ form.intro }}
+      {{ form.intro.errors }}
+    </div>
+    <button type="submit" class="btn">轻敲谷门</button>
+  </form>
+</div>
+{% endblock %}
