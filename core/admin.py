@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils import timezone
 
-from .models import Comment, InviteCode, KnockRequest, Post, Reaction, User
+from .models import Comment, CommentThank, InviteCode, KnockRequest, Post, PostFlag, Reaction, SandboxNote, User
 
 
 @admin.register(User)
@@ -12,13 +12,16 @@ class UserAdmin(BaseUserAdmin):
         "pixel_icon",
         "invited_by",
         "invite_quota",
-        "working_on",
-        "is_staff",
+        "invite_unlocked",
+        "invite_strikes",
+        "invite_revoked",
+        "is_active",
         "date_joined",
     )
-    list_filter = ("is_staff", "is_active", "pixel_icon")
+    list_filter = ("is_staff", "is_active", "invite_unlocked", "invite_revoked", "pixel_icon")
     search_fields = ("username", "email", "working_on", "github_url")
     raw_id_fields = ("invited_by",)
+    actions = ["ban_with_soft_accountability", "revoke_invites", "unfreeze_invites"]
     fieldsets = BaseUserAdmin.fieldsets + (
         (
             "布丁谷资料与邀请树",
@@ -26,14 +29,52 @@ class UserAdmin(BaseUserAdmin):
                 "fields": (
                     "invited_by",
                     "invite_quota",
+                    "invite_unlocked",
+                    "l3_bonus_granted",
+                    "invite_rewarded_inviter",
+                    "invite_strikes",
+                    "invite_frozen_until",
+                    "last_invite_refill_at",
+                    "invite_revoked",
                     "pixel_icon",
                     "working_on",
                     "github_url",
                     "blog_url",
+                    "showcase_name",
+                    "showcase_tagline",
+                    "showcase_url",
                 )
             },
         ),
     )
+
+    @admin.action(description="封禁违规账号（入谷 30 天内违规触发邀请人 30 天自动冷静期）")
+    def ban_with_soft_accountability(self, request, queryset):
+        notes = []
+        for target in queryset.exclude(is_superuser=True).exclude(pk=request.user.pk):
+            notes.append(target.ban_with_soft_accountability())
+        if notes:
+            self.message_user(request, " | ".join(notes), level=messages.WARNING)
+        else:
+            self.message_user(request, "没有可封禁的非管理员账号。", level=messages.INFO)
+
+    @admin.action(description="收回邀请权（恶意放水 / 倒卖邀请码）")
+    def revoke_invites(self, request, queryset):
+        now = timezone.now()
+        targets = queryset.exclude(is_superuser=True).exclude(pk=request.user.pk)
+        updated = targets.update(invite_revoked=True, invite_quota=0)
+        InviteCode.objects.filter(created_by__in=targets, used_by__isnull=True, expires_at__gt=now).update(
+            expires_at=now
+        )
+        self.message_user(request, f"已收回 {updated} 位成员的邀请权限。", level=messages.WARNING)
+
+    @admin.action(description="解除邀请冷静期 / 恢复邀请权")
+    def unfreeze_invites(self, request, queryset):
+        updated = queryset.filter(is_active=True).update(
+            invite_revoked=False,
+            invite_frozen_until=None,
+        )
+        self.message_user(request, f"已为 {updated} 位成员恢复邀请功能。", level=messages.SUCCESS)
 
 
 @admin.register(InviteCode)
@@ -118,31 +159,34 @@ class PostAdmin(admin.ModelAdmin):
         "post_type",
         "author",
         "is_draft",
-        "is_promoted",
         "thanks_count",
         "bookmark_count",
+        "flags_count",
+        "flag_exempt",
         "created_at",
     )
-    list_filter = ("is_draft", "is_promoted", "post_type", "created_at")
-    list_editable = ("is_draft", "is_promoted")
+    list_filter = ("is_draft", "flag_exempt", "post_type", "created_at")
+    list_editable = ("is_draft", "flag_exempt")
     search_fields = ("title", "url", "body_md", "author__username")
     raw_id_fields = ("author",)
-    actions = ["publish_and_promote", "publish_to_latest", "demote_from_home"]
+    actions = ["publish_drafts", "exempt_from_auto_filter"]
 
-    @admin.action(description="发布草稿并推上首页（is_draft=False, is_promoted=True）")
-    def publish_and_promote(self, request, queryset):
-        updated = queryset.update(is_draft=False, is_promoted=True)
-        self.message_user(request, f"已发布并推上首页：{updated} 篇帖子。", level=messages.SUCCESS)
-
-    @admin.action(description="仅发布到最新流（is_draft=False）")
-    def publish_to_latest(self, request, queryset):
+    @admin.action(description="发布草稿（is_draft=False）")
+    def publish_drafts(self, request, queryset):
         updated = queryset.update(is_draft=False)
-        self.message_user(request, f"已发布到最新流：{updated} 篇帖子。", level=messages.SUCCESS)
+        self.message_user(request, f"已发布：{updated} 篇帖子。", level=messages.SUCCESS)
 
-    @admin.action(description="撤下首页精选（is_promoted=False）")
-    def demote_from_home(self, request, queryset):
-        updated = queryset.update(is_promoted=False)
-        self.message_user(request, f"已撤下首页：{updated} 篇帖子。", level=messages.INFO)
+    @admin.action(description="免除自动过滤降权/隐藏（flag_exempt=True）")
+    def exempt_from_auto_filter(self, request, queryset):
+        updated = queryset.update(flag_exempt=True)
+        self.message_user(request, f"已为 {updated} 篇帖子恢复正常展示。", level=messages.INFO)
+
+
+@admin.register(PostFlag)
+class PostFlagAdmin(admin.ModelAdmin):
+    list_display = ("post", "user", "created_at")
+    list_filter = ("created_at",)
+    raw_id_fields = ("post", "user")
 
 
 @admin.register(Comment)
@@ -152,6 +196,7 @@ class CommentAdmin(admin.ModelAdmin):
         "post",
         "author",
         "parent",
+        "thanks_count",
         "is_helpful",
         "is_folded",
         "created_at",
@@ -171,3 +216,28 @@ class ReactionAdmin(admin.ModelAdmin):
     list_display = ("user", "post", "kind", "created_at")
     list_filter = ("kind", "created_at")
     raw_id_fields = ("user", "post")
+
+
+@admin.register(CommentThank)
+class CommentThankAdmin(admin.ModelAdmin):
+    list_display = ("user", "comment", "created_at")
+    list_filter = ("created_at",)
+    raw_id_fields = ("user", "comment")
+
+
+@admin.register(SandboxNote)
+class SandboxNoteAdmin(admin.ModelAdmin):
+    list_display = ("short_preview", "author", "thanks_count", "created_at")
+    list_filter = ("created_at",)
+    search_fields = ("title", "body_md", "author__username")
+    raw_id_fields = ("author",)
+    actions = ["purge_expired_notes"]
+
+    @admin.display(description="黑板内容")
+    def short_preview(self, obj: SandboxNote) -> str:
+        return obj.title or obj.body_md[:50]
+
+    @admin.action(description="立即清理超过 24 小时的沙盒内容")
+    def purge_expired_notes(self, request, queryset):
+        deleted = SandboxNote.purge_expired()
+        self.message_user(request, f"已清理 {deleted} 条过期沙盒留言。", level=messages.SUCCESS)

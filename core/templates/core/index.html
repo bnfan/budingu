@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}
-  {% if feed == 'latest' %}最新流{% elif feed == 'bookmarks' %}我的收藏{% else %}首页精选{% endif %} · 布丁谷
+  {% if feed == 'show' %}展示{% elif feed == 'exp' %}经验{% elif feed == 'ask' %}问答{% elif feed == 'bookmarks' %}我的收藏{% elif feed == 'latest' %}最新{% else %}首页{% endif %} · 布丁谷
 {% endblock %}
 
 {% block content %}
@@ -16,23 +16,29 @@
           href="{% if feed == 'latest' %}{% url 'latest' %}{% else %}{% url 'home' %}{% endif %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}"
           class="cat-pill {% if not active_type %}active{% endif %}"
         >全部</a>
-        {% for key, label in post_types %}
-          <a
-            href="?type={{ key }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}"
-            class="cat-pill {% if active_type == key %}active{% endif %}"
-          >{{ label }}</a>
-        {% endfor %}
+        <a
+          href="{% if feed == 'latest' %}{% url 'latest' %}?type=show{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% else %}{% url 'feed_show' %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}{% endif %}"
+          class="cat-pill {% if active_type == 'show' %}active{% endif %}"
+        >展示</a>
+        <a
+          href="{% if feed == 'latest' %}{% url 'latest' %}?type=exp{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% else %}{% url 'feed_exp' %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}{% endif %}"
+          class="cat-pill {% if active_type == 'exp' %}active{% endif %}"
+        >经验</a>
+        <a
+          href="{% if feed == 'latest' %}{% url 'latest' %}?type=ask{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% else %}{% url 'feed_ask' %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}{% endif %}"
+          class="cat-pill {% if active_type == 'ask' %}active{% endif %}"
+        >问答</a>
       {% endif %}
     </div>
 
     <div class="stream-switch">
       {% if search_query %}
         <span>搜索 “{{ search_query }}”</span>
-        <a href="{% url 'latest' %}" style="color:var(--maple);">[清除]</a>
+        <a href="{{ request.path }}" style="color:var(--maple);">[清除]</a>
       {% elif feed != 'bookmarks' %}
-        <a href="{% url 'home' %}{% if active_type %}?type={{ active_type }}{% endif %}" class="{% if feed == 'home' %}active{% endif %}">精选排序</a>
+        <a href="{{ request.path }}?sort=hot{% if feed == 'latest' and active_type %}&type={{ active_type }}{% endif %}" class="{% if active_sort == 'hot' %}active{% endif %}">热度</a>
         <span class="meta-dot">·</span>
-        <a href="{% url 'latest' %}{% if active_type %}?type={{ active_type }}{% endif %}" class="{% if feed == 'latest' %}active{% endif %}">最新发布</a>
+        <a href="{{ request.path }}?sort=latest{% if feed == 'latest' and active_type %}&type={{ active_type }}{% endif %}" class="{% if active_sort == 'latest' %}active{% endif %}">最新</a>
       {% endif %}
     </div>
   </div>
@@ -47,13 +53,10 @@
 
           <div class="post-main">
             <div class="post-title-line">
+              <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
               {% if post.url %}
-                <a class="post-title" href="{{ post.url }}" target="_blank" rel="noopener noreferrer">{{ post.title }}</a>
                 <span class="post-domain">({{ post.domain }})</span>
-              {% else %}
-                <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
               {% endif %}
-              {% include "partials/staff_post_toggle.html" with post=post %}
             </div>
 
             <div class="post-meta">
@@ -78,13 +81,13 @@
     <nav class="pager">
       <div>
         {% if page_obj.has_previous %}
-          <a href="?page={{ page_obj.previous_page_number }}{% if active_type %}&type={{ active_type }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">&larr; 上一页</a>
+          <a href="?page={{ page_obj.previous_page_number }}{% if active_sort %}&sort={{ active_sort }}{% endif %}{% if feed == 'latest' and active_type %}&type={{ active_type }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">&larr; 上一页</a>
         {% endif %}
       </div>
       <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
       <div>
         {% if page_obj.has_next %}
-          <a href="?page={{ page_obj.next_page_number }}{% if active_type %}&type={{ active_type }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">下一页 &rarr;</a>
+          <a href="?page={{ page_obj.next_page_number }}{% if active_sort %}&sort={{ active_sort }}{% endif %}{% if feed == 'latest' and active_type %}&type={{ active_type }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">下一页 &rarr;</a>
         {% endif %}
       </div>
     </nav>
@@ -92,12 +95,10 @@
     <div class="card-pad">
       {% if search_query %}
         <p class="help" style="margin:0;">没有找到包含 “{{ search_query }}” 的帖子。</p>
-      {% elif feed == 'home' %}
-        <p class="help" style="margin:0;">精选流暂时还没有内容。去 <a href="{% url 'latest' %}" style="color:var(--maple);"><u>最新流</u></a> 看看，或登录后台审校草稿。</p>
       {% elif feed == 'bookmarks' %}
         <p class="help" style="margin:0;">你还没有收藏任何帖子。</p>
       {% else %}
-        <p class="help" style="margin:0;">还没有帖子，来做第一个发帖的人吧。</p>
+        <p class="help" style="margin:0;">当前主题暂时还没有帖子，来做第一个发帖的人吧。</p>
       {% endif %}
     </div>
   {% endif %}

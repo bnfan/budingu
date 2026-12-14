@@ -5,7 +5,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}布丁谷 · budingu.com{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="{% static 'icons/maple-tree.svg' %}">
+  <link rel="icon" type="image/svg+xml" href="{% static maple_logo_path %}">
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('budingu-theme'); } catch (e) {}
+      var theme = (saved === 'dark' || saved === 'light')
+        ? saved
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
 </head>
@@ -13,24 +23,23 @@
   <header class="site-header">
     <div class="wrap nav">
       <div class="nav-left">
-        <a class="brand" href="{% url 'home' %}">
-          <img class="brand-logo" src="{% static 'icons/maple-tree.svg' %}" alt="布丁谷枫树">
+        <a class="brand" href="{% url 'home' %}" title="布丁谷 · {{ maple_season_label }}（四季自动换装）">
+          <img class="brand-logo" src="{% static maple_logo_path %}" alt="布丁谷{{ maple_season_label }}">
           <span>布丁谷</span>
-          <span class="brand-sub">budingu</span>
         </a>
         <nav class="nav-links" aria-label="主导航">
-          <a href="{% url 'home' %}" class="{% if feed == 'home' %}active{% endif %}">精选</a>
+          <a href="{% url 'home' %}" class="{% if feed == 'home' or feed == 'show' or feed == 'exp' or feed == 'ask' %}active{% endif %}">首页</a>
+          <span class="nav-sep">·</span>
           <a href="{% url 'latest' %}" class="{% if feed == 'latest' %}active{% endif %}">最新</a>
-          {% if user.is_authenticated %}
-            <a href="{% url 'bookmarks' %}" class="{% if feed == 'bookmarks' %}active{% endif %}">收藏</a>
-          {% else %}
-            <a href="{% url 'knock' %}">敲门</a>
-          {% endif %}
+          <span class="nav-sep">·</span>
+          <a href="{% url 'recent_comments' %}" class="{% if feed == 'comments' %}active{% endif %}">回应</a>
+          <span class="nav-sep">·</span>
+          <a href="{% url 'sandbox' %}" class="{% if feed == 'sandbox' %}active{% endif %}">沙盒</a>
         </nav>
       </div>
 
       <div class="nav-right">
-        <form class="nav-search" method="get" action="{% url 'latest' %}">
+        <form class="nav-search" method="get" action="{% url 'home' %}">
           <input
             type="search"
             name="q"
@@ -39,6 +48,17 @@
             aria-label="搜索谷内帖子"
           >
         </form>
+        <button
+          type="button"
+          class="theme-toggle"
+          id="theme-toggle"
+          title="切换白天 / 黑夜主题"
+          aria-label="切换白天 / 黑夜主题"
+          onclick="var d=document.documentElement;var next=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=next;try{localStorage.setItem('budingu-theme',next);}catch(e){}"
+        >
+          <img class="px-icon icon-moon" src="{% static 'icons/moon.svg' %}" alt="切换到黑夜模式">
+          <img class="px-icon icon-sun" src="{% static 'icons/sun.svg' %}" alt="切换到白天模式">
+        </button>
         {% if user.is_authenticated %}
           <a class="btn btn-sm" href="{% url 'post_create' %}">+ 发帖</a>
           <a href="{% url 'profile' user.username %}" style="display:inline-flex;align-items:center;gap:5px;font-size:13.5px;">
@@ -69,6 +89,7 @@
       </ul>
     {% endif %}
 
+    {% block page_layout %}
     <div class="layout">
       <section class="main-col">
         {% block content %}{% endblock %}
@@ -77,17 +98,17 @@
         {% include "partials/sidebar.html" %}
       </aside>
     </div>
+    {% endblock %}
   </main>
 
   <footer class="wrap site-footer">
     <span>
-      <img class="px-icon" src="{% static 'icons/maple-tree.svg' %}" alt="">
-      布丁谷 budingu.com · 极简开发者小社区（Django + SQLite + HTMX）
+      <img class="px-icon" src="{% static maple_logo_path %}" alt="">
+      布丁谷 budingu.com · AI技术使用交流地
     </span>
     <span>
-      <a href="{% url 'home' %}">首页精选</a> ·
-      <a href="{% url 'latest' %}">全部最新</a> ·
-      <a href="{% url 'knock' %}">敲门申请</a>
+      <a href="{% url 'about' %}">关于</a> ·
+      <a href="{% url 'knock' %}">申请入谷</a>
     </span>
   </footer>
 </body>

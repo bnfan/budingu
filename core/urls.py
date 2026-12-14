@@ -5,16 +5,21 @@ from . import views
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("show/", views.category_feed, {"post_type": "show"}, name="feed_show"),
+    path("exp/", views.category_feed, {"post_type": "exp"}, name="feed_exp"),
+    path("ask/", views.category_feed, {"post_type": "ask"}, name="feed_ask"),
     path("latest/", views.latest, name="latest"),
+    path("comments/", views.recent_comments, name="recent_comments"),
     path("bookmarks/", views.bookmarks, name="bookmarks"),
     path("submit/", views.post_create, name="post_create"),
     path("p/<int:pk>/", views.post_detail, name="post_detail"),
     # HTMX endpoints
     path("p/<int:pk>/react/<str:kind>/", views.toggle_reaction, name="toggle_reaction"),
-    path("p/<int:pk>/toggle-promote/", views.staff_toggle_promote, name="staff_toggle_promote"),
+    path("p/<int:pk>/flag/", views.toggle_post_flag, name="toggle_post_flag"),
     path("c/<int:pk>/reply-form/", views.reply_form, name="reply_form"),
     path("c/<int:pk>/reply/", views.create_reply, name="create_reply"),
     path("c/<int:pk>/helpful/", views.toggle_helpful, name="toggle_helpful"),
+    path("c/<int:pk>/thank/", views.toggle_comment_thank, name="toggle_comment_thank"),
     path("c/<int:pk>/toggle-fold/", views.staff_toggle_fold, name="staff_toggle_fold"),
     # Entry & auth
     path("knock/", views.knock_request, name="knock"),
@@ -27,7 +32,14 @@ urlpatterns = [
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     # Profile & invites
     path("u/<str:username>/", views.profile, name="profile"),
+    path("u/<str:username>/posts/", views.profile_posts, name="profile_posts"),
+    path("u/<str:username>/comments/", views.profile_comments, name="profile_comments"),
     path("settings/profile/", views.profile_edit, name="profile_edit"),
     path("invites/", views.invites, name="invites"),
+    path("tree/", views.invite_tree, name="invite_tree"),
+    path("sandbox/", views.sandbox, name="sandbox"),
+    path("sandbox/<int:pk>/thank/", views.sandbox_thank, name="sandbox_thank"),
+    path("sandbox/<int:pk>/delete/", views.sandbox_delete, name="sandbox_delete"),
+    path("about/", views.about, name="about"),
     path("healthz/", views.healthz, name="healthz"),
 ]

@@ -1,22 +1,34 @@
 {% load static %}
 <span id="reactions-{{ post.pk }}" class="reactions">
   {% if user.is_authenticated %}
-    <button
-      type="button"
-      class="react-btn {% if post.user_thanked %}active{% endif %}"
-      hx-post="{% url 'toggle_reaction' post.pk 'thank' %}"
-      hx-vals='{"compact": "{% if compact %}1{% else %}0{% endif %}"}'
-      hx-target="#reactions-{{ post.pk }}"
-      hx-swap="outerHTML"
-      title="感谢分享"
-    >
-      {% if post.user_thanked %}
-        <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="已感谢">
-      {% else %}
-        <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="感谢">
-      {% endif %}
-      <span>{% if not compact %}感谢 {% endif %}{{ post.thanks_count }}</span>
-    </button>
+    {% if user.can_give_thanks and user.id != post.author_id %}
+      <button
+        type="button"
+        class="react-btn {% if post.user_thanked %}active{% endif %}"
+        hx-post="{% url 'toggle_reaction' post.pk 'thank' %}"
+        hx-vals='{"compact": "{% if compact %}1{% else %}0{% endif %}"}'
+        hx-target="#reactions-{{ post.pk }}"
+        hx-swap="outerHTML"
+        title="递一杯热茶"
+      >
+        {% if post.user_thanked %}
+          <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="已感谢">
+        {% else %}
+          <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="感谢">
+        {% endif %}
+        <span>{% if not compact %}热茶 {% endif %}{{ post.thanks_count }}</span>
+      </button>
+    {% elif user.id == post.author_id %}
+      <span class="react-btn" style="opacity:0.75;cursor:default;" title="不能给自己发布的帖子递热茶">
+        <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="热茶">
+        <span>{% if not compact %}热茶 {% endif %}{{ post.thanks_count }}</span>
+      </span>
+    {% else %}
+      <span class="react-btn" style="opacity:0.6;cursor:not-allowed;" title="新客 24 小时静默期内暂不能递热茶，但可以收藏">
+        <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="热茶">
+        <span>{% if not compact %}热茶 {% endif %}{{ post.thanks_count }}</span>
+      </span>
+    {% endif %}
 
     <button
       type="button"
@@ -35,8 +47,8 @@
       <span>{% if not compact %}收藏 {% endif %}{{ post.bookmark_count }}</span>
     </button>
   {% else %}
-    <a class="react-btn" href="{% url 'login' %}?next={{ request.path }}" title="登录后感谢">
-      <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="感谢">
+    <a class="react-btn" href="{% url 'login' %}?next={{ request.path }}" title="登录后递热茶">
+      <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="热茶">
       <span>{{ post.thanks_count }}</span>
     </a>
     <a class="react-btn" href="{% url 'login' %}?next={{ request.path }}" title="登录后收藏">

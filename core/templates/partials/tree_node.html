@@ -1,0 +1,29 @@
+{% load static %}
+<li class="tree-node">
+  <div class="tree-row" {% if not node.user.is_active %}style="opacity:0.55;"{% endif %}>
+    <a href="{% url 'profile' node.user.username %}" class="tree-member">
+      <img class="px-icon" src="{% static node.user.pixel_icon_path %}" alt="">
+      <strong {% if not node.user.is_active %}style="text-decoration:line-through;color:var(--muted);"{% endif %}>{{ node.user.username }}</strong>
+    </a>
+    {% if not node.user.is_active %}
+      <span class="post-tag" style="color:var(--red);border-color:var(--red-border);background:var(--red-bg);">已封禁</span>
+    {% endif %}
+    {% if node.descendant_count %}
+      <span class="tree-sprout" title="邀请脉络下共 {{ node.descendant_count }} 位谷民">
+        <img class="px-icon" src="{% static 'icons/sprout.svg' %}" alt="" style="width:13px;height:13px;vertical-align:-2px;">
+        +{{ node.descendant_count }}
+      </span>
+    {% endif %}
+    {% if node.user.working_on %}
+      <span class="tree-working">· {{ node.user.working_on }}</span>
+    {% endif %}
+  </div>
+
+  {% if node.children %}
+    <ul class="tree-children">
+      {% for child in node.children %}
+        {% include "partials/tree_node.html" with node=child %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+</li>

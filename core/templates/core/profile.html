@@ -3,61 +3,105 @@
 
 {% block title %}{{ member.username }} · 布丁谷{% endblock %}
 
-{% block content %}
-<div class="box">
-  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
-    <div>
-      <h2 style="margin:0 0 6px;">
-        <img class="px-icon" src="{% static member.pixel_icon_path %}" alt="">
-        {{ member.username }}
-      </h2>
-      {% if member.working_on %}
-        <p style="margin:0 0 8px;">正在折腾：{{ member.working_on }}</p>
+{% block page_layout %}
+<div class="profile-center">
+  <article class="card">
+    <div class="card-head">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="author-token" style="width:32px;height:32px;margin:0;">
+          <img src="{% static member.pixel_icon_path %}" alt="{{ member.username }}" style="width:20px;height:20px;">
+        </span>
+        <strong style="font-size:16.5px;">{{ member.username }}</strong>
+      </div>
+      {% if user == member %}
+        <a class="btn btn-ghost btn-sm" href="{% url 'profile_edit' %}">编辑资料</a>
       {% endif %}
-      <div class="help" style="margin:0;">
-        入谷于 {{ member.date_joined|date:"Y-m-d" }}
-        {% if helpful_count %} · 获「帮了大忙」印章 {{ helpful_count }} 次{% endif %}
-        {% if member.github_url %} · <a href="{{ member.github_url }}" target="_blank" rel="noopener noreferrer"><u>GitHub</u></a>{% endif %}
-        {% if member.blog_url %} · <a href="{{ member.blog_url }}" target="_blank" rel="noopener noreferrer"><u>Blog</u></a>{% endif %}
-      </div>
     </div>
-    {% if user == member %}
-      <a class="btn btn-ghost" href="{% url 'profile_edit' %}">编辑资料</a>
-    {% endif %}
-  </div>
 
-  <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border);">
-    <div class="help" style="margin:0 0 4px;">公开邀请树溯源</div>
-    <div class="invite-chain">
-      {% for node in invite_chain %}
-        <a href="{% url 'profile' node.username %}">{{ node.username }}</a>{% if not forloop.last %} &rarr; {% endif %}
-      {% endfor %}
-    </div>
-    {% if invitees %}
-      <div class="help" style="margin-top: 8px;">
-        已邀请：
-        {% for child in invitees %}
-          <a href="{% url 'profile' child.username %}"><u>{{ child.username }}</u></a>{% if not forloop.last %}、{% endif %}
-        {% endfor %}
-      </div>
-    {% endif %}
-  </div>
-</div>
-
-<h3>最近发布</h3>
-{% if recent_posts %}
-  <ul class="post-list">
-    {% for post in recent_posts %}
-      <li class="post-row">
-        <div class="post-main">
-          <span class="post-tag post-tag-{{ post.post_type }}">{{ post.get_post_type_display }}</span>
-          <a href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
-          <span class="help">· {{ post.created_at|date:"Y-m-d" }} · 感谢 {{ post.thanks_count }}</span>
+    <div class="card-pad">
+      <dl class="hn-profile-dl">
+        <div class="hn-profile-row">
+          <dt>会员类型</dt>
+          <dd style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            {% if member.staff_role_label %}
+              <span class="post-tag post-tag-show">{{ member.staff_role_label }}</span>
+            {% endif %}
+            <span class="post-tag">{{ member.member_tier_label }}</span>
+          </dd>
         </div>
-      </li>
-    {% endfor %}
-  </ul>
-{% else %}
-  <p class="help">暂无公开发帖。</p>
-{% endif %}
+
+        <div class="hn-profile-row">
+          <dt>入谷时间</dt>
+          <dd>{{ member.date_joined|date:"Y-m-d" }}</dd>
+        </div>
+
+        <div class="hn-profile-row">
+          <dt>热茶往来</dt>
+          <dd style="display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);">
+            <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="">
+            <span>收到 <strong>{{ total_thanks }}</strong></span>
+            <span class="meta-dot">·</span>
+            <span>送出 <strong>{{ given_thanks }}</strong></span>
+          </dd>
+        </div>
+
+        {% if member.invited_by %}
+          <div class="hn-profile-row">
+            <dt>邀请人</dt>
+            <dd><a href="{% url 'profile' member.invited_by.username %}" style="text-decoration:underline;">{{ member.invited_by.username }}</a></dd>
+          </div>
+        {% endif %}
+
+        {% if member.working_on %}
+          <div class="hn-profile-row">
+            <dt>最近折腾</dt>
+            <dd>{{ member.working_on }}</dd>
+          </div>
+        {% endif %}
+
+        {% if member.can_showcase_project and member.showcase_name %}
+          <div class="hn-profile-row">
+            <dt>我的作品</dt>
+            <dd>
+              <div class="showcase-card">
+                {% if member.showcase_url %}
+                  <a href="{{ member.showcase_url }}" target="_blank" rel="noopener noreferrer" style="font-weight:600;text-decoration:underline;">{{ member.showcase_name }}</a>
+                {% else %}
+                  <strong>{{ member.showcase_name }}</strong>
+                {% endif %}
+                {% if member.showcase_tagline %}
+                  <div class="help" style="margin:2px 0 0;">{{ member.showcase_tagline }}</div>
+                {% endif %}
+              </div>
+            </dd>
+          </div>
+        {% endif %}
+
+        {% if member.github_url or member.blog_url %}
+          <div class="hn-profile-row">
+            <dt>主页外链</dt>
+            <dd>
+              {% if member.github_url %}
+                <a href="{{ member.github_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">GitHub</a>
+              {% endif %}
+              {% if member.github_url and member.blog_url %}<span class="meta-dot" style="margin:0 6px;">·</span>{% endif %}
+              {% if member.blog_url %}
+                <a href="{{ member.blog_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">个人博客</a>
+              {% endif %}
+            </dd>
+          </div>
+        {% endif %}
+
+        <div class="hn-profile-row hn-profile-links">
+          <dt>发布内容</dt>
+          <dd>
+            <a href="{% url 'profile_posts' member.username %}" style="text-decoration:underline;">帖子（{{ posts_count }}）</a>
+            <span class="meta-dot" style="margin:0 8px;">·</span>
+            <a href="{% url 'profile_comments' member.username %}" style="text-decoration:underline;">回应（{{ comments_count }}）</a>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </article>
+</div>
 {% endblock %}

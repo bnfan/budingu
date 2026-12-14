@@ -5,16 +5,26 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
 
 # Django & SQLite
-db.sqlite3
-db.sqlite3-wal
-db.sqlite3-shm
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+db.sqlite3*
 staticfiles/
 media/
 
-# Environment & OS
+# Environment & secrets
 .env
-.env.local
+.env.*
+!.env.example
+
+# OS & editors
 .DS_Store
+.idea/
+.vscode/
 *.log

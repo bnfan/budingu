@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ member.username }} 发布的帖子 · 布丁谷{% endblock %}
+
+{% block page_layout %}
+<div class="profile-center" style="max-width:760px;">
+  <div class="card">
+    <div class="card-head">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <img class="px-icon" src="{% static member.pixel_icon_path %}" alt="">
+        <strong style="font-size:15px;">{{ member.username }} 发布的帖子</strong>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'profile' member.username %}">&larr; 返回资料卡</a>
+    </div>
+
+    {% if page_obj.object_list %}
+      <ul class="post-list">
+        {% for post in page_obj %}
+          <li class="post-row">
+            <div class="post-main">
+              <div class="post-title-line">
+                <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
+                {% if post.url %}<span class="post-domain">({{ post.domain }})</span>{% endif %}
+              </div>
+              <div class="post-meta">
+                <span class="post-tag post-tag-{{ post.post_type }}">{{ post.get_post_type_display }}</span>
+                <span>{{ post.created_at|date:"Y-m-d" }}</span>
+                <span class="meta-dot">·</span>
+                {% include "partials/reaction_buttons.html" with post=post compact=True %}
+              </div>
+            </div>
+            <a
+              class="reply-badge {% if post.visible_comment_count %}has-replies{% endif %}"
+              href="{% url 'post_detail' post.pk %}#comments"
+            >{{ post.visible_comment_count }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <nav class="pager">
+        <div>{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">&larr; 上一页</a>{% endif %}</div>
+        <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
+        <div>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">下一页 &rarr;</a>{% endif %}</div>
+      </nav>
+    {% else %}
+      <div class="card-pad">
+        <p class="help" style="margin:0;">暂无公开发布的帖子。</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

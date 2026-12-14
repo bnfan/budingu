@@ -1,0 +1,15 @@
+{% if user.is_authenticated and user.can_flag_posts and post.author_id != user.id %}
+<span id="post-flag-{{ post.pk }}">
+  <button
+    type="button"
+    class="link-btn"
+    style="font-size:12px;"
+    hx-post="{% url 'toggle_post_flag' post.pk %}"
+    hx-target="#post-flag-{{ post.pk }}"
+    hx-swap="outerHTML"
+    title="若属于广告、营销或纯 AI 灌水可标记；多人标记将自动降权/过滤（不公开计数）"
+  >
+    {% if user_flagged %}[已标记]{% else %}[标记]{% endif %}
+  </button>
+</span>
+{% endif %}

@@ -1,9 +1,12 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Prefetch, Q
+from django.db.models import Count, F, Max, Prefetch, Q
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -15,8 +18,43 @@ from .forms import (
     KnockRequestForm,
     PostForm,
     ProfileEditForm,
+    SandboxNoteForm,
 )
-from .models import Comment, InviteCode, PIXEL_ICON_CHOICES, Post, Reaction, User
+from .models import (
+    Comment,
+    CommentThank,
+    InviteCode,
+    KnockRequest,
+    PIXEL_ICON_CHOICES,
+    Post,
+    PostFlag,
+    Reaction,
+    SandboxNote,
+    SandboxThank,
+    User,
+    normalize_email_address,
+)
+
+
+def _get_client_ip(request) -> str | None:
+    xff = (request.META.get("HTTP_X_FORWARDED_FOR") or "").strip()
+    if xff:
+        return xff.split(",")[0].strip() or None
+    return (request.META.get("REMOTE_ADDR") or "").strip() or None
+
+
+def _comment_rate_limit_error(user) -> str | None:
+    """Invisible anti-flood valve on comments/replies (staff exempt)."""
+    if user.is_staff or user.is_superuser:
+        return None
+    now = timezone.now()
+    per_min = getattr(settings, "COMMENT_RATE_PER_MINUTE", 2)
+    per_hour = getattr(settings, "COMMENT_RATE_PER_HOUR", 20)
+    if Comment.objects.filter(author=user, created_at__gte=now - timedelta(minutes=1)).count() >= per_min:
+        return "回复过于频繁，请稍等一分钟后再继续发言。"
+    if Comment.objects.filter(author=user, created_at__gte=now - timedelta(hours=1)).count() >= per_hour:
+        return "过去一小时内回复次数已达上限，请休息片刻后再继续讨论。"
+    return None
 
 
 def _attach_user_reactions(posts, user):
@@ -40,29 +78,37 @@ def _attach_user_reactions(posts, user):
 
 
 def _base_post_queryset():
+    hide_threshold = getattr(settings, "FLAG_HIDE_THRESHOLD", 3)
     return (
         Post.objects.filter(is_draft=False)
+        .filter(Q(flag_exempt=True) | Q(flags_count__lt=hide_threshold))
         .select_related("author")
         .annotate(visible_comment_count=Count("comments", filter=Q(comments__is_folded=False)))
     )
 
 
-def home(request):
-    """Promoted homepage feed ranked by gravity formula."""
-    post_type = request.GET.get("type", "").strip()
+def _render_feed(request, *, feed: str, active_type: str = "", default_sort: str = "hot"):
+    """Shared feed renderer for 首页 (all), 展示/经验/问答 (topic), and 最新."""
+    sort = request.GET.get("sort", default_sort).strip()
+    if sort not in ("hot", "latest"):
+        sort = default_sort
     q = request.GET.get("q", "").strip()
-    qs = _base_post_queryset().filter(is_promoted=True)
-    if post_type in dict(Post.POST_TYPE_CHOICES):
-        qs = qs.filter(post_type=post_type)
+
+    qs = _base_post_queryset()
+    if active_type in dict(Post.POST_TYPE_CHOICES):
+        qs = qs.filter(post_type=active_type)
     if q:
         qs = qs.filter(Q(title__icontains=q) | Q(body_md__icontains=q))
 
-    # Pull recent candidate pool and sort by exact gravity score in Python (SQLite-portable & fast).
-    candidates = list(qs.order_by("-created_at")[:300])
-    now = timezone.now()
-    candidates.sort(key=lambda p: p.gravity_score(now), reverse=True)
+    if sort == "latest":
+        items = qs.order_by("-created_at")
+    else:
+        # Rank recent candidates by gravity score (SQLite-portable & fast).
+        items = list(qs.order_by("-created_at")[:300])
+        now = timezone.now()
+        items.sort(key=lambda p: p.gravity_score(now), reverse=True)
 
-    paginator = Paginator(candidates, 30)
+    paginator = Paginator(items, 30)
     page_obj = paginator.get_page(request.GET.get("page"))
     _attach_user_reactions(page_obj.object_list, request.user)
 
@@ -70,38 +116,34 @@ def home(request):
         request,
         "core/index.html",
         {
-            "feed": "home",
-            "active_type": post_type,
+            "feed": feed,
+            "active_type": active_type,
+            "active_sort": sort,
             "post_types": Post.POST_TYPE_CHOICES,
             "page_obj": page_obj,
         },
     )
+
+
+def home(request):
+    """首页：全部（展示 · 经验 · 问答）帖子的综合信息流。"""
+    post_type = request.GET.get("type", "").strip()
+    if post_type not in dict(Post.POST_TYPE_CHOICES):
+        post_type = ""
+    return _render_feed(request, feed="home", active_type=post_type, default_sort="hot")
+
+
+def category_feed(request, post_type: str):
+    """主题分类信息流：展示 (/show/)、经验 (/exp/)、问答 (/ask/)。"""
+    return _render_feed(request, feed=post_type, active_type=post_type, default_sort="hot")
 
 
 def latest(request):
-    """Unfiltered chronological latest feed (all published posts)."""
+    """最新流：按发布时间倒序平铺全部已发布帖子。"""
     post_type = request.GET.get("type", "").strip()
-    q = request.GET.get("q", "").strip()
-    qs = _base_post_queryset().order_by("-created_at")
-    if post_type in dict(Post.POST_TYPE_CHOICES):
-        qs = qs.filter(post_type=post_type)
-    if q:
-        qs = qs.filter(Q(title__icontains=q) | Q(body_md__icontains=q))
-
-    paginator = Paginator(qs, 30)
-    page_obj = paginator.get_page(request.GET.get("page"))
-    _attach_user_reactions(page_obj.object_list, request.user)
-
-    return render(
-        request,
-        "core/index.html",
-        {
-            "feed": "latest",
-            "active_type": post_type,
-            "post_types": Post.POST_TYPE_CHOICES,
-            "page_obj": page_obj,
-        },
-    )
+    if post_type not in dict(Post.POST_TYPE_CHOICES):
+        post_type = ""
+    return _render_feed(request, feed="latest", active_type=post_type, default_sort="latest")
 
 
 @login_required
@@ -136,25 +178,55 @@ def post_detail(request, pk: int):
     if request.method == "POST":
         if not request.user.is_authenticated:
             return redirect("login")
+        if request.user.is_in_silent_period:
+            messages.error(
+                request,
+                f"你目前还在新成员静默期内（剩余约 {request.user.silent_remaining_text}），请先去「谷口沙盒」热身发言。",
+            )
+            return redirect("sandbox")
+        rate_err = _comment_rate_limit_error(request.user)
+        if rate_err:
+            messages.error(request, rate_err)
+            return redirect(request.path)
         form = CommentForm(request.POST)
         if form.is_valid():
             comment = form.save(commit=False)
             comment.post = post
             comment.author = request.user
             comment.save()
+            request.user.try_unlock_invites()
             return redirect(f"{request.path}#c-{comment.pk}")
     else:
         form = CommentForm()
 
     replies_qs = Comment.objects.select_related("author", "reply_to_user").order_by("created_at")
-    top_comments = (
+    top_comments = list(
         Comment.objects.filter(post=post, parent__isnull=True)
         .select_related("author")
         .prefetch_related(Prefetch("replies", queryset=replies_qs))
         .order_by("created_at")
     )
 
+    all_comments = []
+    for c in top_comments:
+        all_comments.append(c)
+        all_comments.extend(c.replies.all())
+    if request.user.is_authenticated and all_comments:
+        thanked_comment_ids = set(
+            CommentThank.objects.filter(
+                user=request.user, comment_id__in=[c.pk for c in all_comments]
+            ).values_list("comment_id", flat=True)
+        )
+        for c in all_comments:
+            c.user_thanked = c.pk in thanked_comment_ids
+    else:
+        for c in all_comments:
+            c.user_thanked = False
+
     _attach_user_reactions([post], request.user)
+    user_flagged = False
+    if request.user.is_authenticated and request.user.can_flag_posts:
+        user_flagged = PostFlag.objects.filter(user=request.user, post=post).exists()
     return render(
         request,
         "core/post_detail.html",
@@ -162,25 +234,56 @@ def post_detail(request, pk: int):
             "post": post,
             "top_comments": top_comments,
             "comment_form": form,
+            "user_flagged": user_flagged,
         },
     )
 
 
 @login_required
 def post_create(request):
+    if request.user.is_in_silent_period:
+        messages.info(
+            request,
+            f"欢迎新谷民！静默期还剩约 {request.user.silent_remaining_text}，期间可以先在「谷口沙盒」自由发帖测试。",
+        )
+        return redirect("sandbox")
+
+    daily_limit = getattr(settings, "POST_DAILY_LIMIT", 3)
+    min_body_chars = getattr(settings, "POST_MIN_BODY_CHARS", 30)
+    since = timezone.now() - timedelta(hours=24)
+    daily_used = Post.objects.filter(author=request.user, is_draft=False, created_at__gte=since).count()
+    limit_reached = (not request.user.is_staff) and (daily_used >= daily_limit)
+
     if request.method == "POST":
+        if limit_reached:
+            messages.error(
+                request,
+                f"为保持高信噪比，普通成员 24 小时内最多发布 {daily_limit} 篇主帖，请明天再来分享吧。",
+            )
+            return redirect("post_create")
         form = PostForm(request.POST)
         if form.is_valid():
             post = form.save(commit=False)
             post.author = request.user
-            post.is_promoted = False  # Dual-stream: lands in Latest first
             post.is_draft = False
             post.save()
-            messages.success(request, "已发布到「最新」流。")
+            request.user.try_unlock_invites()
+            messages.success(request, "发布成功。")
             return redirect("post_detail", pk=post.pk)
     else:
         form = PostForm()
-    return render(request, "core/post_form.html", {"form": form})
+    return render(
+        request,
+        "core/post_form.html",
+        {
+            "form": form,
+            "daily_limit": daily_limit,
+            "daily_used": daily_used,
+            "daily_remaining": max(0, daily_limit - daily_used),
+            "limit_reached": limit_reached,
+            "min_body_chars": min_body_chars,
+        },
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -191,8 +294,14 @@ def post_create(request):
 def toggle_reaction(request, pk: int, kind: str):
     if kind not in (Reaction.KIND_THANK, Reaction.KIND_BOOKMARK):
         return HttpResponseForbidden("Invalid reaction kind")
+    if kind == Reaction.KIND_THANK and not request.user.can_give_thanks:
+        return HttpResponseForbidden("新客在 24 小时静默期内暂不能递热茶，但可以收藏。")
     post = get_object_or_404(Post, pk=pk, is_draft=False)
+    if kind == Reaction.KIND_THANK and post.author_id == request.user.id:
+        return HttpResponseForbidden("不能给自己发布的帖子递热茶，但可以收藏。")
     Reaction.toggle(request.user, post, kind)
+    if kind == Reaction.KIND_THANK:
+        request.user.try_unlock_invites()
     _attach_user_reactions([post], request.user)
 
     if request.htmx:
@@ -227,6 +336,11 @@ def reply_form(request, pk: int):
 @login_required
 @require_POST
 def create_reply(request, pk: int):
+    if request.user.is_in_silent_period:
+        return HttpResponseForbidden("新成员静默期内请先在沙盒发言。")
+    rate_err = _comment_rate_limit_error(request.user)
+    if rate_err:
+        return HttpResponse(rate_err, status=429, content_type="text/plain; charset=utf-8")
     target = get_object_or_404(Comment.objects.select_related("author", "post", "parent"), pk=pk)
     root = target.parent if target.parent_id else target
     form = CommentForm(request.POST)
@@ -246,6 +360,7 @@ def create_reply(request, pk: int):
     reply.parent = root
     reply.reply_to_user = target.author
     reply.save()
+    request.user.try_unlock_invites()
 
     if request.htmx:
         return render(
@@ -271,10 +386,12 @@ def toggle_helpful(request, pk: int):
     comment = get_object_or_404(Comment.objects.select_related("post", "author"), pk=pk)
     post = comment.post
     if post.post_type != Post.TYPE_ASK or post.author_id != request.user.id:
-        return HttpResponseForbidden("仅 Ask 帖子的楼主可以点亮「帮了大忙」。")
+        return HttpResponseForbidden("仅问答（Ask）帖子的楼主可以点亮「帮了大忙」。")
 
     comment.is_helpful = not comment.is_helpful
     comment.save(update_fields=["is_helpful"])
+    if comment.is_helpful:
+        comment.author.try_unlock_invites()
 
     if request.htmx:
         return render(
@@ -285,21 +402,47 @@ def toggle_helpful(request, pk: int):
     return redirect(f"/p/{post.pk}/#c-{comment.pk}")
 
 
+@login_required
+@require_POST
+def toggle_comment_thank(request, pk: int):
+    if not request.user.can_give_thanks:
+        return HttpResponseForbidden("新客在 24 小时静默期内暂不能递热茶。")
+    comment = get_object_or_404(
+        Comment.objects.select_related("post", "author"),
+        pk=pk,
+        is_folded=False,
+        post__is_draft=False,
+    )
+    if comment.author_id == request.user.id:
+        return HttpResponseForbidden("不能给自己的评论递热茶。")
+    comment.user_thanked = CommentThank.toggle(request.user, comment)
+    request.user.try_unlock_invites()
+    if request.htmx:
+        return render(request, "partials/comment_thank_btn.html", {"comment": comment})
+    return redirect(f"/p/{comment.post_id}/#c-{comment.pk}")
+
+
 # ---------------------------------------------------------------------------
-# HTMX Interaction #4: Staff invisible quick actions
+# HTMX Interaction #4: HN-style community flagging (L3 谷中耕者+) & staff comment fold
 # ---------------------------------------------------------------------------
 @login_required
 @require_POST
-def staff_toggle_promote(request, pk: int):
-    if not request.user.is_staff:
-        return HttpResponseForbidden("仅站长可执行此操作。")
-    post = get_object_or_404(Post, pk=pk)
-    post.is_promoted = not post.is_promoted
-    post.save(update_fields=["is_promoted"])
+def toggle_post_flag(request, pk: int):
+    if not request.user.can_flag_posts:
+        return HttpResponseForbidden("仅谷中耕者与管理员可使用社区自动过滤标记。")
+    post = get_object_or_404(Post, pk=pk, is_draft=False)
+    if post.author_id == request.user.id:
+        return HttpResponseForbidden("不能标记自己的帖子。")
 
+    user_flagged = PostFlag.toggle(request.user, post)
+    post.author.try_unlock_invites()
     if request.htmx:
-        return render(request, "partials/staff_post_toggle.html", {"post": post})
-    return redirect(request.META.get("HTTP_REFERER") or "home")
+        return render(
+            request,
+            "partials/flag_button.html",
+            {"post": post, "user_flagged": user_flagged},
+        )
+    return redirect("post_detail", pk=post.pk)
 
 
 @login_required
@@ -313,6 +456,7 @@ def staff_toggle_fold(request, pk: int):
     )
     comment.is_folded = not comment.is_folded
     comment.save(update_fields=["is_folded"])
+    comment.author.try_unlock_invites()
 
     if request.htmx:
         return render(
@@ -331,16 +475,60 @@ def staff_toggle_fold(request, pk: int):
 # Dual-track entry: Knock Request & Invite Code Registration
 # ---------------------------------------------------------------------------
 def knock_request(request):
+    knock_open = getattr(settings, "KNOCK_OPEN", True)
+    cooldown_days = getattr(settings, "KNOCK_COOLDOWN_DAYS", 30)
+    ip_daily_limit = getattr(settings, "KNOCK_IP_DAILY_LIMIT", 2)
     submitted = False
     if request.method == "POST":
+        if not knock_open:
+            messages.error(request, "当前敲门申请通道暂时关闭，仅开放老谷民邀请入谷。")
+            return redirect("knock")
         form = KnockRequestForm(request.POST)
         if form.is_valid():
-            form.save()
-            submitted = True
-            form = KnockRequestForm()
+            email = form.cleaned_data["email"].strip()
+            norm_email = normalize_email_address(email)
+            client_ip = _get_client_ip(request)
+            now = timezone.now()
+            since = now - timedelta(days=cooldown_days)
+            if KnockRequest.objects.filter(
+                Q(normalized_email=norm_email) | Q(email__iexact=email),
+                created_at__gte=since,
+            ).exists():
+                form.add_error(
+                    "email",
+                    f"该邮箱在最近 {cooldown_days} 天内已提交过敲门申请，请勿重复提交，耐心等待审核。",
+                )
+            elif (
+                client_ip
+                and KnockRequest.objects.filter(
+                    submit_ip=client_ip,
+                    created_at__gte=now - timedelta(hours=24),
+                ).count()
+                >= ip_daily_limit
+            ):
+                form.add_error(
+                    None,
+                    "当前网络在 24 小时内提交申请次数过多，请明天再试。",
+                )
+            else:
+                knock = form.save(commit=False)
+                knock.normalized_email = norm_email
+                knock.submit_ip = client_ip
+                knock.save()
+                submitted = True
+                form = KnockRequestForm()
     else:
         form = KnockRequestForm()
-    return render(request, "core/knock.html", {"form": form, "submitted": submitted})
+    return render(
+        request,
+        "core/knock.html",
+        {
+            "form": form,
+            "submitted": submitted,
+            "knock_open": knock_open,
+            "cooldown_days": cooldown_days,
+        },
+    )
 
 
 def register(request):
@@ -354,17 +542,43 @@ def register(request):
     if request.method == "POST":
         form = InviteRegisterForm(request.POST)
         if form.is_valid():
+            now = timezone.now()
             with transaction.atomic():
                 invite = InviteCode.objects.select_for_update().get(pk=form._invite_obj.pk)
+                inviter = (
+                    User.objects.select_for_update().filter(pk=invite.created_by_id).first()
+                    if invite.created_by_id
+                    else None
+                )
                 if not invite.is_valid:
                     form.add_error("invite_code", "该邀请码已被使用或已过期。")
+                elif (
+                    inviter is not None
+                    and not inviter.is_staff
+                    and (
+                        not inviter.is_active
+                        or inviter.invite_revoked
+                        or inviter.is_invite_frozen
+                        or inviter.invite_quota <= 0
+                    )
+                ):
+                    form.add_error("invite_code", "该邀请码对应的邀请额度已失效。")
                 else:
                     user = form.save(commit=False)
-                    user.invited_by = invite.created_by
+                    user.invited_by = inviter
                     user.save()
                     invite.used_by = user
-                    invite.used_at = timezone.now()
+                    invite.used_at = now
                     invite.save(update_fields=["used_by", "used_at"])
+                    if inviter is not None and inviter.invite_quota > 0:
+                        inviter.invite_quota -= 1
+                        inviter.save(update_fields=["invite_quota"])
+                        if not inviter.is_staff and inviter.invite_quota == 0:
+                            InviteCode.objects.filter(
+                                created_by=inviter,
+                                used_by__isnull=True,
+                                expires_at__gt=now,
+                            ).update(expires_at=now)
                     login(request, user)
                     messages.success(request, f"欢迎入谷，{user.username}！")
                     return redirect("home")
@@ -383,64 +597,315 @@ def register(request):
 # ---------------------------------------------------------------------------
 def profile(request, username: str):
     member = get_object_or_404(User.objects.select_related("invited_by"), username=username)
-    chain = member.invite_chain()
-    invitees = member.invitees.order_by("-date_joined")[:50]
-    recent_posts = (
+    member.try_unlock_invites()
+    hide_threshold = getattr(settings, "FLAG_HIDE_THRESHOLD", 3)
+    posts_count = (
         Post.objects.filter(author=member, is_draft=False)
-        .order_by("-created_at")[:20]
+        .filter(Q(flag_exempt=True) | Q(flags_count__lt=hide_threshold))
+        .count()
     )
-    helpful_count = Comment.objects.filter(author=member, is_helpful=True, is_folded=False).count()
+    comments_count = Comment.objects.filter(
+        author=member, is_folded=False, post__is_draft=False
+    ).count()
+    total_thanks = member.total_received_thanks()
+    given_thanks = member.total_given_thanks()
     return render(
         request,
         "core/profile.html",
         {
             "member": member,
-            "invite_chain": chain,
-            "invitees": invitees,
-            "recent_posts": recent_posts,
-            "helpful_count": helpful_count,
+            "posts_count": posts_count,
+            "comments_count": comments_count,
+            "total_thanks": total_thanks,
+            "given_thanks": given_thanks,
+        },
+    )
+
+
+def profile_posts(request, username: str):
+    member = get_object_or_404(User, username=username)
+    qs = _base_post_queryset().filter(author=member).order_by("-created_at")
+    paginator = Paginator(qs, 30)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    _attach_user_reactions(page_obj.object_list, request.user)
+    return render(
+        request,
+        "core/profile_posts.html",
+        {
+            "member": member,
+            "page_obj": page_obj,
+        },
+    )
+
+
+def profile_comments(request, username: str):
+    member = get_object_or_404(User, username=username)
+    qs = (
+        Comment.objects.filter(author=member, is_folded=False, post__is_draft=False)
+        .select_related("author", "post", "reply_to_user")
+        .order_by("-created_at")
+    )
+    paginator = Paginator(qs, 30)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    return render(
+        request,
+        "core/profile_comments.html",
+        {
+            "member": member,
+            "page_obj": page_obj,
         },
     )
 
 
 @login_required
 def profile_edit(request):
+    request.user.try_unlock_invites()
+    can_showcase = request.user.can_showcase_project
     if request.method == "POST":
-        form = ProfileEditForm(request.POST, instance=request.user)
+        form = ProfileEditForm(request.POST, instance=request.user, can_showcase=can_showcase)
         if form.is_valid():
             form.save()
             messages.success(request, "个人资料已更新。")
             return redirect("profile", username=request.user.username)
     else:
-        form = ProfileEditForm(instance=request.user)
+        form = ProfileEditForm(instance=request.user, can_showcase=can_showcase)
     return render(
         request,
         "core/profile_edit.html",
-        {"form": form, "pixel_icons": PIXEL_ICON_CHOICES},
+        {
+            "form": form,
+            "pixel_icons": PIXEL_ICON_CHOICES,
+            "can_showcase": can_showcase,
+        },
     )
 
 
 @login_required
 def invites(request):
+    request.user.try_unlock_invites()
+    now = timezone.now()
+    expire_hours = getattr(settings, "INVITE_EXPIRE_HOURS", 24)
+    invite_cap = request.user.invite_cap
+    is_l3 = request.user.is_l3_cultivator()
+
+    active_unused_qs = (
+        InviteCode.objects.filter(created_by=request.user, used_by__isnull=True)
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        .order_by("-created_at")
+    )
+    active_unused_invites = list(active_unused_qs)
+    active_unused_count = len(active_unused_invites)
+    max_active_allowed = (
+        max(1, request.user.invite_quota)
+        if request.user.is_staff
+        else min(request.user.invite_quota, invite_cap)
+    )
+    can_generate_more = (
+        request.user.is_staff
+        or (
+            request.user.invite_unlocked
+            and not request.user.invite_revoked
+            and not request.user.is_invite_frozen
+            and request.user.invite_quota > 0
+            and active_unused_count < max_active_allowed
+        )
+    )
+
     if request.method == "POST":
         note = request.POST.get("note", "").strip()[:120]
-        with transaction.atomic():
-            updated = User.objects.filter(pk=request.user.pk, invite_quota__gt=0).update(
-                invite_quota=F("invite_quota") - 1
-            )
-            if updated:
-                invite = InviteCode.objects.create(created_by=request.user, note=note)
-                messages.success(request, f"已生成新邀请码：{invite.code}")
-            else:
-                messages.error(request, "你的剩余邀请额度已用完。")
+        if not request.user.is_staff:
+            if request.user.invite_revoked:
+                messages.error(request, "因存在恶意放水或倒卖邀请码行为，你的邀请权已被收回。")
+                return redirect("invites")
+            if request.user.is_invite_frozen:
+                messages.error(
+                    request,
+                    f"因受邀账号在入谷 30 天内违规被封，你的邀请功能正处于冷静期，将于 {timezone.localtime(request.user.invite_frozen_until):%Y-%m-%d %H:%M} 自动恢复。",
+                )
+                return redirect("invites")
+            if not request.user.invite_unlocked or request.user.invite_quota <= 0:
+                messages.error(request, "你当前没有可用的邀请额度。")
+                return redirect("invites")
+            if active_unused_count >= max_active_allowed:
+                messages.error(
+                    request,
+                    f"你当前最多同时持有 {max_active_allowed} 枚未使用的有效邀请码，待其使用或 {expire_hours} 小时失效后可再次生成。",
+                )
+                return redirect("invites")
+
+        # Note: Quota is only consumed when the invitee completes registration,
+        # so an expired unused 24h code never wastes the member's quota.
+        invite = InviteCode.objects.create(created_by=request.user, note=note)
+        messages.success(
+            request,
+            f"已生成邀请码：{invite.code}（{expire_hours} 小时内有效，超时未用不扣额度，可重新生成）",
+        )
         return redirect("invites")
 
     user_invites = InviteCode.objects.filter(created_by=request.user).select_related("used_by")
     return render(
         request,
         "core/invites.html",
-        {"user_invites": user_invites},
+        {
+            "user_invites": user_invites,
+            "active_unused_invites": active_unused_invites,
+            "active_unused_count": active_unused_count,
+            "max_active_allowed": max_active_allowed,
+            "can_generate_more": can_generate_more,
+            "invite_cap": invite_cap,
+            "expire_hours": expire_hours,
+            "is_l3": is_l3,
+            "settled_days_int": int(request.user.settled_days),
+            "unique_thankers": request.user.unique_thankers_count(),
+            "total_thanks": request.user.total_received_thanks(),
+            "has_violation": request.user.has_moderation_violation(),
+            "l2_days": getattr(settings, "L2_SETTLED_DAYS", 7),
+            "l2_thankers": getattr(settings, "L2_UNIQUE_THANKERS", 7),
+            "l2_cap": getattr(settings, "L2_INVITE_CAP", 1),
+            "l3_days": getattr(settings, "L3_SETTLED_DAYS", 60),
+            "l3_thanks": getattr(settings, "L3_MIN_THANKS", 30),
+            "l3_thankers": getattr(settings, "L3_UNIQUE_THANKERS", 10),
+            "l3_cap": getattr(settings, "L3_INVITE_CAP", 1),
+            "fallback_refill_days": getattr(settings, "INVITE_FALLBACK_REFILL_DAYS", 30),
+        },
     )
+
+
+def recent_comments(request):
+    """回应：全站最新公开评论时间流 (/comments/)。"""
+    qs = (
+        Comment.objects.filter(is_folded=False, post__is_draft=False)
+        .select_related("author", "post", "reply_to_user")
+        .order_by("-created_at")
+    )
+    paginator = Paginator(qs, 30)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    return render(
+        request,
+        "core/comments.html",
+        {
+            "feed": "comments",
+            "page_obj": page_obj,
+        },
+    )
+
+
+def invite_tree(request):
+    """布丁谷公开家族树 (/tree/)：以 #1 谷民为根的完整邀请脉络（违规封禁节点标灰公示）。"""
+    members = list(
+        User.objects.exclude(username="radar")
+        .order_by("id")
+    )
+    by_id = {u.pk: u for u in members}
+    children_map = {u.pk: [] for u in members}
+    roots = []
+
+    for u in members:
+        if u.invited_by_id and u.invited_by_id in by_id and u.invited_by_id != u.pk:
+            children_map[u.invited_by_id].append(u)
+        else:
+            roots.append(u)
+
+    def build_node(user_obj, depth=0, visited=None):
+        visited = visited or set()
+        if user_obj.pk in visited or depth > 20:
+            return {"user": user_obj, "children": [], "descendant_count": 0, "depth": depth}
+        next_visited = visited | {user_obj.pk}
+        kids = [build_node(child, depth + 1, next_visited) for child in children_map[user_obj.pk]]
+        descendants = sum(1 + k["descendant_count"] for k in kids)
+        return {
+            "user": user_obj,
+            "children": kids,
+            "descendant_count": descendants,
+            "depth": depth,
+        }
+
+    tree_roots = [build_node(root) for root in roots]
+    return render(
+        request,
+        "core/tree.html",
+        {
+            "tree_roots": tree_roots,
+            "total_members": len(members),
+        },
+    )
+
+
+def sandbox(request):
+    """谷口黑板 / 24 小时阅后即焚沙盒区 (/sandbox/)。"""
+    SandboxNote.purge_expired()
+
+    if request.method == "POST":
+        if not request.user.is_authenticated:
+            return redirect("login")
+        form = SandboxNoteForm(request.POST)
+        if form.is_valid():
+            note = form.save(commit=False)
+            note.author = request.user
+            note.save()
+            messages.success(request, "已写上谷口黑板（24 小时后自动擦除）。")
+            return redirect("sandbox")
+    else:
+        form = SandboxNoteForm()
+
+    notes = list(
+        SandboxNote.objects.filter(created_at__gte=SandboxNote.active_cutoff())
+        .select_related("author")
+        .order_by("-created_at")[:100]
+    )
+
+    if request.user.is_authenticated and notes:
+        thanked_ids = set(
+            SandboxThank.objects.filter(
+                user=request.user, note_id__in=[n.pk for n in notes]
+            ).values_list("note_id", flat=True)
+        )
+        for n in notes:
+            n.user_thanked = n.pk in thanked_ids
+    else:
+        for n in notes:
+            n.user_thanked = False
+
+    return render(
+        request,
+        "core/sandbox.html",
+        {
+            "feed": "sandbox",
+            "notes": notes,
+            "form": form,
+        },
+    )
+
+
+@login_required
+@require_POST
+def sandbox_thank(request, pk: int):
+    if not request.user.can_give_thanks:
+        return HttpResponseForbidden("新客在 24 小时静默期内暂不能递热茶。")
+    note = get_object_or_404(
+        SandboxNote.objects.filter(created_at__gte=SandboxNote.active_cutoff()),
+        pk=pk,
+    )
+    active = SandboxThank.toggle(request.user, note)
+    note.user_thanked = active
+    if request.htmx:
+        return render(request, "partials/sandbox_thank_btn.html", {"note": note})
+    return redirect("sandbox")
+
+
+@login_required
+@require_POST
+def sandbox_delete(request, pk: int):
+    note = get_object_or_404(SandboxNote, pk=pk)
+    if note.author_id != request.user.id and not request.user.is_staff:
+        return HttpResponseForbidden("仅作者或站长可擦除该条留言。")
+    note.delete()
+    messages.info(request, "已擦除该条黑板留言。")
+    return redirect("sandbox")
+
+
+def about(request):
+    return render(request, "core/about.html")
 
 
 def healthz(request):

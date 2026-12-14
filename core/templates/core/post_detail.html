@@ -9,17 +9,10 @@
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
       <span class="post-tag post-tag-{{ post.post_type }}">{{ post.get_post_type_display }}</span>
       {% if post.is_draft %}<span class="post-tag">草稿预览</span>{% endif %}
-      {% include "partials/staff_post_toggle.html" with post=post %}
+      {% if post.is_auto_hidden %}<span class="post-tag">已自动过滤</span>{% endif %}
     </div>
 
-    <h1>
-      {% if post.url %}
-        <a href="{{ post.url }}" target="_blank" rel="noopener noreferrer">{{ post.title }}</a>
-        <span class="post-domain">({{ post.domain }})</span>
-      {% else %}
-        {{ post.title }}
-      {% endif %}
-    </h1>
+    <h1>{{ post.title }}</h1>
 
     <div class="post-meta">
       <a href="{% url 'profile' post.author.username %}" style="display:inline-flex;align-items:center;gap:5px;">
@@ -32,17 +25,21 @@
       {% endif %}
       <span class="meta-dot">·</span>
       <span>{{ post.created_at|date:"Y-m-d H:i" }}</span>
-      <span style="margin-left:auto;">
+      <span style="margin-left:auto;display:inline-flex;align-items:center;gap:10px;">
         {% include "partials/reaction_buttons.html" with post=post compact=False %}
+        {% include "partials/flag_button.html" with post=post user_flagged=user_flagged %}
       </span>
     </div>
   </div>
 
-  {% if post.body_md %}
-    <div class="md-body">{{ post.body_html }}</div>
-  {% else %}
-    <p class="help" style="margin:0;">外链分享：<a href="{{ post.url }}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);text-decoration:underline;">{{ post.url }}</a></p>
+  {% if post.url %}
+    <div class="ref-link-bar">
+      <span class="help" style="margin:0;">作品 / 参考链接：</span>
+      <a href="{{ post.url }}" target="_blank" rel="noopener noreferrer">{{ post.url }}</a>
+    </div>
   {% endif %}
+
+  <div class="md-body">{{ post.body_html }}</div>
 </article>
 
 <section id="comments" class="card comments-card">
@@ -70,7 +67,13 @@
 </section>
 
 <div class="card card-pad" style="margin-top: 14px;">
-  {% if user.is_authenticated %}
+  {% if user.is_authenticated and user.is_in_silent_period %}
+    <div class="sandbox-banner" style="margin:0;">
+      你正处于新客 {{ silent_hours }} 小时静默期内（剩余约 {{ user.silent_remaining_text }}），暂不能发帖、回复或递热茶（可正常收藏），请先去
+      <a href="{% url 'sandbox' %}" style="color:var(--maple);font-weight:600;"><u>谷口沙盒</u></a>
+      热身发言，期满后即可在主区参与讨论。
+    </div>
+  {% elif user.is_authenticated %}
     <form method="post">
       {% csrf_token %}
       <div class="form-row" style="margin-bottom: 10px;">

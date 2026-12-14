@@ -1,0 +1,25 @@
+{% load static %}
+<span id="comment-thank-{{ comment.pk }}">
+  {% if user.is_authenticated and user.can_give_thanks and user.id != comment.author_id %}
+    <button
+      type="button"
+      class="react-btn {% if comment.user_thanked %}active{% endif %}"
+      hx-post="{% url 'toggle_comment_thank' comment.pk %}"
+      hx-target="#comment-thank-{{ comment.pk }}"
+      hx-swap="outerHTML"
+      title="给这条回复递一杯热茶"
+    >
+      {% if comment.user_thanked %}
+        <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="已赞赏">
+      {% else %}
+        <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="热茶">
+      {% endif %}
+      <span>{{ comment.thanks_count }}</span>
+    </button>
+  {% elif comment.thanks_count %}
+    <span class="react-btn" style="cursor:default;" title="收获热茶">
+      <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="热茶">
+      <span>{{ comment.thanks_count }}</span>
+    </span>
+  {% endif %}
+</span>

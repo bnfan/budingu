@@ -1,14 +1,23 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "dev-insecure-budingu-secret-change-in-production",
-)
-
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+
+_DEV_SECRET_KEY = "dev-insecure-budingu-secret-change-in-production"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", _DEV_SECRET_KEY)
+if not DEBUG and (
+    not SECRET_KEY
+    or SECRET_KEY == _DEV_SECRET_KEY
+    or SECRET_KEY.startswith("replace-with-")
+    or len(SECRET_KEY) < 32
+):
+    raise ImproperlyConfigured(
+        "Production mode (DJANGO_DEBUG=0) requires a strong DJANGO_SECRET_KEY (>= 32 chars)."
+    )
 
 _env_hosts = os.environ.get("DJANGO_ALLOWED_HOSTS")
 if _env_hosts:
@@ -112,6 +121,39 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
+
+# Community rhythm, trust ladder (L0-L3), sandbox & invite economy settings
+NEW_MEMBER_SILENT_HOURS = int(os.environ.get("NEW_MEMBER_SILENT_HOURS", "24"))
+SANDBOX_RETENTION_HOURS = int(os.environ.get("SANDBOX_RETENTION_HOURS", "24"))
+MAPLE_SEASON = os.environ.get("MAPLE_SEASON", "").strip().lower()
+POST_MIN_BODY_CHARS = int(os.environ.get("POST_MIN_BODY_CHARS", "30"))
+POST_DAILY_LIMIT = int(os.environ.get("POST_DAILY_LIMIT", "1"))
+
+L2_SETTLED_DAYS = int(os.environ.get("L2_SETTLED_DAYS", "7"))
+L2_UNIQUE_THANKERS = int(os.environ.get("L2_UNIQUE_THANKERS", "7"))
+L2_INVITE_CAP = int(os.environ.get("L2_INVITE_CAP", "1"))
+
+L3_SETTLED_DAYS = int(os.environ.get("L3_SETTLED_DAYS", "60"))
+L3_MIN_THANKS = int(os.environ.get("L3_MIN_THANKS", "30"))
+L3_UNIQUE_THANKERS = int(os.environ.get("L3_UNIQUE_THANKERS", "10"))
+L3_INVITE_CAP = int(os.environ.get("L3_INVITE_CAP", "1"))
+
+ACTIVE_MEMBER_SETTLED_DAYS = int(os.environ.get("ACTIVE_MEMBER_SETTLED_DAYS", "14"))
+ACTIVE_MEMBER_MIN_DAYS = int(os.environ.get("ACTIVE_MEMBER_MIN_DAYS", "3"))
+ACTIVE_MEMBER_MIN_THANKS_GIVEN = int(os.environ.get("ACTIVE_MEMBER_MIN_THANKS_GIVEN", "5"))
+INVITE_FALLBACK_REFILL_DAYS = int(os.environ.get("INVITE_FALLBACK_REFILL_DAYS", "30"))
+
+COMMENT_RATE_PER_MINUTE = int(os.environ.get("COMMENT_RATE_PER_MINUTE", "2"))
+COMMENT_RATE_PER_HOUR = int(os.environ.get("COMMENT_RATE_PER_HOUR", "20"))
+
+INVITE_EXPIRE_HOURS = int(os.environ.get("INVITE_EXPIRE_HOURS", "24"))
+INVITE_LIABILITY_WINDOW_DAYS = int(os.environ.get("INVITE_LIABILITY_WINDOW_DAYS", "30"))
+INVITE_COOLDOWN_FREEZE_DAYS = int(os.environ.get("INVITE_COOLDOWN_FREEZE_DAYS", "30"))
+KNOCK_COOLDOWN_DAYS = int(os.environ.get("KNOCK_COOLDOWN_DAYS", "30"))
+KNOCK_IP_DAILY_LIMIT = int(os.environ.get("KNOCK_IP_DAILY_LIMIT", "2"))
+KNOCK_OPEN = os.environ.get("KNOCK_OPEN", "1") == "1"
+FLAG_PENALTY_THRESHOLD = int(os.environ.get("FLAG_PENALTY_THRESHOLD", "2"))
+FLAG_HIDE_THRESHOLD = int(os.environ.get("FLAG_HIDE_THRESHOLD", "3"))
 
 # Security hardening when DEBUG=0
 if not DEBUG:

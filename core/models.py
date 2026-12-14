@@ -2,9 +2,11 @@ from datetime import timedelta
 import secrets
 from urllib.parse import urlparse
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.db.models import F
 from django.utils import timezone
 
 from .markdown_utils import render_markdown
@@ -22,13 +24,30 @@ PIXEL_ICON_CHOICES = [
 
 
 def generate_invite_code() -> str:
+    """Generate a 48-bit random invite code (BDG-XXXX-XXXX-XXXX)."""
     part1 = secrets.token_hex(2).upper()
     part2 = secrets.token_hex(2).upper()
-    return f"BDG-{part1}-{part2}"
+    part3 = secrets.token_hex(2).upper()
+    return f"BDG-{part1}-{part2}-{part3}"
 
 
 def default_invite_expiry():
-    return timezone.now() + timedelta(days=14)
+    hours = getattr(settings, "INVITE_EXPIRE_HOURS", 24)
+    return timezone.now() + timedelta(hours=hours)
+
+
+def normalize_email_address(email: str) -> str:
+    """Normalize email for anti-spam deduplication (strips +tag aliases)."""
+    cleaned = (email or "").strip().lower()
+    if "@" not in cleaned:
+        return cleaned
+    local, domain = cleaned.rsplit("@", 1)
+    if "+" in local:
+        local = local.split("+", 1)[0]
+    if domain in ("gmail.com", "googlemail.com"):
+        local = local.replace(".", "")
+        domain = "gmail.com"
+    return f"{local}@{domain}"
 
 
 class User(AbstractUser):
@@ -40,7 +59,14 @@ class User(AbstractUser):
         related_name="invitees",
         verbose_name="邀请人",
     )
-    invite_quota = models.PositiveIntegerField(default=2, verbose_name="剩余邀请额度")
+    invite_quota = models.PositiveIntegerField(default=0, verbose_name="剩余邀请额度")
+    invite_unlocked = models.BooleanField(default=False, verbose_name="已晋升 L2 谷中友人")
+    l3_bonus_granted = models.BooleanField(default=False, verbose_name="已晋升 L3 谷中耕者并发放额度")
+    invite_rewarded_inviter = models.BooleanField(default=False, verbose_name="已触发伯乐返码")
+    invite_frozen_until = models.DateTimeField(null=True, blank=True, verbose_name="发码冻结截止")
+    last_invite_refill_at = models.DateTimeField(null=True, blank=True, verbose_name="上次保底补码时间")
+    invite_revoked = models.BooleanField(default=False, verbose_name="已永久收回邀请权")
+    invite_strikes = models.PositiveIntegerField(default=0, verbose_name="受邀人违规累计次数")
     pixel_icon = models.CharField(
         max_length=32,
         choices=PIXEL_ICON_CHOICES,
@@ -54,6 +80,9 @@ class User(AbstractUser):
     )
     github_url = models.URLField(blank=True, verbose_name="GitHub 主页")
     blog_url = models.URLField(blank=True, verbose_name="个人博客")
+    showcase_name = models.CharField(max_length=60, blank=True, verbose_name="展柜作品名")
+    showcase_tagline = models.CharField(max_length=120, blank=True, verbose_name="展柜作品简介")
+    showcase_url = models.URLField(blank=True, verbose_name="展柜作品链接")
 
     class Meta:
         verbose_name = "成员"
@@ -62,6 +91,79 @@ class User(AbstractUser):
     @property
     def pixel_icon_path(self) -> str:
         return f"icons/{self.pixel_icon}.svg"
+
+    @property
+    def member_number(self) -> int:
+        return self.pk
+
+    @property
+    def staff_role_label(self) -> str:
+        if not self.is_active:
+            return ""
+        if self.is_superuser:
+            return "站长"
+        if self.is_staff:
+            return "管理员"
+        return ""
+
+    @property
+    def member_tier_label(self) -> str:
+        """Contribution-based membership tier (applies equally to staff/founder and regular members)."""
+        if not self.is_active:
+            return "已封禁"
+        if self.is_in_silent_period:
+            return "新客"
+        if self.is_l3_cultivator():
+            return "谷中耕者"
+        if self.is_staff or self.is_superuser:
+            if self.is_l2_qualified():
+                return "谷中友人"
+            return "布丁谷民"
+        if self.invite_unlocked and not self.invite_revoked and not self.is_invite_frozen:
+            return "谷中友人"
+        return "布丁谷民"
+
+    @property
+    def member_type_label(self) -> str:
+        if self.staff_role_label:
+            return f"{self.staff_role_label} · {self.member_tier_label}"
+        return self.member_tier_label
+
+    @property
+    def silent_until(self):
+        hours = getattr(settings, "NEW_MEMBER_SILENT_HOURS", 24)
+        return self.date_joined + timedelta(hours=hours)
+
+    @property
+    def is_in_silent_period(self) -> bool:
+        if self.is_staff or self.is_superuser:
+            return False
+        hours = getattr(settings, "NEW_MEMBER_SILENT_HOURS", 24)
+        if hours <= 0:
+            return False
+        return timezone.now() < self.silent_until
+
+    @property
+    def settled_days(self) -> float:
+        """Full days elapsed since graduating from the 24h L0 silent period."""
+        delta = timezone.now() - self.silent_until
+        return max(0.0, delta.total_seconds() / 86400.0)
+
+    @property
+    def can_give_thanks(self) -> bool:
+        """L0 新客 (first 24h) cannot give 热茶, but can still bookmark."""
+        if not self.is_active:
+            return False
+        return not self.is_in_silent_period
+
+    @property
+    def silent_remaining_text(self) -> str:
+        delta = self.silent_until - timezone.now()
+        total_minutes = max(0, int(delta.total_seconds() // 60))
+        hours, minutes = divmod(total_minutes, 60)
+        if hours > 0:
+            return f"{hours} 小时 {minutes} 分钟"
+        return f"{max(1, minutes)} 分钟"
 
     def invite_chain(self, max_depth: int = 16):
         """Return Lobsters-style invite lineage from root inviter to this user."""
@@ -74,6 +176,379 @@ class User(AbstractUser):
             curr = curr.invited_by
         chain.reverse()
         return chain
+
+    @property
+    def is_invite_frozen(self) -> bool:
+        return bool(self.invite_frozen_until and timezone.now() < self.invite_frozen_until)
+
+    def unique_thankers_count(self) -> int:
+        """Number of distinct non-self members who gave 热茶 to this user's posts or comments."""
+        post_thankers = set(
+            Reaction.objects.filter(
+                post__author_id=self.pk,
+                post__is_draft=False,
+                kind=Reaction.KIND_THANK,
+            )
+            .exclude(user_id=self.pk)
+            .values_list("user_id", flat=True)
+        )
+        comment_thankers = set(
+            CommentThank.objects.filter(
+                comment__author_id=self.pk,
+                comment__is_folded=False,
+                comment__post__is_draft=False,
+            )
+            .exclude(user_id=self.pk)
+            .values_list("user_id", flat=True)
+        )
+        return len(post_thankers | comment_thankers)
+
+    def total_received_thanks(self) -> int:
+        """Cumulative non-self '热茶' thanks across published posts and non-folded comments."""
+        post_thanks = (
+            Reaction.objects.filter(
+                post__author_id=self.pk,
+                post__is_draft=False,
+                kind=Reaction.KIND_THANK,
+            )
+            .exclude(user_id=self.pk)
+            .count()
+        )
+        comment_thanks = (
+            CommentThank.objects.filter(
+                comment__author_id=self.pk,
+                comment__is_folded=False,
+                comment__post__is_draft=False,
+            )
+            .exclude(user_id=self.pk)
+            .count()
+        )
+        return post_thanks + comment_thanks
+
+    def total_given_thanks(self) -> int:
+        """Cumulative non-self '热茶' given by this member to others' posts and comments."""
+        post_given = (
+            Reaction.objects.filter(
+                user_id=self.pk,
+                post__is_draft=False,
+                kind=Reaction.KIND_THANK,
+            )
+            .exclude(post__author_id=self.pk)
+            .count()
+        )
+        comment_given = (
+            CommentThank.objects.filter(
+                user_id=self.pk,
+                comment__is_folded=False,
+                comment__post__is_draft=False,
+            )
+            .exclude(comment__author_id=self.pk)
+            .count()
+        )
+        return post_given + comment_given
+
+    def active_interaction_days(self) -> int:
+        """Count of distinct local calendar days with positive site interactions."""
+        timestamps = []
+        timestamps.extend(
+            Reaction.objects.filter(user_id=self.pk, kind=Reaction.KIND_THANK)
+            .exclude(post__author_id=self.pk)
+            .values_list("created_at", flat=True)
+        )
+        timestamps.extend(
+            CommentThank.objects.filter(user_id=self.pk)
+            .exclude(comment__author_id=self.pk)
+            .values_list("created_at", flat=True)
+        )
+        timestamps.extend(
+            Post.objects.filter(author_id=self.pk, is_draft=False).values_list("created_at", flat=True)
+        )
+        timestamps.extend(
+            Comment.objects.filter(author_id=self.pk, is_folded=False).values_list("created_at", flat=True)
+        )
+        return len({timezone.localtime(ts).date() for ts in timestamps if ts is not None})
+
+    def has_moderation_violation(self) -> bool:
+        """True if this member has any auto-hidden post or folded comment."""
+        hide_threshold = getattr(settings, "FLAG_HIDE_THRESHOLD", 3)
+        has_hidden_post = Post.objects.filter(
+            author_id=self.pk, is_draft=False, flag_exempt=False, flags_count__gte=hide_threshold
+        ).exists()
+        if has_hidden_post:
+            return True
+        return Comment.objects.filter(author_id=self.pk, is_folded=True).exists()
+
+    def is_active_member(self) -> bool:
+        """
+        Backend active-member qualification (triggers 伯乐返码 & counts toward L4):
+        1. Active, past silent period, settled >= 14 days, active on >= 3 distinct calendar days
+        2. Given >= 5 non-self 热茶
+        3. Clean record: not revoked/frozen, no auto-hidden posts, no folded comments
+        """
+        if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
+            return False
+        min_settled = getattr(settings, "ACTIVE_MEMBER_SETTLED_DAYS", 14)
+        min_days = getattr(settings, "ACTIVE_MEMBER_MIN_DAYS", 3)
+        min_given = getattr(settings, "ACTIVE_MEMBER_MIN_THANKS_GIVEN", 5)
+        if self.settled_days < min_settled or self.active_interaction_days() < min_days:
+            return False
+        if self.has_moderation_violation():
+            return False
+        return self.total_given_thanks() >= min_given
+
+    def graduated_invitees_count(self) -> int:
+        """Count of active direct invitees who became L2 谷中友人 or 活跃谷民."""
+        direct = User.objects.filter(invited_by_id=self.pk, is_active=True)
+        count = 0
+        for child in direct:
+            if child.invite_unlocked or child.is_active_member():
+                count += 1
+        return count
+
+    def has_banned_invitee(self) -> bool:
+        return self.invite_strikes > 0
+
+    def is_l2_qualified(self) -> bool:
+        if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
+            return False
+        min_days = getattr(settings, "L2_SETTLED_DAYS", 7)
+        min_thankers = getattr(settings, "L2_UNIQUE_THANKERS", 7)
+        return self.settled_days >= min_days and self.unique_thankers_count() >= min_thankers
+
+    def is_l3_cultivator(self) -> bool:
+        """L3 谷中耕者: 60d settled + >=30 thanks from >=10 unique thankers + no moderation violations."""
+        if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
+            return False
+        min_days = getattr(settings, "L3_SETTLED_DAYS", 60)
+        min_thanks = getattr(settings, "L3_MIN_THANKS", 30)
+        min_thankers = getattr(settings, "L3_UNIQUE_THANKERS", 10)
+        return (
+            self.settled_days >= min_days
+            and self.total_received_thanks() >= min_thanks
+            and self.unique_thankers_count() >= min_thankers
+            and not self.has_moderation_violation()
+        )
+
+    def has_recent_activity(self, days: int = 30) -> bool:
+        since = timezone.now() - timedelta(days=days)
+        return (
+            Reaction.objects.filter(
+                user_id=self.pk, kind=Reaction.KIND_THANK, created_at__gte=since
+            )
+            .exclude(post__author_id=self.pk)
+            .exists()
+            or CommentThank.objects.filter(user_id=self.pk, created_at__gte=since)
+            .exclude(comment__author_id=self.pk)
+            .exists()
+            or Post.objects.filter(author_id=self.pk, is_draft=False, created_at__gte=since).exists()
+            or Comment.objects.filter(author_id=self.pk, is_folded=False, created_at__gte=since).exists()
+        )
+
+    def try_fallback_refill_invite(self) -> bool:
+        """
+        30-day fallback refill: if an L2/L3 member has 0 quota (e.g. their invitee stayed quiet),
+        refill 1 code once >= 30 days have passed since their last used invite & last refill,
+        provided they were active in the last 30 days and are not frozen/revoked.
+        """
+        if (
+            not self.is_active
+            or self.is_staff
+            or self.is_superuser
+            or not self.invite_unlocked
+            or self.invite_revoked
+            or self.is_invite_frozen
+            or self.invite_quota > 0
+        ):
+            return False
+
+        refill_days = getattr(settings, "INVITE_FALLBACK_REFILL_DAYS", 30)
+        now = timezone.now()
+        cutoff = now - timedelta(days=refill_days)
+
+        if self.last_invite_refill_at and self.last_invite_refill_at > cutoff:
+            return False
+
+        last_used = (
+            InviteCode.objects.filter(created_by_id=self.pk, used_by__isnull=False)
+            .order_by("-used_at")
+            .first()
+        )
+        if last_used and last_used.used_at and last_used.used_at > cutoff:
+            return False
+
+        if not self.has_recent_activity(days=refill_days):
+            return False
+
+        cap = self.invite_cap
+        with transaction.atomic():
+            locked = User.objects.select_for_update().get(pk=self.pk)
+            if (
+                locked.invite_quota > 0
+                or locked.invite_revoked
+                or locked.is_invite_frozen
+                or (locked.last_invite_refill_at and locked.last_invite_refill_at > cutoff)
+            ):
+                return False
+            locked.invite_quota = min(cap, locked.invite_quota + 1)
+            locked.last_invite_refill_at = now
+            locked.save(update_fields=["invite_quota", "last_invite_refill_at"])
+            self.invite_quota = locked.invite_quota
+            self.last_invite_refill_at = now
+            return True
+
+    @property
+    def invite_cap(self) -> int:
+        if self.is_staff or self.is_superuser:
+            return max(10, self.invite_quota)
+        if self.is_l3_cultivator():
+            return getattr(settings, "L3_INVITE_CAP", 1)
+        return getattr(settings, "L2_INVITE_CAP", 1)
+
+    @property
+    def can_flag_posts(self) -> bool:
+        """L3 谷中耕者 and staff can use community flagging."""
+        if not self.is_active:
+            return False
+        if self.is_staff or self.is_superuser:
+            return True
+        return self.is_l3_cultivator()
+
+    @property
+    def can_showcase_project(self) -> bool:
+        """L3 谷中耕者 and staff unlock the 1-project profile showcase."""
+        if not self.is_active:
+            return False
+        if self.is_staff or self.is_superuser:
+            return True
+        return self.is_l3_cultivator()
+
+    def grant_invite_quota(self, amount: int = 1) -> int:
+        """Atomically add invite quota up to this user's tier cap (unified cap = 1 for L2/L3)."""
+        if amount <= 0 or self.invite_revoked or self.is_invite_frozen:
+            return 0
+        cap = self.invite_cap
+        with transaction.atomic():
+            locked = User.objects.select_for_update().get(pk=self.pk)
+            if locked.invite_revoked or locked.is_invite_frozen:
+                return 0
+            if not locked.is_staff and locked.invite_quota >= cap:
+                return 0
+            new_quota = (
+                locked.invite_quota + amount
+                if locked.is_staff
+                else min(cap, locked.invite_quota + amount)
+            )
+            added = new_quota - locked.invite_quota
+            if added > 0:
+                locked.invite_quota = new_quota
+                locked.save(update_fields=["invite_quota"])
+                self.invite_quota = new_quota
+            return added
+
+    def reward_inviter_if_eligible(self) -> bool:
+        """
+        伯乐返码: Once an invitee becomes either L2 谷中友人 OR an 活跃谷民
+        (14d + 3 active days + 5 given thanks / real participation), automatically
+        return 1 invite code to their inviter (up to inviter's cap: L2=1, L3=2, L4=3).
+        """
+        if not self.invited_by_id or self.invite_rewarded_inviter:
+            return False
+        if not (self.invite_unlocked or self.is_active_member()):
+            return False
+
+        with transaction.atomic():
+            updated = User.objects.filter(
+                pk=self.pk,
+                invite_rewarded_inviter=False,
+                invited_by__isnull=False,
+            ).update(invite_rewarded_inviter=True)
+            if not updated:
+                return False
+            self.invite_rewarded_inviter = True
+            inviter = User.objects.filter(pk=self.invited_by_id, is_active=True).first()
+            if inviter is not None:
+                inviter.grant_invite_quota(1)
+                inviter.try_unlock_invites()
+            return True
+
+    def try_unlock_invites(self) -> bool:
+        """
+        Sync L2 谷中友人 / L3 谷中耕者 progression & 伯乐返码 idempotently:
+        - L2 (7 settled days + 7 unique thankers): unlock invite privilege (quota -> 1)
+        - 伯乐返码: triggered when invitee reaches L2 or 活跃谷民
+        - L3 谷中耕者 (60d + 30 thanks from >=10 thankers + no violations): [标记], 1-project showcase (unified invite cap 1)
+        """
+        progressed = False
+        if not self.invite_unlocked and not self.is_staff and not self.is_superuser:
+            if self.is_l2_qualified():
+                l2_cap = getattr(settings, "L2_INVITE_CAP", 1)
+                with transaction.atomic():
+                    locked = User.objects.select_for_update().get(pk=self.pk)
+                    if not locked.invite_unlocked and not locked.invite_revoked and not locked.is_invite_frozen:
+                        locked.invite_unlocked = True
+                        locked.invite_quota = max(locked.invite_quota, l2_cap)
+                        locked.save(update_fields=["invite_unlocked", "invite_quota"])
+                        self.invite_unlocked = True
+                        self.invite_quota = locked.invite_quota
+                        progressed = True
+
+        self.reward_inviter_if_eligible()
+
+        if not self.l3_bonus_granted and not self.is_staff and not self.is_superuser:
+            if self.is_l3_cultivator():
+                l3_cap = getattr(settings, "L3_INVITE_CAP", 1)
+                with transaction.atomic():
+                    locked = User.objects.select_for_update().get(pk=self.pk)
+                    if not locked.l3_bonus_granted and not locked.invite_revoked and not locked.is_invite_frozen:
+                        locked.l3_bonus_granted = True
+                        locked.invite_quota = max(locked.invite_quota, l3_cap)
+                        locked.save(update_fields=["l3_bonus_granted", "invite_quota"])
+                        self.l3_bonus_granted = True
+                        self.invite_quota = locked.invite_quota
+                        progressed = True
+
+        if self.try_fallback_refill_invite():
+            progressed = True
+
+        return progressed
+
+    def ban_with_soft_accountability(self) -> str:
+        """
+        Ban an abusive account with fair time-bounded inviter accountability:
+        - If banned within INVITE_LIABILITY_WINDOW_DAYS (30d) of joining:
+          do NOT ban inviter; place inviter into an automatic 30-day invite cooldown
+          (auto-recovers without appeal).
+        - If banned after 30d: do NOT penalize inviter.
+        - Malicious selling/flooding can still be manually revoked by staff.
+        """
+        window_days = getattr(settings, "INVITE_LIABILITY_WINDOW_DAYS", 30)
+        freeze_days = getattr(settings, "INVITE_COOLDOWN_FREEZE_DAYS", 30)
+        now = timezone.now()
+        with transaction.atomic():
+            self.is_active = False
+            self.invite_quota = 0
+            self.invite_revoked = True
+            self.save(update_fields=["is_active", "invite_quota", "invite_revoked"])
+            InviteCode.objects.filter(created_by=self, used_by__isnull=True).update(expires_at=now)
+
+            if not self.invited_by_id:
+                return f"已封禁 {self.username}（无上级邀请人）。"
+
+            inviter = User.objects.select_for_update().filter(pk=self.invited_by_id).first()
+            if inviter is None or inviter.is_staff or inviter.is_superuser:
+                return f"已封禁 {self.username}。"
+
+            joined_age = now - self.date_joined
+            if joined_age > timedelta(days=window_days):
+                return f"已封禁 {self.username}（入谷已满 {window_days} 天，不株连邀请人 {inviter.username}）。"
+
+            inviter.invite_strikes += 1
+            inviter.invite_frozen_until = now + timedelta(days=freeze_days)
+            inviter.save(update_fields=["invite_strikes", "invite_frozen_until"])
+            InviteCode.objects.filter(
+                created_by=inviter, used_by__isnull=True, expires_at__gt=now
+            ).update(expires_at=now)
+            return f"已封禁 {self.username}；其邀请人 {inviter.username} 已自动进入 {freeze_days} 天邀请冷静期（到期自动恢复）。"
 
 
 class InviteCode(models.Model):
@@ -139,6 +614,18 @@ class KnockRequest(models.Model):
     ]
 
     email = models.EmailField(verbose_name="联系邮箱")
+    normalized_email = models.CharField(
+        max_length=254,
+        blank=True,
+        db_index=True,
+        verbose_name="归一化邮箱",
+    )
+    submit_ip = models.GenericIPAddressField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name="提交 IP",
+    )
     handle = models.CharField(max_length=32, blank=True, verbose_name="期望 ID")
     profile_url = models.URLField(verbose_name="GitHub / 博客链接")
     intro = models.TextField(max_length=400, verbose_name="两句自我介绍")
@@ -177,26 +664,28 @@ class KnockRequest(models.Model):
         label = self.handle or self.email
         return f"{label} [{self.get_status_display()}]"
 
+    def save(self, *args, **kwargs):
+        self.normalized_email = normalize_email_address(self.email)
+        super().save(*args, **kwargs)
+
 
 class Post(models.Model):
-    TYPE_LINK = "link"
-    TYPE_ASK = "ask"
     TYPE_SHOW = "show"
-    TYPE_DISCUSS = "discuss"
+    TYPE_EXP = "exp"
+    TYPE_ASK = "ask"
 
     POST_TYPE_CHOICES = [
-        (TYPE_LINK, "Link"),
-        (TYPE_ASK, "Ask"),
-        (TYPE_SHOW, "Show"),
-        (TYPE_DISCUSS, "Discuss"),
+        (TYPE_SHOW, "展示"),
+        (TYPE_EXP, "经验"),
+        (TYPE_ASK, "问答"),
     ]
 
     post_type = models.CharField(
         max_length=16,
         choices=POST_TYPE_CHOICES,
-        default=TYPE_LINK,
+        default=TYPE_EXP,
         db_index=True,
-        verbose_name="类型",
+        verbose_name="主题分类",
     )
     author = models.ForeignKey(
         User,
@@ -205,12 +694,13 @@ class Post(models.Model):
         verbose_name="作者",
     )
     title = models.CharField(max_length=160, verbose_name="标题")
-    url = models.URLField(blank=True, verbose_name="外链 URL")
-    body_md = models.TextField(blank=True, verbose_name="正文 (Markdown)")
-    is_promoted = models.BooleanField(default=False, db_index=True, verbose_name="推上首页")
+    url = models.URLField(blank=True, verbose_name="作品 / 参考链接")
+    body_md = models.TextField(verbose_name="正文 (Markdown)")
     is_draft = models.BooleanField(default=False, db_index=True, verbose_name="待审草稿")
     thanks_count = models.PositiveIntegerField(default=0, verbose_name="感谢数")
     bookmark_count = models.PositiveIntegerField(default=0, verbose_name="收藏数")
+    flags_count = models.PositiveIntegerField(default=0, db_index=True, verbose_name="社区标记数")
+    flag_exempt = models.BooleanField(default=False, verbose_name="免除自动降权")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="创建时间")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="更新时间")
 
@@ -225,10 +715,8 @@ class Post(models.Model):
 
     def clean(self):
         super().clean()
-        if self.post_type == self.TYPE_LINK and not self.url and not self.body_md:
-            raise ValidationError("Link 类型的帖子至少需要填写外链 URL 或正文。")
-        if self.post_type != self.TYPE_LINK and not self.body_md and not self.url:
-            raise ValidationError("请填写正文内容或外链 URL。")
+        if not (self.body_md or "").strip():
+            raise ValidationError("请写下你的正文内容（分享作品背景、实战经验或具体问题），不支持纯裸链接投稿。")
 
     @property
     def domain(self) -> str:
@@ -241,14 +729,28 @@ class Post(models.Model):
     def body_html(self) -> str:
         return render_markdown(self.body_md)
 
+    @property
+    def is_auto_hidden(self) -> bool:
+        if self.flag_exempt:
+            return False
+        threshold = getattr(settings, "FLAG_HIDE_THRESHOLD", 3)
+        return self.flags_count >= threshold
+
     def gravity_score(self, now=None) -> float:
         """
+        Pure HN-style automatic gravity ranking (no manual homepage promotion):
         Rank = (thanks_count + 2 * bookmark_count + 1) / ((AgeHours + 2) ** 1.3)
+        - Posts reaching FLAG_PENALTY_THRESHOLD community flags automatically sink (x0.2).
         """
         now = now or timezone.now()
         age_hours = max(0.0, (now - self.created_at).total_seconds() / 3600.0)
         numerator = self.thanks_count + (2 * self.bookmark_count) + 1
-        return numerator / ((age_hours + 2.0) ** 1.3)
+        score = numerator / ((age_hours + 2.0) ** 1.3)
+        if not self.flag_exempt:
+            penalty_threshold = getattr(settings, "FLAG_PENALTY_THRESHOLD", 2)
+            if self.flags_count >= penalty_threshold:
+                score *= 0.2
+        return score
 
 
 class Comment(models.Model):
@@ -281,6 +783,7 @@ class Comment(models.Model):
         verbose_name="回复对象",
     )
     body_md = models.TextField(verbose_name="内容 (Markdown)")
+    thanks_count = models.PositiveIntegerField(default=0, verbose_name="热茶数")
     is_helpful = models.BooleanField(default=False, verbose_name="帮了大忙")
     is_folded = models.BooleanField(default=False, verbose_name="静默折叠")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="创建时间")
@@ -316,6 +819,51 @@ class Comment(models.Model):
     @property
     def body_html(self) -> str:
         return render_markdown(self.body_md)
+
+
+class CommentThank(models.Model):
+    """Positive '热茶' appreciation on comments (counts toward cumulative invite unlock)."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="comment_thanks",
+        verbose_name="赞赏人",
+    )
+    comment = models.ForeignKey(
+        Comment,
+        on_delete=models.CASCADE,
+        related_name="thanks",
+        verbose_name="评论",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="时间")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "comment"],
+                name="uniq_user_comment_thank",
+            )
+        ]
+        verbose_name = "评论热茶"
+        verbose_name_plural = "评论热茶"
+
+    @classmethod
+    def toggle(cls, user: User, comment: Comment) -> bool:
+        with transaction.atomic():
+            existing = cls.objects.filter(user=user, comment=comment)
+            if existing.exists():
+                existing.delete()
+                active = False
+            else:
+                cls.objects.create(user=user, comment=comment)
+                active = True
+            comment.thanks_count = cls.objects.filter(comment=comment).count()
+            comment.save(update_fields=["thanks_count"])
+            if active:
+                comment.author.try_unlock_invites()
+                user.reward_inviter_if_eligible()
+            return active
 
 
 class Reaction(models.Model):
@@ -378,9 +926,147 @@ class Reaction(models.Model):
                     post=post, kind=cls.KIND_THANK
                 ).count()
                 post.save(update_fields=["thanks_count"])
+                if active:
+                    post.author.try_unlock_invites()
+                    user.reward_inviter_if_eligible()
             else:
                 post.bookmark_count = cls.objects.filter(
                     post=post, kind=cls.KIND_BOOKMARK
                 ).count()
                 post.save(update_fields=["bookmark_count"])
+            return active
+
+
+class PostFlag(models.Model):
+    """HN-style quiet community flagging for automatic spam/AI-slop demotion & hiding."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="post_flags",
+        verbose_name="标记人",
+    )
+    post = models.ForeignKey(
+        Post,
+        on_delete=models.CASCADE,
+        related_name="flags",
+        verbose_name="帖子",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="标记时间")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "post"],
+                name="uniq_user_post_flag",
+            )
+        ]
+        verbose_name = "社区自动过滤标记"
+        verbose_name_plural = "社区自动过滤标记"
+
+    def __str__(self) -> str:
+        return f"{self.user.username} flagged #{self.post_id}"
+
+    @classmethod
+    def toggle(cls, user: User, post: Post) -> bool:
+        with transaction.atomic():
+            existing = cls.objects.filter(user=user, post=post)
+            if existing.exists():
+                existing.delete()
+                active = False
+            else:
+                cls.objects.create(user=user, post=post)
+                active = True
+            post.flags_count = cls.objects.filter(post=post).count()
+            post.save(update_fields=["flags_count"])
+            return active
+
+
+class SandboxNote(models.Model):
+    """Ephemeral 24-hour blackboard note for new-member warm-up & casual testing."""
+
+    author = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="sandbox_notes",
+        verbose_name="作者",
+    )
+    title = models.CharField(max_length=120, blank=True, verbose_name="标题（可选）")
+    body_md = models.TextField(max_length=2000, verbose_name="黑板内容 (Markdown)")
+    thanks_count = models.PositiveIntegerField(default=0, verbose_name="热茶数")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="创建时间")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "沙盒黑板留言"
+        verbose_name_plural = "沙盒黑板留言"
+
+    def __str__(self) -> str:
+        preview = self.title or self.body_md[:36]
+        return f"[沙盒] {self.author.username}: {preview}"
+
+    @property
+    def body_html(self) -> str:
+        return render_markdown(self.body_md)
+
+    @property
+    def expires_at(self):
+        hours = getattr(settings, "SANDBOX_RETENTION_HOURS", 24)
+        return self.created_at + timedelta(hours=hours)
+
+    @property
+    def remaining_text(self) -> str:
+        delta = self.expires_at - timezone.now()
+        total_minutes = max(0, int(delta.total_seconds() // 60))
+        hours, minutes = divmod(total_minutes, 60)
+        if hours > 0:
+            return f"{hours} 小时 {minutes} 分钟后擦除"
+        if minutes > 0:
+            return f"{minutes} 分钟后擦除"
+        return "即将擦除"
+
+    @classmethod
+    def active_cutoff(cls):
+        hours = getattr(settings, "SANDBOX_RETENTION_HOURS", 24)
+        return timezone.now() - timedelta(hours=hours)
+
+    @classmethod
+    def purge_expired(cls) -> int:
+        deleted, _ = cls.objects.filter(created_at__lt=cls.active_cutoff()).delete()
+        return deleted
+
+
+class SandboxThank(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="sandbox_thanks",
+    )
+    note = models.ForeignKey(
+        SandboxNote,
+        on_delete=models.CASCADE,
+        related_name="thanks",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "note"],
+                name="uniq_user_sandbox_thank",
+            )
+        ]
+
+    @classmethod
+    def toggle(cls, user: User, note: SandboxNote) -> bool:
+        with transaction.atomic():
+            existing = cls.objects.filter(user=user, note=note)
+            if existing.exists():
+                existing.delete()
+                active = False
+            else:
+                cls.objects.create(user=user, note=note)
+                active = True
+            note.thanks_count = cls.objects.filter(note=note).count()
+            note.save(update_fields=["thanks_count"])
             return active

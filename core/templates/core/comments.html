@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}最新回应 · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <strong style="font-size:15.5px;">最新回应</strong>
+      <span class="help" style="margin-left:6px;">看看谷民们此刻正在聊什么</span>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'home' %}">回到首页</a>
+  </div>
+
+  {% if page_obj.object_list %}
+    <ul class="post-list">
+      {% for comment in page_obj %}
+        <li class="sandbox-note">
+          <div class="comment-meta" style="margin-bottom:8px;">
+            <a href="{% url 'profile' comment.author.username %}" style="display:inline-flex;align-items:center;gap:5px;">
+              <img class="px-icon" src="{% static comment.author.pixel_icon_path %}" alt="">
+              <strong>{{ comment.author.username }}</strong>
+            </a>
+            {% if comment.reply_to_user %}
+              <span>回复 <a href="{% url 'profile' comment.reply_to_user.username %}">@{{ comment.reply_to_user.username }}</a></span>
+            {% endif %}
+            <span class="meta-dot">·</span>
+            <span>{{ comment.created_at|timesince }}前</span>
+            {% if comment.is_helpful %}
+              <span class="helpful-stamp">
+                <img class="px-icon" src="{% static 'icons/stamp.svg' %}" alt="帮了大忙">
+                帮了大忙
+              </span>
+            {% endif %}
+          </div>
+
+          <div style="font-size:13px;color:var(--muted);margin-bottom:6px;">
+            回应了
+            <span class="post-tag post-tag-{{ comment.post.post_type }}" style="margin:0 4px;">{{ comment.post.get_post_type_display }}</span>
+            <a href="{% url 'post_detail' comment.post_id %}#c-{{ comment.pk }}" style="color:var(--ink);font-weight:600;">
+              {{ comment.post.title }}
+            </a>
+          </div>
+
+          <div class="md-body">{{ comment.body_html }}</div>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <nav class="pager">
+      <div>
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}">&larr; 上一页</a>
+        {% endif %}
+      </div>
+      <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
+      <div>
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}">下一页 &rarr;</a>
+        {% endif %}
+      </div>
+    </nav>
+  {% else %}
+    <div class="card-pad">
+      <p class="help" style="margin:0;">谷内还没有公开回应，去首页挑一篇帖子聊聊吧。</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

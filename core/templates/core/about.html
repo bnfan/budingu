@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}关于布丁谷 · budingu.com{% endblock %}
+
+{% block content %}
+<article class="card card-pad about-article">
+  <div class="post-header" style="display:flex;align-items:center;gap:12px;">
+    <img class="brand-logo" src="{% static maple_logo_path %}" alt="布丁谷{{ maple_season_label }}" style="width:36px;height:36px;">
+    <div>
+      <h1 style="margin:0;font-size:22px;">关于布丁谷</h1>
+      <div class="help" style="margin:2px 0 0;">About · budingu.com</div>
+    </div>
+  </div>
+
+  <div class="md-body" style="font-size:15px;line-height:1.8;">
+    <p><strong>在这个巨变的 AI 时代，普通的技术人如何找到自己的出路？</strong></p>
+    <p>我（本站 ID：<a href="{% url 'profile' 'bud' %}">bud</a>）曾经是一个程序开发者，从互联网 1.0、2.0 一路走到移动互联网，网站、APP、游戏都折腾过。如今 AI 大潮拍过来，我也一样被卷了进去——每天一睁眼就在盘算：Token 还剩多少、额度什么时候重置、怎么用 AI 做出能赚点小钱的产品，以及做出来以后怎么推给需要它的人。</p>
+    <p>这就是布丁谷（budingu.com）的由来——想给像我一样的人建一个小地方，真诚地聊聊怎么用AI做产品、怎么赚点小钱，以及一路折腾下来的心得体会。</p>
+    <p>“布丁”取自“布衣与白丁”，意思是普通的技术开发者；域名 budingu 恰好还能拆成 bud-in-gu，bud 是老友的意思。希望住进这个山谷的每个人，都能在这里遇到几个值得信赖的朋友。</p>
+    <blockquote>
+      <p style="margin:0;"><strong>Buddy，欢迎来到布丁谷！</strong></p>
+    </blockquote>
+
+    <h2 style="font-size:17px;margin:24px 0 10px;">内容规则</h2>
+    <p style="margin-bottom:6px;"><strong>受欢迎的内容：</strong></p>
+    <ul style="margin:0 0 14px;padding-left:20px;">
+      <li>对社区有帮助的技术迭代新闻</li>
+      <li>自己亲手做的产品或项目（哪怕还在早期）</li>
+      <li>亲身踩过的坑、真实复盘与变现经验</li>
+      <li>AI 回答不好、需要真人经验的问题</li>
+    </ul>
+
+    <p style="margin-bottom:6px;"><strong>不欢迎的内容：</strong></p>
+    <ul style="margin:0 0 14px;padding-left:20px;">
+      <li><strong>纯硬广与引流帖：</strong>禁止拉人头、发完就跑的推广贴（欢迎分享自己的付费产品，但请以真诚交流、复盘或求反馈为主）</li>
+      <li><strong>AI 灌水内容：</strong>欢迎讨论 AI，但禁止直接复制粘贴 AI 生成的水帖或敷衍回复，这里只留给真人说话</li>
+      <li><strong>低信噪比内容：</strong>无营养的情绪宣泄、灌水贴或伸手党提问</li>
+    </ul>
+
+    <h2 style="font-size:17px;margin:24px 0 10px;">信任阶梯与邀请机制</h2>
+    <p>社区采用邀请制，且每个人的上级邀请关系在 <a href="{% url 'invite_tree' %}">家族树</a> 公开可见。采用邀请制绝不是为了打造精英俱乐部，相反，这里加入的都是彼此平等的技术开发者——所有正式成员每日发帖上限一律为 1 篇、回复不限。邀请制的唯一目的，是抵御垃圾信息，建立最基本的信任。</p>
+    <ul style="margin:0 0 14px;padding-left:20px;">
+      <li><strong>L0 新客：</strong>入谷 24 小时内（静默期），仅可在「沙盒」发言；主区可阅读与收藏，暂不能发帖、回复或递热茶。</li>
+      <li><strong>L1 布丁谷民：</strong>通过 24 小时静默期即正式入住，主区每日可发 1 篇帖子、回复不限、可递热茶与收藏，暂无邀请权。</li>
+      <li><strong>L2 谷中友人：</strong>正式入住满 7 天，且收获至少 7 位不同谷民的热茶赞赏，即自动解锁邀请权（持码上限 1 枚）。受邀朋友成为活跃谷民（满 14 天、至少 3 个活跃日、送出 ≥ 5 杯热茶且发言无违规）或晋升「谷中友人」后，系统立即补回 1 枚额度；若对方暂未活跃，距上次发码满 30 天且本人近期有正常活跃，也会自动保底补回 1 枚。</li>
+      <li><strong>L3 谷中耕者：</strong>正式入住满 60 天，累计收获 ≥ 30 杯热茶（来自至少 10 位不同谷民）且无违规记录，即解锁社区 <code>[标记]</code> 自动过滤权限（1 票）与主页「我的作品」展柜。</li>
+      <li><strong>单码有效期：</strong>生成的邀请码 24 小时内有效；若超时未被使用则自动失效、不扣除额度，可再次生成。</li>
+      <li><strong>邀请者责任：</strong>邀请关系在家族树公开可见，请尽量邀请你真正了解的朋友。若受邀账号在入谷 30 天内因垃圾广告或恶意攻击被封禁，邀请人不会被封号，但邀请功能将自动进入 30 天冷静期（到期自动恢复）；如存在恶意放水或倒卖邀请码，将收回其邀请权。</li>
+      <li><strong>敲门通道：</strong>暂未认识老谷民的朋友，也可通过 <a href="{% url 'knock' %}">申请入谷</a> 提交个人项目或博客链接（同一邮箱 30 天内限申请一次）。</li>
+    </ul>
+
+    <h2 style="font-size:17px;margin:24px 0 10px;">发帖与沙盒规则</h2>
+    <p>沙盒是一个供新客热身与排版测试的临时区，系统每小时自动清理一次，仅保留过去 24 小时内的内容，超时将被彻底删除且无法恢复。</p>
+    <p>正式入住后，所有成员每日最多可发布 1 篇帖子（回复数量不限），且首页排序完全由社区成员的「热茶」与「收藏」自动决定，不设人工推上首页特权。</p>
+
+    <h2 style="font-size:17px;margin:24px 0 10px;">设计灵感</h2>
+    <p style="margin-bottom:6px;">本站的设计灵感参考了以下优秀社区：</p>
+    <ul style="margin:0 0 14px;padding-left:20px;">
+      <li><a href="https://news.ycombinator.com/" target="_blank" rel="noopener noreferrer">Hacker News</a></li>
+      <li><a href="https://www.v2ex.com/" target="_blank" rel="noopener noreferrer">V2EX</a></li>
+      <li><a href="https://lobste.rs/" target="_blank" rel="noopener noreferrer">Lobsters</a></li>
+      <li><a href="https://www.nodeseek.com/" target="_blank" rel="noopener noreferrer">NodeSeek</a></li>
+    </ul>
+
+    <h2 style="font-size:17px;margin:24px 0 10px;">技术与运行</h2>
+    <p>布丁谷采用极简的单体架构（Django + SQLite + HTMX），托管在一台普通的 VPS 上，没有任何多余的追踪脚本与复杂依赖。</p>
+    <p>保持极低的运行成本与纯文本界面，是为了确保这个小社区能够由一个人长期、稳定、自给自足地维护下去。</p>
+  </div>
+</article>
+{% endblock %}

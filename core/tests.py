@@ -2,12 +2,12 @@ from datetime import timedelta
 
 from django.core.management import call_command
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .markdown_utils import render_markdown
-from .models import Comment, InviteCode, KnockRequest, Post, Reaction, User
+from .models import Comment, CommentThank, InviteCode, KnockRequest, Post, Reaction, SandboxNote, User
 
 
 class SQLiteAndMarkdownTests(TestCase):
@@ -44,6 +44,7 @@ class CoreModelAndFlowTests(TestCase):
             pixel_icon="lantern",
             invite_quota=5,
         )
+        veteran_joined = timezone.now() - timedelta(days=10)
         self.alice = User.objects.create_user(
             username="alice",
             email="alice@example.com",
@@ -51,6 +52,9 @@ class CoreModelAndFlowTests(TestCase):
             invited_by=self.staff,
             pixel_icon="coffee",
             working_on="写一个极简静态博客",
+            date_joined=veteran_joined,
+            invite_quota=1,
+            invite_unlocked=True,
         )
         self.bob = User.objects.create_user(
             username="bob",
@@ -58,62 +62,85 @@ class CoreModelAndFlowTests(TestCase):
             password="strong-password-123",
             invited_by=self.alice,
             pixel_icon="terminal",
+            date_joined=veteran_joined,
         )
 
     def test_invite_chain_lineage(self):
         chain = [u.username for u in self.bob.invite_chain()]
         self.assertEqual(chain, ["founder", "alice", "bob"])
 
-    def test_dual_stream_and_gravity_ranking(self):
+    def test_feeds_category_and_gravity_ranking(self):
         now = timezone.now()
         # Draft post must stay invisible to normal users
         Post.objects.create(
             author=self.staff,
             title="Draft signal",
             url="https://example.com/draft",
+            body_md="Draft body",
             is_draft=True,
-            is_promoted=True,
         )
-        # Unpromoted post appears in /latest/ but not /
-        unpromoted = Post.objects.create(
+        # Normal ask post appears in home (all) and /ask/, but not /exp/ or /show/
+        ask_post = Post.objects.create(
             author=self.alice,
-            title="Latest only post",
-            body_md="Hello latest",
-            is_promoted=False,
+            post_type=Post.TYPE_ASK,
+            title="Ask post in home",
+            body_md="Hello ask",
         )
-        # Older low-score promoted post
+        # Older low-score exp post
         older = Post.objects.create(
             author=self.alice,
-            title="Older promoted",
+            post_type=Post.TYPE_EXP,
+            title="Older exp note",
             body_md="Body",
-            is_promoted=True,
             thanks_count=1,
             bookmark_count=0,
         )
         Post.objects.filter(pk=older.pk).update(created_at=now - timedelta(hours=24))
         older.refresh_from_db()
 
-        # Newer bookmarked promoted post should outrank older one
+        # Newer bookmarked show post should outrank older one
         bookmarked = Post.objects.create(
             author=self.bob,
-            title="High bookmark promoted",
-            body_md="Body",
-            is_promoted=True,
+            post_type=Post.TYPE_SHOW,
+            title="High bookmark show",
+            url="https://github.com/example/repo",
+            body_md="Built with SQLite",
             thanks_count=1,
             bookmark_count=4,
         )
         self.assertGreater(bookmarked.gravity_score(now), older.gravity_score(now))
 
+        # Home shows all published posts (show + exp + ask), purely ranked by HN gravity,
+        # and title ALWAYS links to internal post_detail even when url is set.
         home_resp = self.client.get(reverse("home"))
         self.assertEqual(home_resp.status_code, 200)
         home_posts = list(home_resp.context["page_obj"].object_list)
-        self.assertEqual([p.pk for p in home_posts], [bookmarked.pk, older.pk])
+        self.assertEqual([p.pk for p in home_posts], [bookmarked.pk, ask_post.pk, older.pk])
         self.assertNotContains(home_resp, "Draft signal")
-        self.assertNotContains(home_resp, unpromoted.title)
+        self.assertContains(home_resp, f'href="/p/{bookmarked.pk}/"')
 
-        latest_resp = self.client.get(reverse("latest"))
-        self.assertContains(latest_resp, unpromoted.title)
-        self.assertNotContains(latest_resp, "Draft signal")
+        # Topic feeds filter strictly by post_type
+        exp_resp = self.client.get(reverse("feed_exp"))
+        self.assertContains(exp_resp, older.title)
+        self.assertNotContains(exp_resp, ask_post.title)
+        self.assertNotContains(exp_resp, bookmarked.title)
+
+        ask_resp = self.client.get(reverse("feed_ask"))
+        self.assertContains(ask_resp, ask_post.title)
+        self.assertNotContains(ask_resp, older.title)
+
+        show_resp = self.client.get(reverse("feed_show"))
+        self.assertContains(show_resp, bookmarked.title)
+        self.assertNotContains(show_resp, older.title)
+
+        # Bare link post without body_md is rejected
+        self.client.force_login(self.staff)
+        bad_submit = self.client.post(
+            reverse("post_create"),
+            {"post_type": Post.TYPE_SHOW, "title": "Bare link", "url": "https://example.com", "body_md": "   "},
+        )
+        self.assertEqual(bad_submit.status_code, 200)
+        self.assertFalse(Post.objects.filter(title="Bare link").exists())
 
     def test_comment_max_two_levels_lock(self):
         post = Post.objects.create(author=self.alice, title="Ask test", post_type=Post.TYPE_ASK, body_md="Q?")
@@ -125,7 +152,24 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(level3_attempt.reply_to_user_id, self.alice.pk)
 
     def test_htmx_reactions_teacup_and_bookmark(self):
-        post = Post.objects.create(author=self.alice, title="Great tool", url="https://example.com", is_promoted=True)
+        post = Post.objects.create(author=self.alice, title="Great tool", url="https://example.com", body_md="Tool notes")
+        # Toggle bookmark on own post is allowed, but thanking own post is forbidden (403)
+        self.client.force_login(self.alice)
+        self.assertEqual(
+            self.client.post(
+                reverse("toggle_reaction", args=[post.pk, Reaction.KIND_THANK]),
+                HTTP_HX_REQUEST="true",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("toggle_reaction", args=[post.pk, Reaction.KIND_BOOKMARK]),
+                HTTP_HX_REQUEST="true",
+            ).status_code,
+            200,
+        )
+
         self.client.force_login(self.bob)
 
         resp = self.client.post(
@@ -153,7 +197,7 @@ class CoreModelAndFlowTests(TestCase):
         )
         self.assertContains(resp3, "bookmark-lit.svg")
         post.refresh_from_db()
-        self.assertEqual(post.bookmark_count, 1)
+        self.assertEqual(post.bookmark_count, 2)
 
     def test_htmx_inline_reply_helpful_stamp_and_staff_actions(self):
         post = Post.objects.create(author=self.alice, title="How to tune SQLite?", post_type=Post.TYPE_ASK, body_md="Help")
@@ -183,24 +227,14 @@ class CoreModelAndFlowTests(TestCase):
         forbidden = self.client.post(reverse("toggle_helpful", args=[c1.pk]), HTTP_HX_REQUEST="true")
         self.assertEqual(forbidden.status_code, 403)
 
-        # Non-staff cannot promote/fold
-        self.assertEqual(
-            self.client.post(reverse("staff_toggle_promote", args=[post.pk]), HTTP_HX_REQUEST="true").status_code,
-            403,
-        )
+        # Non-staff cannot fold comments
         self.assertEqual(
             self.client.post(reverse("staff_toggle_fold", args=[c1.pk]), HTTP_HX_REQUEST="true").status_code,
             403,
         )
 
-        # HTMX #4: Staff quick promote & silent fold
+        # Staff silent comment fold
         self.client.force_login(self.staff)
-        promo_resp = self.client.post(reverse("staff_toggle_promote", args=[post.pk]), HTTP_HX_REQUEST="true")
-        self.assertEqual(promo_resp.status_code, 200)
-        self.assertContains(promo_resp, "[撤下首页]")
-        post.refresh_from_db()
-        self.assertTrue(post.is_promoted)
-
         fold_resp = self.client.post(reverse("staff_toggle_fold", args=[c1.pk]), HTTP_HX_REQUEST="true")
         self.assertEqual(fold_resp.status_code, 200)
         self.assertContains(fold_resp, "静默折叠")
@@ -208,33 +242,87 @@ class CoreModelAndFlowTests(TestCase):
         self.assertTrue(c1.is_folded)
 
     def test_knock_and_invite_registration_flow(self):
-        # Knock submission
+        # Knock submission + 30-day duplicate email cooldown (including +alias & Gmail dots) + IP limit
         knock_resp = self.client.post(
             reverse("knock"),
             {
-                "email": "newdev@example.com",
+                "email": "new.dev@gmail.com",
                 "handle": "charlie",
                 "profile_url": "https://github.com/charlie",
                 "intro": "在做本地优先的 SQLite 笔记工具，希望能跟大家交流。",
             },
+            REMOTE_ADDR="10.0.0.1",
         )
         self.assertEqual(knock_resp.status_code, 200)
         self.assertEqual(KnockRequest.objects.count(), 1)
 
-        # Member generates invite code and decrements quota
+        dup_knock = self.client.post(
+            reverse("knock"),
+            {
+                "email": "newdev+spam@gmail.com",
+                "handle": "charlie2",
+                "profile_url": "https://github.com/charlie",
+                "intro": "别名绕过测试。",
+            },
+            REMOTE_ADDR="10.0.0.2",
+        )
+        self.assertContains(dup_knock, "请勿重复提交")
+        self.assertEqual(KnockRequest.objects.count(), 1)
+
+        # Same IP 2nd distinct email succeeds, 3rd within 24h is blocked
+        self.client.post(
+            reverse("knock"),
+            {
+                "email": "second@example.com",
+                "profile_url": "https://github.com/second",
+                "intro": "第二个申请。",
+            },
+            REMOTE_ADDR="10.0.0.1",
+        )
+        self.assertEqual(KnockRequest.objects.count(), 2)
+        third_ip = self.client.post(
+            reverse("knock"),
+            {
+                "email": "third@example.com",
+                "profile_url": "https://github.com/third",
+                "intro": "同 IP 第三次申请。",
+            },
+            REMOTE_ADDR="10.0.0.1",
+        )
+        self.assertContains(third_ip, "次数过多")
+        self.assertEqual(KnockRequest.objects.count(), 2)
+
+        with override_settings(KNOCK_OPEN=False):
+            closed_resp = self.client.get(reverse("knock"))
+            self.assertContains(closed_resp, "暂时关闭")
+
+        # Member (L2) generates 24h invite code (48-bit); quota is NOT deducted until registration,
+        # and L2 cannot hold a 2nd active unused code at the same time.
         self.client.force_login(self.alice)
         self.client.post(reverse("invites"), {"note": "给朋友"})
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.invite_quota, 1)
         invite = InviteCode.objects.get(created_by=self.alice)
         self.assertTrue(invite.is_valid)
+        self.assertRegex(invite.code, r"^BDG-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$")
 
-        # New user registers with invite code
+        # Second immediate generation is blocked by active unused invite cap (1 for L2)
+        self.client.post(reverse("invites"), {"note": "囤码测试"})
+        self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 1)
+
+        # If the 24h code expires unused, quota stays 1 and alice can regenerate a fresh code!
+        InviteCode.objects.filter(pk=invite.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
+        self.client.post(reverse("invites"), {"note": "过期后重发"})
+        self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 2)
+        fresh_invite = InviteCode.objects.filter(created_by=self.alice).order_by("-created_at").first()
+        self.assertTrue(fresh_invite.is_valid)
+
+        # New user registers with fresh invite code -> inviter's quota drops to 0
         self.client.logout()
         reg_resp = self.client.post(
             reverse("register"),
             {
-                "invite_code": invite.code,
+                "invite_code": fresh_invite.code,
                 "username": "charlie",
                 "email": "charlie@example.com",
                 "password1": "VeryStrongPass!2026",
@@ -246,9 +334,38 @@ class CoreModelAndFlowTests(TestCase):
         self.assertRedirects(reg_resp, reverse("home"))
         charlie = User.objects.get(username="charlie")
         self.assertEqual(charlie.invited_by_id, self.alice.pk)
-        invite.refresh_from_db()
-        self.assertFalse(invite.is_valid)
-        self.assertEqual(invite.used_by_id, charlie.pk)
+        self.assertEqual(charlie.member_type_label, "新客")
+        fresh_invite.refresh_from_db()
+        self.assertFalse(fresh_invite.is_valid)
+        self.assertEqual(fresh_invite.used_by_id, charlie.pk)
+        self.alice.refresh_from_db()
+        self.assertEqual(self.alice.invite_quota, 0)
+
+        # Knock-approved invite code is issued by staff (bud) -> registers under bud's invite tree
+        knock_invite = InviteCode.objects.create(created_by=self.staff, note="敲门通过: knocker")
+        self.client.logout()
+        knock_reg = self.client.post(
+            reverse("register"),
+            {
+                "invite_code": knock_invite.code,
+                "username": "knocker_dev",
+                "email": "knocker_dev@example.com",
+                "password1": "VeryStrongPass!2026",
+                "password2": "VeryStrongPass!2026",
+                "pixel_icon": "terminal",
+                "working_on": "做独立 AI 工具",
+            },
+        )
+        self.assertRedirects(knock_reg, reverse("home"))
+        knocker = User.objects.get(username="knocker_dev")
+        self.assertEqual(knocker.invited_by_id, self.staff.pk)
+        knocker_prof = self.client.get(reverse("profile", args=[knocker.username]))
+        self.assertContains(knocker_prof, "邀请人")
+        self.assertContains(knocker_prof, self.staff.username)
+        self.assertNotContains(knocker_prof, "入谷方式")
+        tree_resp = self.client.get(reverse("invite_tree"))
+        self.assertContains(tree_resp, "knocker_dev")
+        self.assertNotContains(tree_resp, "敲门入谷")
 
     def test_fetch_radar_seed_demo_is_idempotent(self):
         call_command("fetch_radar", seed_demo=True)
@@ -256,3 +373,511 @@ class CoreModelAndFlowTests(TestCase):
         # Running again does not duplicate
         call_command("fetch_radar", seed_demo=True)
         self.assertEqual(Post.objects.filter(is_draft=True).count(), 3)
+
+    def test_about_page(self):
+        resp = self.client.get(reverse("about"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "关于布丁谷")
+        self.assertContains(resp, "在这个巨变的 AI 时代，普通的技术人如何找到自己的出路？")
+        self.assertContains(resp, "Buddy，欢迎来到布丁谷！")
+        self.assertEqual(Post.POST_TYPE_CHOICES, [("show", "展示"), ("exp", "经验"), ("ask", "问答")])
+
+    def test_invite_tree_and_member_numbers(self):
+        resp = self.client.get(reverse("invite_tree"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "布丁谷家族树")
+        self.assertNotContains(resp, f"#{self.staff.member_number}")
+        self.assertContains(resp, "alice")
+        self.assertContains(resp, "bob")
+        self.assertContains(resp, "写一个极简静态博客")
+
+        profile_resp = self.client.get(reverse("profile", args=[self.staff.username]))
+        self.assertEqual(profile_resp.status_code, 200)
+        self.assertContains(profile_resp, "会员类型")
+        self.assertContains(profile_resp, "站长")
+        self.assertContains(profile_resp, "布丁谷民")
+        self.assertEqual(self.staff.member_type_label, "站长 · 布丁谷民")
+        self.assertContains(profile_resp, "入谷时间")
+        self.assertContains(profile_resp, "热茶往来")
+        self.assertContains(profile_resp, "收到")
+        self.assertContains(profile_resp, "送出")
+        self.assertContains(profile_resp, reverse("profile_posts", args=[self.staff.username]))
+        self.assertContains(profile_resp, reverse("profile_comments", args=[self.staff.username]))
+        self.assertNotContains(profile_resp, "早期谷民")
+        self.assertNotContains(profile_resp, "查看完整家族树")
+        self.assertNotContains(profile_resp, "谷内概况")
+
+        posts_resp = self.client.get(reverse("profile_posts", args=[self.alice.username]))
+        self.assertEqual(posts_resp.status_code, 200)
+        comments_resp = self.client.get(reverse("profile_comments", args=[self.alice.username]))
+        self.assertEqual(comments_resp.status_code, 200)
+
+    def test_new_member_silent_period_and_sandbox_lifecycle(self):
+        newbie = User.objects.create_user(
+            username="newbie",
+            email="newbie@example.com",
+            password="strong-password-123",
+            invited_by=self.alice,
+        )
+        self.assertTrue(newbie.is_in_silent_period)
+        self.assertFalse(self.staff.is_in_silent_period)
+        self.assertFalse(self.alice.is_in_silent_period)
+
+        post = Post.objects.create(author=self.alice, title="Main post", body_md="Hello")
+        c1 = Comment.objects.create(post=post, author=self.bob, body_md="First comment")
+
+        # Newbie (L0 新客) cannot thank posts or comments (403), but CAN bookmark (200)
+        self.client.force_login(newbie)
+        self.assertEqual(newbie.member_type_label, "新客")
+        self.assertEqual(
+            self.client.post(
+                reverse("toggle_reaction", args=[post.pk, Reaction.KIND_THANK]),
+                HTTP_HX_REQUEST="true",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("toggle_comment_thank", args=[c1.pk]),
+                HTTP_HX_REQUEST="true",
+            ).status_code,
+            403,
+        )
+        bm_resp = self.client.post(
+            reverse("toggle_reaction", args=[post.pk, Reaction.KIND_BOOKMARK]),
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(bm_resp.status_code, 200)
+        self.assertContains(bm_resp, "bookmark-lit.svg")
+
+        # Newbie is redirected to /sandbox/ when trying to submit a post or top-level comment
+        self.assertRedirects(self.client.get(reverse("post_create")), reverse("sandbox"))
+        self.assertRedirects(
+            self.client.post(reverse("post_detail", args=[post.pk]), {"body_md": "Hi"}),
+            reverse("sandbox"),
+        )
+        self.assertEqual(
+            self.client.post(reverse("create_reply", args=[c1.pk]), {"body_md": "Reply"}, HTTP_HX_REQUEST="true").status_code,
+            403,
+        )
+
+        # Newbie can post freely on the sandbox blackboard (but cannot thank sandbox notes)
+        sb_resp = self.client.post(
+            reverse("sandbox"),
+            {"title": "新人报到", "body_md": "大家好，测试一下 `Markdown`！"},
+        )
+        self.assertRedirects(sb_resp, reverse("sandbox"))
+        note = SandboxNote.objects.get(author=newbie)
+        self.assertEqual(
+            self.client.post(reverse("sandbox_thank", args=[note.pk]), HTTP_HX_REQUEST="true").status_code,
+            403,
+        )
+
+        # Veteran member hands out a pixel teacup via HTMX
+        self.client.force_login(self.alice)
+        thank_resp = self.client.post(reverse("sandbox_thank", args=[note.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(thank_resp.status_code, 200)
+        self.assertContains(thank_resp, "teacup-lit.svg")
+        note.refresh_from_db()
+        self.assertEqual(note.thanks_count, 1)
+
+        # Notes older than 24h are hard-deleted by cleanup_sandbox command
+        old_note = SandboxNote.objects.create(author=self.alice, body_md="Yesterday chalk")
+        SandboxNote.objects.filter(pk=old_note.pk).update(created_at=timezone.now() - timedelta(hours=25))
+        call_command("cleanup_sandbox")
+        self.assertFalse(SandboxNote.objects.filter(pk=old_note.pk).exists())
+        self.assertTrue(SandboxNote.objects.filter(pk=note.pk).exists())
+
+    def test_seasonal_maple_tree_logo(self):
+        for season in ("spring", "autumn", "winter"):
+            resp = self.client.get(reverse("home") + f"?season={season}")
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, f"icons/maple-tree-{season}.svg")
+
+    def test_recent_comments_stream(self):
+        pub_post = Post.objects.create(author=self.alice, title="Public post", body_md="Body")
+        draft_post = Post.objects.create(author=self.staff, title="Draft post", body_md="Draft", is_draft=True)
+        visible_c = Comment.objects.create(post=pub_post, author=self.bob, body_md="Visible reply content")
+        Comment.objects.create(post=pub_post, author=self.bob, body_md="Folded hidden reply", is_folded=True)
+        Comment.objects.create(post=draft_post, author=self.staff, body_md="Draft hidden reply")
+
+        resp = self.client.get(reverse("recent_comments"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Visible reply content")
+        self.assertContains(resp, f"/p/{pub_post.pk}/#c-{visible_c.pk}")
+        self.assertNotContains(resp, "Folded hidden reply")
+        self.assertNotContains(resp, "Draft hidden reply")
+
+    def test_post_friction_and_daily_limit(self):
+        self.client.force_login(self.alice)
+        long_body = "这是我亲手在本地折腾 SQLite WAL 和 HTMX 时踩到的真实坑与完整复盘记录，字数足够长。"
+
+        # Missing human_confirm or body < 30 chars must be rejected
+        too_short = self.client.post(
+            reverse("post_create"),
+            {"post_type": Post.TYPE_EXP, "title": "Short post", "body_md": "太短了", "human_confirm": "on"},
+        )
+        self.assertEqual(too_short.status_code, 200)
+        self.assertFalse(Post.objects.filter(title="Short post").exists())
+
+        no_pledge = self.client.post(
+            reverse("post_create"),
+            {"post_type": Post.TYPE_EXP, "title": "No pledge", "body_md": long_body},
+        )
+        self.assertEqual(no_pledge.status_code, 200)
+        self.assertFalse(Post.objects.filter(title="No pledge").exists())
+
+        # Valid post succeeds (daily limit = 1 for normal members)
+        first = self.client.post(
+            reverse("post_create"),
+            {
+                "post_type": Post.TYPE_EXP,
+                "title": "Valid first post",
+                "body_md": long_body,
+                "human_confirm": "on",
+            },
+        )
+        self.assertEqual(first.status_code, 302)
+
+        # 2nd post within 24h is blocked by daily limit (1/day)
+        second = self.client.post(
+            reverse("post_create"),
+            {"post_type": Post.TYPE_EXP, "title": "Second post", "body_md": long_body, "human_confirm": "on"},
+        )
+        self.assertRedirects(second, reverse("post_create"))
+        self.assertFalse(Post.objects.filter(title="Second post").exists())
+
+    def test_l0_to_l3_trust_ladder_inviter_reward_and_soft_ban(self):
+        # bob (L1 布丁谷民, settled 9 days, invited by alice who currently has quota=0)
+        self.alice.invite_quota = 0
+        self.alice.save(update_fields=["invite_quota"])
+        self.assertEqual(self.bob.member_type_label, "布丁谷民")
+        self.assertEqual(self.bob.invite_quota, 0)
+        self.assertFalse(self.bob.invite_unlocked)
+
+        p_bob = Post.objects.create(
+            author=self.bob,
+            post_type=Post.TYPE_SHOW,
+            title="Bob's tool",
+            body_md="这是一个超过三十个字的真实作品分享，记录了我用 Python 写的命令行工具。",
+        )
+        other_post = Post.objects.create(
+            author=self.alice,
+            post_type=Post.TYPE_ASK,
+            title="Ask SQLite",
+            body_md="这是一个超过三十个字的真实求助问题，希望得到一线工程经验的解答。",
+        )
+        c_bob = Comment.objects.create(post=other_post, author=self.bob, body_md="Try busy_timeout=5000")
+
+        # Self-thanking own comment is forbidden (403)
+        self.client.force_login(self.bob)
+        self.assertEqual(
+            self.client.post(reverse("toggle_comment_thank", args=[c_bob.pk]), HTTP_HX_REQUEST="true").status_code,
+            403,
+        )
+
+        # 6 distinct thankers (including 1 person thanking both post & comment) -> still NOT L2!
+        thankers = [self.staff, self.alice] + [
+            User.objects.create_user(
+                username=f"fan{i}",
+                password="strong-password-123",
+                date_joined=timezone.now() - timedelta(days=10),
+            )
+            for i in range(5)
+        ]
+        for u in thankers[:6]:
+            Reaction.toggle(u, p_bob, Reaction.KIND_THANK)
+        # alice also thanks bob's comment -> 7 total thanks, but only 6 distinct thankers -> still L1!
+        self.client.force_login(self.alice)
+        c_resp = self.client.post(reverse("toggle_comment_thank", args=[c_bob.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(c_resp.status_code, 200)
+        self.assertContains(c_resp, "teacup-lit.svg")
+        self.bob.refresh_from_db()
+        self.assertFalse(self.bob.invite_unlocked)
+        self.assertEqual(self.bob.member_type_label, "布丁谷民")
+
+        # 7th distinct thanker -> unlocks L2 谷中友人 (quota=1) AND returns +1 to inviter alice (L2 cap=1)
+        Reaction.toggle(thankers[6], p_bob, Reaction.KIND_THANK)
+        self.bob.refresh_from_db()
+        self.alice.refresh_from_db()
+        self.assertTrue(self.bob.invite_unlocked)
+        self.assertEqual(self.bob.member_type_label, "谷中友人")
+        self.assertEqual(self.bob.invite_quota, 1)
+        self.assertTrue(self.bob.invite_rewarded_inviter)
+        self.assertEqual(self.alice.invite_quota, 1)
+
+        # L2 谷中友人 cannot edit/save the L3 1-project showcase
+        self.client.force_login(self.bob)
+        self.client.post(
+            reverse("profile_edit"),
+            {
+                "pixel_icon": "sprout",
+                "working_on": "trying",
+                "showcase_name": "ShouldBeIgnored",
+                "showcase_url": "https://example.com",
+            },
+        )
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.showcase_name, "")
+
+        # Promote alice to L3 谷中耕者: 60+ settled days, >= 30 thanks from >= 15 unique thankers, no violations
+        User.objects.filter(pk=self.alice.pk).update(date_joined=timezone.now() - timedelta(days=65))
+        self.alice.refresh_from_db()
+        alice_posts = [
+            Post.objects.create(
+                author=self.alice,
+                post_type=Post.TYPE_EXP,
+                title=f"Alice deep post {k}",
+                body_md="这是一篇超过三十个字的一线实战复盘文章，详细记录了产品开发与成本优化。",
+            )
+            for k in range(3)
+        ]
+        # Only 9 distinct fans giving 27 thanks -> NOT enough for L3 (anti-mutual-farming!)
+        extra_voters = thankers + [
+            User.objects.create_user(
+                username=f"l3fan{i}",
+                password="strong-password-123",
+                date_joined=timezone.now() - timedelta(days=20),
+            )
+            for i in range(10)
+        ]
+        for ap in alice_posts:
+            for u in extra_voters[:10]:
+                if u.pk != self.alice.pk:
+                    Reaction.toggle(u, ap, Reaction.KIND_THANK)
+        self.alice.refresh_from_db()
+        self.assertFalse(self.alice.is_l3_cultivator())
+
+        # Reach >= 10 distinct thankers and >= 30 total thanks -> unlocks L3 谷中耕者 (unified cap=1)!
+        for u in extra_voters[10:]:
+            if u.pk != self.alice.pk:
+                Reaction.toggle(u, alice_posts[0], Reaction.KIND_THANK)
+        self.alice.refresh_from_db()
+        self.assertEqual(self.alice.member_type_label, "谷中耕者")
+        self.assertTrue(self.alice.is_l3_cultivator())
+        self.assertEqual(self.alice.invite_cap, 1)
+        self.assertEqual(self.alice.invite_quota, 1)
+        self.assertTrue(self.alice.can_showcase_project)
+
+        # L3 谷中耕者 unlocks 1-project showcase on profile_edit & renders on /u/alice/
+        self.client.force_login(self.alice)
+        self.client.post(
+            reverse("profile_edit"),
+            {
+                "pixel_icon": "sprout",
+                "working_on": "Building AI CLI",
+                "showcase_name": "BudCLI",
+                "showcase_tagline": "极简本地 AI 命令行工具",
+                "showcase_url": "https://budcli.dev",
+            },
+        )
+        self.alice.refresh_from_db()
+        self.assertEqual(self.alice.showcase_name, "BudCLI")
+        prof_resp = self.client.get(reverse("profile", args=[self.alice.username]))
+        self.assertContains(prof_resp, "我的作品")
+        self.assertContains(prof_resp, "BudCLI")
+        self.assertContains(prof_resp, "极简本地 AI 命令行工具")
+
+        # L3 谷中耕者 shares unified cap of 1 simultaneous 24h code (2nd is blocked)
+        self.client.post(reverse("invites"), {"note": "耕者邀请 1"})
+        self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 1)
+        self.client.post(reverse("invites"), {"note": "第 2 枚应被拦截"})
+        self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 1)
+
+        # Inviter responsibility (30-day liability window):
+        # 1) Old invitee (>30d since joining) banned -> does NOT penalize inviter
+        old_bad = User.objects.create_user(
+            username="old_compromised",
+            password="strong-password-123",
+            invited_by=self.alice,
+            date_joined=timezone.now() - timedelta(days=45),
+        )
+        old_bad.ban_with_soft_accountability()
+        self.alice.refresh_from_db()
+        self.assertFalse(self.alice.is_invite_frozen)
+        self.assertEqual(self.alice.invite_strikes, 0)
+        self.assertTrue(self.alice.is_l3_cultivator())
+
+        # 2) New invitee (within 30d) banned -> automatic 30-day cooldown
+        bad1 = User.objects.create_user(username="spammer1", password="strong-password-123", invited_by=self.alice)
+        bad1.ban_with_soft_accountability()
+        self.alice.refresh_from_db()
+        self.assertTrue(self.alice.is_active)
+        self.assertEqual(self.alice.invite_strikes, 1)
+        self.assertTrue(self.alice.is_invite_frozen)
+        self.assertFalse(self.alice.invite_revoked)
+        self.assertFalse(self.alice.is_l3_cultivator())
+
+        # Banned node appears grayed out on public /tree/
+        tree_resp = self.client.get(reverse("invite_tree"))
+        self.assertContains(tree_resp, "spammer1")
+        self.assertContains(tree_resp, "已封禁")
+
+        # After 30-day cooldown expires, invite privilege AND L3 谷中耕者 automatically recover
+        User.objects.filter(pk=self.alice.pk).update(invite_frozen_until=timezone.now() - timedelta(minutes=1))
+        self.alice.refresh_from_db()
+        self.alice.try_unlock_invites()
+        self.alice.refresh_from_db()
+        self.assertFalse(self.alice.is_invite_frozen)
+        self.assertTrue(self.alice.is_l3_cultivator())
+
+        # 30-day fallback refill: L2 member with 0 quota & inactive invitee gets 1 refill after 30d
+        l2_solo = User.objects.create_user(
+            username="l2_solo",
+            password="strong-password-123",
+            date_joined=timezone.now() - timedelta(days=50),
+            invite_unlocked=True,
+            invite_quota=0,
+        )
+        quiet_friend = User.objects.create_user(
+            username="silent_friend",
+            password="strong-password-123",
+            invited_by=l2_solo,
+            date_joined=timezone.now() - timedelta(days=35),
+        )
+        old_used_inv = InviteCode.objects.create(
+            created_by=l2_solo,
+            used_by=quiet_friend,
+            used_at=timezone.now() - timedelta(days=15),
+        )
+        # Active recently, but only 15 days since last used invite -> no refill yet
+        Post.objects.create(author=l2_solo, title="Recent activity", body_md="超过三十字的技术实战经验分享内容记录。")
+        self.assertFalse(l2_solo.try_fallback_refill_invite())
+        self.assertEqual(l2_solo.invite_quota, 0)
+
+        # After 31 days since last used invite -> fallback refills 1 code (idempotent!)
+        InviteCode.objects.filter(pk=old_used_inv.pk).update(used_at=timezone.now() - timedelta(days=31))
+        self.assertTrue(l2_solo.try_fallback_refill_invite())
+        l2_solo.refresh_from_db()
+        self.assertEqual(l2_solo.invite_quota, 1)
+        self.assertFalse(l2_solo.try_fallback_refill_invite())
+
+    def test_hn_automatic_flag_penalty_and_hiding(self):
+        # Helper to build L3 谷中耕者 accounts (65d old, 30 thanks from >=15 unique thankers, no violations)
+        old_date = timezone.now() - timedelta(days=65)
+        voters = [self.staff, self.alice, self.bob] + [
+            User.objects.get_or_create(username=f"gvoter{k}", defaults={"date_joined": old_date})[0]
+            for k in range(12)
+        ]
+        def make_cultivator(name):
+            g = User.objects.create_user(
+                username=name,
+                password="strong-password-123",
+                date_joined=old_date,
+                invite_unlocked=True,
+            )
+            # 2 posts x 15 distinct voters = 30 non-self thanks from 15 distinct thankers
+            g_posts = [
+                Post.objects.create(author=g, title=f"{name} p{i}", body_md="超过三十字的技术实战经验分享内容记录。")
+                for i in range(2)
+            ]
+            for gp in g_posts:
+                for v in voters:
+                    Reaction.toggle(v, gp, Reaction.KIND_THANK)
+            g.refresh_from_db()
+            self.assertTrue(g.is_l3_cultivator())
+            return g
+
+        g1 = make_cultivator("guard1")
+        g2 = make_cultivator("guard2")
+        g3 = make_cultivator("guard3")
+        spam_post = Post.objects.create(
+            author=self.bob,
+            post_type=Post.TYPE_EXP,
+            title="Low quality AI spam",
+            body_md="这是一条疑似批量生成的低质量灌水内容，测试社区自动降权与自动隐藏过滤机制。",
+        )
+
+        # L2 (alice) and L1 (bob) CANNOT flag posts (only L3 谷中耕者+ & staff can)
+        self.client.force_login(self.alice)
+        self.assertEqual(
+            self.client.post(reverse("toggle_post_flag", args=[spam_post.pk]), HTTP_HX_REQUEST="true").status_code,
+            403,
+        )
+        self.client.force_login(self.bob)
+        self.assertEqual(
+            self.client.post(reverse("toggle_post_flag", args=[spam_post.pk]), HTTP_HX_REQUEST="true").status_code,
+            403,
+        )
+
+        base_score = spam_post.gravity_score()
+
+        # 1st L3 flag: still normal score & visible
+        self.client.force_login(g1)
+        r1 = self.client.post(reverse("toggle_post_flag", args=[spam_post.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(r1.status_code, 200)
+        self.assertContains(r1, "[已标记]")
+        spam_post.refresh_from_db()
+        self.assertEqual(spam_post.flags_count, 1)
+
+        # 2nd L3 flag: automatically penalized (gravity score drops sharply)
+        self.client.force_login(g2)
+        self.client.post(reverse("toggle_post_flag", args=[spam_post.pk]), HTTP_HX_REQUEST="true")
+        spam_post.refresh_from_db()
+        self.assertEqual(spam_post.flags_count, 2)
+        self.assertLess(spam_post.gravity_score(), base_score * 0.3)
+        self.assertContains(self.client.get(reverse("home")), spam_post.title)
+
+        # 3rd L3 flag: automatically hidden from homepage and latest feeds without admin action
+        self.client.force_login(g3)
+        self.client.post(reverse("toggle_post_flag", args=[spam_post.pk]), HTTP_HX_REQUEST="true")
+        spam_post.refresh_from_db()
+        self.assertTrue(spam_post.is_auto_hidden)
+        self.assertNotContains(self.client.get(reverse("home")), spam_post.title)
+        self.assertNotContains(self.client.get(reverse("latest")), spam_post.title)
+
+        # Admin override (flag_exempt=True) restores visibility if false positive
+        spam_post.flag_exempt = True
+        spam_post.save(update_fields=["flag_exempt"])
+        self.assertContains(self.client.get(reverse("home")), spam_post.title)
+
+    def test_quiet_active_reader_triggers_inviter_reward_and_comment_flood_valve(self):
+        # Quiet reader invited by alice (whose quota is currently 0): never posts, only reads & gives thanks!
+        self.alice.invite_quota = 0
+        self.alice.save(update_fields=["invite_quota"])
+        now = timezone.now()
+        quiet = User.objects.create_user(
+            username="quiet_curator",
+            password="strong-password-123",
+            invited_by=self.alice,
+            date_joined=now - timedelta(days=16),
+        )
+        posts = [
+            Post.objects.create(
+                author=self.staff,
+                title=f"Curated post {i}",
+                body_md="这是一篇超过三十个字的实用工程笔记，供安静的读者阅读和赞赏。",
+            )
+            for i in range(5)
+        ]
+        # Give 5 thanks all on the SAME day -> NOT active member yet (needs >= 3 distinct days)
+        for p in posts:
+            Reaction.toggle(quiet, p, Reaction.KIND_THANK)
+        self.assertFalse(quiet.is_active_member())
+        self.alice.refresh_from_db()
+        self.assertEqual(self.alice.invite_quota, 0)
+
+        # Spread 2 of those thanks across 2 earlier calendar days -> 3 distinct active days!
+        reactions = list(Reaction.objects.filter(user=quiet, kind=Reaction.KIND_THANK).order_by("id"))
+        Reaction.objects.filter(pk=reactions[0].pk).update(created_at=now - timedelta(days=4))
+        Reaction.objects.filter(pk=reactions[1].pk).update(created_at=now - timedelta(days=2))
+        self.assertTrue(quiet.is_active_member())
+        self.assertTrue(quiet.reward_inviter_if_eligible())
+        self.alice.refresh_from_db()
+        self.assertEqual(self.alice.invite_quota, 1)  # 伯乐返码 triggered by quiet reader!
+
+        # Invisible comment flood valve: 2 comments/min allowed, 3rd within 1 min blocked (429 on HTMX)
+        c_root = Comment.objects.create(post=posts[0], author=self.staff, body_md="Root comment")
+        self.client.force_login(self.bob)
+        self.assertEqual(
+            self.client.post(reverse("create_reply", args=[c_root.pk]), {"body_md": "Reply 1"}, HTTP_HX_REQUEST="true").status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(reverse("create_reply", args=[c_root.pk]), {"body_md": "Reply 2"}, HTTP_HX_REQUEST="true").status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(reverse("create_reply", args=[c_root.pk]), {"body_md": "Spam flood 3"}, HTTP_HX_REQUEST="true").status_code,
+            429,
+        )

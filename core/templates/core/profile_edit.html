@@ -32,6 +32,33 @@
       <label for="{{ form.blog_url.id_for_label }}">个人博客</label>
       {{ form.blog_url }}
     </div>
+
+    {% if can_showcase %}
+      <div style="margin:18px 0 12px;padding-top:14px;border-top:1px dashed var(--border);">
+        <strong style="font-size:14px;">主页「我的作品」展柜（L3 谷中耕者专属）</strong>
+        <p class="help" style="margin:4px 0 10px;">展示你亲手打磨的代表作品，将直接陈列在你的个人主页卡片中。</p>
+        <div class="form-row">
+          <label for="{{ form.showcase_name.id_for_label }}">作品名称</label>
+          {{ form.showcase_name }}
+          {{ form.showcase_name.errors }}
+        </div>
+        <div class="form-row">
+          <label for="{{ form.showcase_tagline.id_for_label }}">一句话介绍（可选）</label>
+          {{ form.showcase_tagline }}
+          {{ form.showcase_tagline.errors }}
+        </div>
+        <div class="form-row">
+          <label for="{{ form.showcase_url.id_for_label }}">作品链接（可选）</label>
+          {{ form.showcase_url }}
+          {{ form.showcase_url.errors }}
+        </div>
+      </div>
+    {% else %}
+      <div class="sandbox-banner" style="margin:14px 0;">
+        晋升为 <strong>L3「谷中耕者」</strong>后，将自动解锁个人主页<strong>「我的作品」</strong>展柜。
+      </div>
+    {% endif %}
+
     <button type="submit" class="btn">保存</button>
     <a class="btn btn-ghost" href="{% url 'profile' user.username %}">返回主页</a>
   </form>

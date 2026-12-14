@@ -1,23 +1,46 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 
-from .models import Comment, InviteCode, KnockRequest, PIXEL_ICON_CHOICES, Post, User
+from .models import Comment, InviteCode, KnockRequest, PIXEL_ICON_CHOICES, Post, SandboxNote, User
 
 
 class PostForm(forms.ModelForm):
+    human_confirm = forms.BooleanField(
+        required=True,
+        label="我确认这篇内容基于我的亲身实践或真实思考，不是直接粘贴的 AI 生成文",
+        error_messages={"required": "发帖前请确认这是你亲身实践或真实思考写下的内容。"},
+    )
+
     class Meta:
         model = Post
-        fields = ["post_type", "title", "url", "body_md"]
+        fields = ["post_type", "title", "body_md", "url"]
         widgets = {
-            "title": forms.TextInput(attrs={"placeholder": "简洁描述你要分享、讨论或求助的事"}),
-            "url": forms.URLInput(attrs={"placeholder": "https://...（Link / Show 可填）"}),
+            "title": forms.TextInput(attrs={"placeholder": "用一句清晰的人话概括你的作品、经验或问题"}),
             "body_md": forms.Textarea(
                 attrs={
-                    "rows": 8,
-                    "placeholder": "支持 Markdown。写下你的实战发现、背景或踩坑过程……",
+                    "rows": 9,
+                    "placeholder": (
+                        "支持 Markdown（至少 30 字）。\n"
+                        "· 展示：聊聊你亲手做了什么、怎么做的、有哪些有趣的细节；\n"
+                        "· 经验：写下你亲身踩过的坑、工作流、实测心得或读书/游戏笔记；\n"
+                        "· 问答：说明你遇到了什么卡点、已经尝试过哪些办法。"
+                    ),
                 }
             ),
+            "url": forms.URLInput(attrs={"placeholder": "https://...（可选，例如项目主页、GitHub 仓库或参考资料）"}),
         }
+
+    def clean_body_md(self):
+        body = (self.cleaned_data.get("body_md") or "").strip()
+        min_chars = getattr(settings, "POST_MIN_BODY_CHARS", 30)
+        if not body:
+            raise forms.ValidationError("请填写正文内容，不支持纯裸链接发帖。")
+        if len(body) < min_chars:
+            raise forms.ValidationError(
+                f"正文请至少写满 {min_chars} 个字，补充一下你的亲身实践、背景或思考吧（当前 {len(body)} 字）。"
+            )
+        return body
 
 
 class CommentForm(forms.ModelForm):
@@ -45,7 +68,7 @@ class KnockRequestForm(forms.ModelForm):
             "intro": forms.Textarea(
                 attrs={
                     "rows": 4,
-                    "placeholder": "用两句话介绍你最近在折腾什么项目或关注什么技术方向。",
+                    "placeholder": "写一个你最近亲手折腾过的小东西、踩过的坑，或认真读过的一本书/文章。",
                 }
             ),
         }
@@ -93,9 +116,55 @@ class InviteRegisterForm(UserCreationForm):
 class ProfileEditForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["pixel_icon", "working_on", "github_url", "blog_url"]
+        fields = [
+            "pixel_icon",
+            "working_on",
+            "github_url",
+            "blog_url",
+            "showcase_name",
+            "showcase_tagline",
+            "showcase_url",
+        ]
         widgets = {
             "working_on": forms.TextInput(attrs={"placeholder": "一句话写下你最近在折腾什么"}),
             "github_url": forms.URLInput(attrs={"placeholder": "https://github.com/yourname"}),
             "blog_url": forms.URLInput(attrs={"placeholder": "https://yourblog.dev"}),
+            "showcase_name": forms.TextInput(attrs={"placeholder": "例如：BudNotes"}),
+            "showcase_tagline": forms.TextInput(attrs={"placeholder": "一句话介绍这个作品解决什么问题（可选）"}),
+            "showcase_url": forms.URLInput(attrs={"placeholder": "https://yourproduct.com（可选）"}),
+        }
+
+    def __init__(self, *args, can_showcase: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.can_showcase = can_showcase
+        if not can_showcase:
+            for field_name in ("showcase_name", "showcase_tagline", "showcase_url"):
+                self.fields.pop(field_name, None)
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.can_showcase:
+            name = (cleaned.get("showcase_name") or "").strip()
+            tagline = (cleaned.get("showcase_tagline") or "").strip()
+            url = (cleaned.get("showcase_url") or "").strip()
+            cleaned["showcase_name"] = name
+            cleaned["showcase_tagline"] = tagline
+            cleaned["showcase_url"] = url
+            if (tagline or url) and not name:
+                self.add_error("showcase_name", "填写作品简介或链接时，请同时填写作品名称。")
+        return cleaned
+
+
+class SandboxNoteForm(forms.ModelForm):
+    class Meta:
+        model = SandboxNote
+        fields = ["title", "body_md"]
+        widgets = {
+            "title": forms.TextInput(attrs={"placeholder": "可选标题，例如：新人报到 / Markdown 排版测试"}),
+            "body_md": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "placeholder": "在谷口黑板上随便写点什么：自我介绍、测试代码块、或一个刚冒出来的点子（24 小时后自动擦除）……",
+                }
+            ),
         }

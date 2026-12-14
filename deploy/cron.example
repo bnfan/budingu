@@ -1,2 +1,5 @@
 # 每天早上 07:30 自动抓取外部信号入草稿箱，供站长在 /admin 审校发布
 30 7 * * * cd /srv/budingu && /srv/budingu/.venv/bin/python manage.py fetch_radar --limit 8 >> /var/log/budingu-radar.log 2>&1
+
+# 每小时整点自动清理沙盒中超过 24 小时的临时留言
+0 * * * * cd /srv/budingu && /srv/budingu/.venv/bin/python manage.py cleanup_sandbox >> /var/log/budingu-sandbox.log 2>&1

@@ -1,0 +1,25 @@
+{% load static %}
+<span id="sandbox-thank-{{ note.pk }}">
+  {% if user.is_authenticated and user.can_give_thanks %}
+    <button
+      type="button"
+      class="react-btn {% if note.user_thanked %}active{% endif %}"
+      hx-post="{% url 'sandbox_thank' note.pk %}"
+      hx-target="#sandbox-thank-{{ note.pk }}"
+      hx-swap="outerHTML"
+      title="递杯热茶"
+    >
+      {% if note.user_thanked %}
+        <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="已递茶">
+      {% else %}
+        <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="递杯热茶">
+      {% endif %}
+      <span>{{ note.thanks_count }}</span>
+    </button>
+  {% else %}
+    <span class="react-btn" style="opacity:0.65;cursor:default;" title="正式入住后可递热茶">
+      <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="递杯热茶">
+      <span>{{ note.thanks_count }}</span>
+    </span>
+  {% endif %}
+</span>

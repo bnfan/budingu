@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}谷口沙盒黑板 · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <strong style="font-size:15.5px;">谷口沙盒 · 24 小时黑板</strong>
+      <span class="help" style="margin-left:6px;">每小时自动清理，超时彻底擦除</span>
+    </div>
+    <span class="post-tag">当前留字 {{ notes|length }} 条</span>
+  </div>
+
+  <div class="card-pad">
+    <div class="sandbox-banner">
+      <div>
+        <strong>这里是一块阅后即焚的小黑板：</strong>
+        新客在入谷 {{ silent_hours }} 小时静默期内可以先在这里报到、测试 Markdown 代码块或聊聊近况（主区可浏览与收藏，暂不能发帖、回复或递热茶）；老谷民路过也可以顺手给新朋友递一杯热茶。超过 24 小时的内容会被系统彻底擦除且无法恢复。
+      </div>
+      {% if user.is_authenticated and user.is_in_silent_period %}
+        <div style="margin-top:6px;color:var(--maple-dark);font-weight:600;">
+          你的静默期还剩约 {{ user.silent_remaining_text }}，期满后即可在主区（见闻 / 问答 / 分享）自由发帖与评论。
+        </div>
+      {% endif %}
+    </div>
+
+    {% if user.is_authenticated %}
+      <form method="post" style="margin-top:14px;">
+        {% csrf_token %}
+        <div class="form-row" style="margin-bottom:10px;">
+          {{ form.title }}
+          {{ form.title.errors }}
+        </div>
+        <div class="form-row" style="margin-bottom:10px;">
+          {{ form.body_md }}
+          {{ form.body_md.errors }}
+        </div>
+        <button type="submit" class="btn">写上黑板</button>
+      </form>
+    {% else %}
+      <p class="help" style="margin:12px 0 0;">
+        <a href="{% url 'login' %}?next={% url 'sandbox' %}" style="color:var(--maple);"><u>登录</u></a> 后即可在黑板上留字，或先 <a href="{% url 'knock' %}" style="color:var(--maple);"><u>申请入谷</u></a>。
+      </p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px;">
+  {% if notes %}
+    <ul class="post-list">
+      {% for note in notes %}
+        <li class="sandbox-note">
+          <div class="comment-meta" style="justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <a href="{% url 'profile' note.author.username %}" style="display:inline-flex;align-items:center;gap:5px;">
+                <img class="px-icon" src="{% static note.author.pixel_icon_path %}" alt="">
+                <strong>{{ note.author.username }}</strong>
+              </a>
+              {% if note.author.is_in_silent_period %}
+                <span class="post-tag post-tag-exp">新谷民</span>
+              {% endif %}
+              <span>{{ note.created_at|timesince }}前</span>
+              <span class="meta-dot">·</span>
+              <span style="font-family:var(--mono);font-size:11.5px;">{{ note.remaining_text }}</span>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px;">
+              {% include "partials/sandbox_thank_btn.html" with note=note %}
+              {% if user.is_authenticated and user.id == note.author_id or user.is_staff %}
+                <form class="inline-form" method="post" action="{% url 'sandbox_delete' note.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="link-btn" style="font-size:12px;">[擦除]</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if note.title %}
+            <div style="font-weight:600;margin-bottom:6px;">{{ note.title }}</div>
+          {% endif %}
+          <div class="md-body">{{ note.body_html }}</div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="card-pad">
+      <p class="help" style="margin:0;">黑板现在干干净净，还没有人写下今天的字迹。</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

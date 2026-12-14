@@ -1,11 +1,51 @@
-from .models import Comment, Post, Reaction, User
+from django.conf import settings
+from django.db.models import Q
+from django.utils import timezone
+
+from .models import Comment, Post, Reaction, SandboxNote, User
+
+SEASON_META = {
+    "spring": ("icons/maple-tree-spring.svg", "春夏绿枫"),
+    "autumn": ("icons/maple-tree-autumn.svg", "秋日红枫"),
+    "winter": ("icons/maple-tree-winter.svg", "冬雪枫树"),
+}
+
+
+def resolve_maple_season(request=None) -> tuple[str, str, str]:
+    """
+    Determine seasonal maple tree logo automatically by local month:
+    - Mar–Aug: spring (green maple)
+    - Sep–Nov: autumn (crimson maple)
+    - Dec–Feb: winter (snow-dusted maple)
+    Supports ?season=spring|autumn|winter preview param or MAPLE_SEASON env var.
+    """
+    override = ""
+    if request is not None:
+        override = request.GET.get("season", "").strip().lower()
+    if override not in SEASON_META:
+        override = getattr(settings, "MAPLE_SEASON", "")
+    if override in SEASON_META:
+        season = override
+    else:
+        month = timezone.localtime().month
+        if month in (9, 10, 11):
+            season = "autumn"
+        elif month in (12, 1, 2):
+            season = "winter"
+        else:
+            season = "spring"
+    icon_path, label = SEASON_META[season]
+    return season, icon_path, label
 
 
 def site_sidebar(request):
-    """Lightweight global context for NodeSeek-style right sidebar widgets."""
+    """Lightweight global context for NodeSeek-style right sidebar & seasonal logo."""
+    hide_threshold = getattr(settings, "FLAG_HIDE_THRESHOLD", 3)
     stats = {
-        "members": User.objects.filter(is_active=True).count(),
-        "posts": Post.objects.filter(is_draft=False).count(),
+        "members": User.objects.filter(is_active=True).exclude(username="radar").count(),
+        "posts": Post.objects.filter(is_draft=False)
+        .filter(Q(flag_exempt=True) | Q(flags_count__lt=hide_threshold))
+        .count(),
         "comments": Comment.objects.filter(is_folded=False).count(),
     }
     recent_members = (
@@ -13,6 +53,9 @@ def site_sidebar(request):
         .exclude(username="radar")
         .order_by("-date_joined")[:6]
     )
+    sandbox_count = SandboxNote.objects.filter(
+        created_at__gte=SandboxNote.active_cutoff()
+    ).count()
 
     user_counts = None
     if request.user.is_authenticated:
@@ -24,10 +67,17 @@ def site_sidebar(request):
             "invites": request.user.invite_quota,
         }
 
+    season, logo_path, season_label = resolve_maple_season(request)
+
     return {
         "sidebar_stats": stats,
         "sidebar_recent_members": recent_members,
+        "sidebar_sandbox_count": sandbox_count,
         "sidebar_user_counts": user_counts,
         "sidebar_post_types": Post.POST_TYPE_CHOICES,
         "search_query": request.GET.get("q", "").strip(),
+        "maple_season": season,
+        "maple_logo_path": logo_path,
+        "maple_season_label": season_label,
+        "silent_hours": getattr(settings, "NEW_MEMBER_SILENT_HOURS", 24),
     }

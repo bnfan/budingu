@@ -4,40 +4,94 @@
 
 {% block content %}
 <div class="box">
-  <h2 style="margin-top:0;">邀请新朋友入谷</h2>
-  <p class="help">
-    你当前剩余 <strong>{{ user.invite_quota }}</strong> 枚邀请额度。你的名字会永久显示在受邀人的公开邀请树上，请优先邀请乐于分享的同行。
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <h2 style="margin:0;">邀请新朋友入谷</h2>
+    <span class="post-tag">当前身份：{{ user.member_type_label }}</span>
+  </div>
+  <p class="help" style="margin-top:0;">
+    当前可用邀请额度：<strong>{{ user.invite_quota }}</strong> 枚（当前级别上限 {{ invite_cap }} 枚；单码 {{ expire_hours }} 小时内有效，超时未用不扣额度，可重新生成）。
   </p>
-  {% if user.invite_quota > 0 %}
+
+  {% if user.invite_revoked and not user.is_staff %}
+    <div class="sandbox-banner" style="margin-top:12px;border-color:var(--red-border);background:var(--red-bg);color:var(--red);">
+      因存在恶意放水或倒卖邀请码行为，你的邀请功能已被收回（正常发帖与讨论不受影响）。
+    </div>
+  {% elif user.is_invite_frozen and not user.is_staff %}
+    <div class="sandbox-banner" style="margin-top:12px;border-color:var(--amber-border);background:var(--amber-bg);color:var(--amber);">
+      因受邀账号在入谷 30 天内违规被封，你的邀请功能正处于 30 天自动冷静期，将于 <strong>{{ user.invite_frozen_until|date:"Y-m-d H:i" }}</strong> 自动恢复，无需申诉（正常发帖与讨论不受影响）。
+    </div>
+  {% elif can_generate_more %}
     <form method="post" style="margin-top: 12px; display:flex; gap:8px; flex-wrap:wrap;">
       {% csrf_token %}
-      <input type="text" name="note" placeholder="可选备注（例如：发给小王）" style="flex:1; min-width:200px;">
-      <button type="submit" class="btn">生成一枚邀请码</button>
+      <input type="text" name="note" placeholder="可选备注（例如：发给老王）" style="flex:1; min-width:200px;">
+      <button type="submit" class="btn">生成一枚邀请码（{{ expire_hours }} 小时有效）</button>
     </form>
+    {% if active_unused_count and not user.is_staff %}
+      <div class="help" style="margin-top:6px;">
+        当前已有 {{ active_unused_count }} / {{ max_active_allowed }} 枚未使用的有效码。
+      </div>
+    {% endif %}
+  {% elif user.invite_unlocked and active_unused_count >= max_active_allowed and user.invite_quota > 0 and not user.is_staff %}
+    <div class="sandbox-banner" style="margin-top:12px;">
+      你当前已持有 {{ active_unused_count }} 枚未使用的有效邀请码（已达同时持码上限 {{ max_active_allowed }} 枚），待其被使用或 {{ expire_hours }} 小时失效后可再次生成。
+    </div>
+  {% elif not user.invite_unlocked and not user.is_staff %}
+    <div class="sandbox-banner" style="margin-top:12px;">
+      <strong>晋升为 L2「谷中友人」即可解锁邀请权（上限 {{ l2_cap }} 枚）：</strong>
+      <ul style="margin:6px 0 0;padding-left:20px;">
+        <li>正式入住满 {{ l2_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l2_days }} 天</strong>）</li>
+        <li>收获至少 {{ l2_thankers }} 位不同谷民的热茶赞赏（当前：<strong>{{ unique_thankers }} / {{ l2_thankers }} 位</strong>）</li>
+      </ul>
+    </div>
+  {% else %}
+    <p class="help" style="margin-top:10px;">
+      你当前的邀请额度已用完。当你邀请的新朋友成为「活跃谷民」或「谷中友人」后系统将立即补回 1 枚；若对方暂未活跃，距上次发码满 {{ fallback_refill_days }} 天且你本人近期有正常活跃，也会自动保底补回 1 枚。
+    </p>
   {% endif %}
+
+  {% if user.invite_unlocked and not is_l3 and not user.is_staff and not user.invite_revoked %}
+    <div class="sandbox-banner" style="margin-top:12px;">
+      <strong>晋升为 L3「谷中耕者」可解锁社区 <code>[标记]</code> 过滤权与主页「我的作品」展柜：</strong>
+      <ul style="margin:6px 0 0;padding-left:20px;">
+        <li>正式入住满 {{ l3_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l3_days }} 天</strong>）</li>
+        <li>累计收获 ≥ {{ l3_thanks }} 杯热茶，且来自至少 {{ l3_thankers }} 位不同谷民（当前：<strong>{{ total_thanks }} / {{ l3_thanks }} 杯</strong>，<strong>{{ unique_thankers }} / {{ l3_thankers }} 位</strong>）</li>
+        <li>无违规记录（当前：<strong>{% if has_violation %}存在违规记录{% else %}零违规 ✓{% endif %}</strong>）</li>
+      </ul>
+    </div>
+  {% endif %}
+
+  <div class="help" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);">
+    <strong>邀请流转规则：</strong>
+    所有拥有邀请权的正式成员统一持码上限 {{ l2_cap }} 枚；单枚邀请码 {{ expire_hours }} 小时内有效，未用失效不扣额度可重新生成；受邀人成为「活跃谷民」（满 14 天、至少 3 个活跃日、送出 ≥ 5 杯热茶且发言无违规）或晋升「谷中友人」后自动返还 1 枚；若对方未活跃，距上次发码满 {{ fallback_refill_days }} 天且本人近期活跃时自动保底补回 1 枚（不超过持码上限）。
+  </div>
 </div>
 
-<h3>我发放的邀请码</h3>
-{% if user_invites %}
-  <ul class="post-list">
-    {% for inv in user_invites %}
-      <li class="post-row">
-        <div class="post-main">
-          <code>{{ inv.code }}</code>
-          {% if inv.used_by %}
-            · 已被 <a href="{% url 'profile' inv.used_by.username %}"><u>{{ inv.used_by.username }}</u></a> 使用
-          {% elif inv.is_valid %}
-            · 有效（有效期至 {{ inv.expires_at|date:"Y-m-d" }}）
-            · <a href="{% url 'register' %}?code={{ inv.code }}"><u>注册直链</u></a>
-          {% else %}
-            · 已过期
-          {% endif %}
-          {% if inv.note %}<span class="help"> · {{ inv.note }}</span>{% endif %}
-        </div>
-      </li>
-    {% endfor %}
-  </ul>
-{% else %}
-  <p class="help">你还没有生成过邀请码。</p>
-{% endif %}
+<div class="card card-pad">
+  <h3 style="margin-top:0;">我发放的邀请码</h3>
+  {% if user_invites %}
+    <ul class="post-list">
+      {% for inv in user_invites %}
+        <li class="post-row" style="padding:10px 0;">
+          <div class="post-main">
+            <code>{{ inv.code }}</code>
+            {% if inv.used_by %}
+              · 已被 <a href="{% url 'profile' inv.used_by.username %}"><u>{{ inv.used_by.username }}</u></a> 使用
+              {% if inv.used_by.invite_rewarded_inviter %}
+                <span class="post-tag post-tag-exp" style="margin-left:4px;">已触发伯乐返码</span>
+              {% endif %}
+            {% elif inv.is_valid %}
+              · 有效（至 {{ inv.expires_at|date:"Y-m-d H:i" }}）
+              · <a href="{% url 'register' %}?code={{ inv.code }}"><u>注册直链</u></a>
+            {% else %}
+              · 已失效（不占额度）
+            {% endif %}
+            {% if inv.note %}<span class="help"> · {{ inv.note }}</span>{% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="help" style="margin:0;">你还没有生成过邀请码。</p>
+  {% endif %}
+</div>
 {% endblock %}

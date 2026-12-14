@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}布丁谷家族树 · budingu.com{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <img class="brand-logo" src="{% static maple_logo_path %}" alt="{{ maple_season_label }}" style="width:26px;height:26px;">
+      <div>
+        <strong style="font-size:15.5px;">布丁谷家族树</strong>
+        <span class="help" style="margin-left:6px;">共 {{ total_members }} 位谷民 · 公开邀请脉络</span>
+      </div>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'knock' %}">申请入谷</a>
+  </div>
+
+  <div class="card-pad">
+    <p class="help" style="margin:0 0 14px;">
+      每一片叶子都是一位真实的技术人。邀请关系公开可见，既是一份信任背书，也是布丁谷慢慢生长的年轮。
+    </p>
+
+    {% if tree_roots %}
+      <ul class="tree-root">
+        {% for node in tree_roots %}
+          {% include "partials/tree_node.html" with node=node %}
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="help" style="margin:0;">谷内尚未种下第一棵树。</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
