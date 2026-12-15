@@ -407,33 +407,22 @@ a:hover { color: var(--maple); }
 .feed-avatar:hover {
   border-color: var(--maple-border);
 }
-.avatar-sq {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 5px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
+.media-row {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
 }
-.avatar-sq img {
-  image-rendering: pixelated;
+.media-body {
+  flex: 1;
+  min-width: 0;
 }
-.avatar-sm {
-  width: 26px;
-  height: 26px;
+.comment-replies .feed-avatar {
+  width: 28px;
+  height: 28px;
 }
-.avatar-sm img {
-  width: 16px;
-  height: 16px;
-}
-.avatar-xs {
-  width: 22px;
-  height: 22px;
-}
-.avatar-xs img {
-  width: 14px;
-  height: 14px;
+.comment-replies .feed-avatar img {
+  width: 18px;
+  height: 18px;
 }
 .post-main { flex: 1; min-width: 0; }
 .post-title-line {

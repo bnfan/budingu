@@ -21,8 +21,9 @@
       </div>
     </div>
     <div class="form-row">
-      <label for="{{ form.working_on.id_for_label }}">最近在折腾</label>
+      <label for="{{ form.working_on.id_for_label }}">最近在折腾（必填）</label>
       {{ form.working_on }}
+      {{ form.working_on.errors }}
     </div>
     <div class="form-row">
       <label for="{{ form.github_url.id_for_label }}">GitHub 主页</label>

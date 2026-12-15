@@ -87,9 +87,10 @@ class InviteRegisterForm(UserCreationForm):
     )
     working_on = forms.CharField(
         max_length=140,
-        required=False,
-        label="最近在折腾（一句话）",
-        widget=forms.TextInput(attrs={"placeholder": "例如：用 SQLite 写个人知识库"}),
+        required=True,
+        label="最近在折腾（必填，一句话）",
+        widget=forms.TextInput(attrs={"placeholder": "例如：用 AI 做一个极简记账工具 / 正在学 Rust"}),
+        error_messages={"required": "请用一句话写下你最近在折腾什么（至少 4 个字）。"},
     )
     github_url = forms.URLField(
         required=False,
@@ -100,6 +101,12 @@ class InviteRegisterForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ("username", "email", "pixel_icon", "working_on", "github_url")
+
+    def clean_working_on(self):
+        value = (self.cleaned_data.get("working_on") or "").strip()
+        if len(value) < 4:
+            raise forms.ValidationError("请至少写满 4 个字，让大家知道你最近在折腾什么。")
+        return value
 
     def clean_invite_code(self):
         raw_code = self.cleaned_data["invite_code"].strip().upper()
@@ -114,6 +121,14 @@ class InviteRegisterForm(UserCreationForm):
 
 
 class ProfileEditForm(forms.ModelForm):
+    working_on = forms.CharField(
+        max_length=140,
+        required=True,
+        label="最近在折腾",
+        widget=forms.TextInput(attrs={"placeholder": "例如：用 AI 做一个极简记账工具 / 正在学 Rust"}),
+        error_messages={"required": "请用一句话写下你最近在折腾什么（至少 4 个字）。"},
+    )
+
     class Meta:
         model = User
         fields = [
@@ -126,7 +141,6 @@ class ProfileEditForm(forms.ModelForm):
             "showcase_url",
         ]
         widgets = {
-            "working_on": forms.TextInput(attrs={"placeholder": "一句话写下你最近在折腾什么"}),
             "github_url": forms.URLInput(attrs={"placeholder": "https://github.com/yourname"}),
             "blog_url": forms.URLInput(attrs={"placeholder": "https://yourblog.dev"}),
             "showcase_name": forms.TextInput(attrs={"placeholder": "例如：BudNotes"}),
@@ -140,6 +154,12 @@ class ProfileEditForm(forms.ModelForm):
         if not can_showcase:
             for field_name in ("showcase_name", "showcase_tagline", "showcase_url"):
                 self.fields.pop(field_name, None)
+
+    def clean_working_on(self):
+        value = (self.cleaned_data.get("working_on") or "").strip()
+        if len(value) < 4:
+            raise forms.ValidationError("请至少写满 4 个字，让大家知道你最近在折腾什么。")
+        return value
 
     def clean(self):
         cleaned = super().clean()

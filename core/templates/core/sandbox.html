@@ -64,37 +64,40 @@
     <ul class="post-list">
       {% for note in notes %}
         <li class="sandbox-note">
-          <div class="comment-meta" style="justify-content:space-between;">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <a href="{% url 'profile' note.author.username %}" style="display:inline-flex;align-items:center;gap:6px;">
-                <span class="avatar-sq avatar-xs">
-                  <img src="{% static note.author.pixel_icon_path %}" alt="{{ note.author.username }}">
-                </span>
-                <strong>{{ note.author.username }}</strong>
-              </a>
-              {% if note.author.is_in_silent_period %}
-                <span class="post-tag post-tag-exp">布丁新客</span>
-              {% endif %}
-              <span>{{ note.created_at|timesince }}前</span>
-              <span class="meta-dot">·</span>
-              <span style="font-family:var(--mono);font-size:11.5px;">{{ note.remaining_text }}</span>
-            </div>
+          <div class="media-row">
+            <a class="author-token feed-avatar" href="{% url 'profile' note.author.username %}" title="{{ note.author.username }}">
+              <img src="{% static note.author.pixel_icon_path %}" alt="{{ note.author.username }}">
+            </a>
 
-            <div style="display:flex;align-items:center;gap:8px;">
-              {% include "partials/sandbox_thank_btn.html" with note=note %}
-              {% if user.is_authenticated and user.id == note.author_id or user.is_staff %}
-                <form class="inline-form" method="post" action="{% url 'sandbox_delete' note.pk %}">
-                  {% csrf_token %}
-                  <button type="submit" class="link-btn" style="font-size:12px;">[擦除]</button>
-                </form>
+            <div class="media-body">
+              <div class="comment-meta" style="justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <a href="{% url 'profile' note.author.username %}"><strong>{{ note.author.username }}</strong></a>
+                  {% if note.author.is_in_silent_period %}
+                    <span class="post-tag post-tag-exp">布丁新客</span>
+                  {% endif %}
+                  <span>{{ note.created_at|timesince }}前</span>
+                  <span class="meta-dot">·</span>
+                  <span style="font-family:var(--mono);font-size:11.5px;">{{ note.remaining_text }}</span>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:8px;">
+                  {% include "partials/sandbox_thank_btn.html" with note=note %}
+                  {% if user.is_authenticated and user.id == note.author_id or user.is_staff %}
+                    <form class="inline-form" method="post" action="{% url 'sandbox_delete' note.pk %}">
+                      {% csrf_token %}
+                      <button type="submit" class="link-btn" style="font-size:12px;">[擦除]</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+
+              {% if note.title %}
+                <div style="font-weight:600;margin-bottom:6px;">{{ note.title }}</div>
               {% endif %}
+              <div class="md-body">{{ note.body_html }}</div>
             </div>
           </div>
-
-          {% if note.title %}
-            <div style="font-weight:600;margin-bottom:6px;">{{ note.title }}</div>
-          {% endif %}
-          <div class="md-body">{{ note.body_html }}</div>
         </li>
       {% endfor %}
     </ul>
