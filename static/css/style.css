@@ -643,6 +643,21 @@ a:hover { color: var(--maple); }
   margin: 12px 0;
   text-align: center;
 }
+.invite-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0 6px;
+  text-align: center;
+}
+.invite-stats-grid .stat-cell {
+  border: 1px solid var(--border-soft);
+  padding: 10px 6px;
+  transition: border-color 0.14s ease;
+}
+.invite-stats-grid a.stat-cell:hover {
+  border-color: var(--maple-border);
+}
 .stat-cell {
   background: var(--bg);
   border-radius: 5px;

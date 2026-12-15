@@ -576,10 +576,10 @@ def register(request):
                     invite.used_by = user
                     invite.used_at = now
                     invite.save(update_fields=["used_by", "used_at"])
-                    if inviter is not None and not inviter.is_staff and inviter.invite_quota > 0:
+                    if inviter is not None and inviter.invite_quota > 0:
                         inviter.invite_quota -= 1
                         inviter.save(update_fields=["invite_quota"])
-                        if inviter.invite_quota == 0:
+                        if not inviter.is_staff and inviter.invite_quota == 0:
                             InviteCode.objects.filter(
                                 created_by=inviter,
                                 used_by__isnull=True,
@@ -694,22 +694,31 @@ def invites(request):
     invite_cap = request.user.invite_cap
     is_l3 = request.user.is_l3_cultivator()
 
-    active_unused_qs = (
-        InviteCode.objects.filter(created_by=request.user, used_by__isnull=True)
-        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+    all_invites = list(
+        InviteCode.objects.filter(created_by=request.user)
+        .select_related("used_by")
         .order_by("-created_at")
     )
-    active_unused_invites = list(active_unused_qs)
+    registered_invites = [inv for inv in all_invites if inv.used_by_id is not None]
+    active_unused_invites = [inv for inv in all_invites if inv.used_by_id is None and inv.is_valid]
+    expired_invites = [inv for inv in all_invites if inv.used_by_id is None and not inv.is_valid]
+
+    total_issued_count = len(all_invites)
+    registered_count = len(registered_invites)
     active_unused_count = len(active_unused_invites)
+    expired_count = len(expired_invites)
+
     max_active_allowed = (
-        max(1, request.user.invite_quota)
+        request.user.invite_quota
         if request.user.is_staff
         else min(request.user.invite_quota, invite_cap)
     )
+    remaining_generatable = max(0, max_active_allowed - active_unused_count)
     can_generate_more = (
-        request.user.is_staff
+        (request.user.is_staff and request.user.invite_quota > 0 and active_unused_count < max_active_allowed)
         or (
-            request.user.invite_unlocked
+            not request.user.is_staff
+            and request.user.invite_unlocked
             and not request.user.invite_revoked
             and not request.user.is_invite_frozen
             and request.user.invite_quota > 0
@@ -719,7 +728,21 @@ def invites(request):
 
     if request.method == "POST":
         note = request.POST.get("note", "").strip()[:120]
-        if not request.user.is_staff:
+        if len(note) < 2:
+            messages.error(request, "生成邀请码必须填写备注（至少 2 个字），请说明邀请对象或来源。")
+            return redirect("invites")
+
+        if request.user.is_staff:
+            if request.user.invite_quota <= 0:
+                messages.error(request, "当前剩余邀请额度为 0，如需继续发放请在后台补充额度。")
+                return redirect("invites")
+            if active_unused_count >= max_active_allowed:
+                messages.error(
+                    request,
+                    f"当前待使用的有效邀请码已达剩余额度上限（{max_active_allowed} 枚），待使用或作废后可继续生成。",
+                )
+                return redirect("invites")
+        else:
             if request.user.invite_revoked:
                 messages.error(request, "因存在恶意放水或倒卖邀请码行为，你的邀请权已被收回。")
                 return redirect("invites")
@@ -735,28 +758,43 @@ def invites(request):
             if active_unused_count >= max_active_allowed:
                 messages.error(
                     request,
-                    f"你当前最多同时持有 {max_active_allowed} 枚未使用的有效邀请码，待其使用或 {expire_hours} 小时失效后可再次生成。",
+                    f"你当前最多同时持有 {max_active_allowed} 枚未使用的有效邀请码，待其使用、作废或 {expire_hours} 小时失效后可再次生成。",
                 )
                 return redirect("invites")
 
         # Note: Quota is only consumed when the invitee completes registration,
-        # so an expired unused 24h code never wastes the member's quota.
+        # so an expired or voided unused code never wastes the member's quota.
         invite = InviteCode.objects.create(created_by=request.user, note=note)
         messages.success(
             request,
-            f"已生成邀请码：{invite.code}（{expire_hours} 小时内有效，超时未用不扣额度，可重新生成）",
+            f"已生成邀请码：{invite.code}（备注：{invite.note} · {expire_hours} 小时内有效，超时未用不扣额度）",
         )
         return redirect("invites")
 
-    user_invites = InviteCode.objects.filter(created_by=request.user).select_related("used_by")
+    status_filter = request.GET.get("status", "all").strip()
+    if status_filter == "registered":
+        filtered_invites = registered_invites
+    elif status_filter == "active":
+        filtered_invites = active_unused_invites
+    elif status_filter == "expired":
+        filtered_invites = expired_invites
+    else:
+        status_filter = "all"
+        filtered_invites = all_invites
+
     return render(
         request,
         "core/invites.html",
         {
-            "user_invites": user_invites,
+            "user_invites": filtered_invites,
+            "status_filter": status_filter,
+            "total_issued_count": total_issued_count,
+            "registered_count": registered_count,
             "active_unused_invites": active_unused_invites,
             "active_unused_count": active_unused_count,
+            "expired_count": expired_count,
             "max_active_allowed": max_active_allowed,
+            "remaining_generatable": remaining_generatable,
             "can_generate_more": can_generate_more,
             "invite_cap": invite_cap,
             "expire_hours": expire_hours,

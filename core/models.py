@@ -88,6 +88,11 @@ class User(AbstractUser):
         verbose_name = "成员"
         verbose_name_plural = "成员"
 
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.is_superuser and self.invite_quota == 0:
+            self.invite_quota = getattr(settings, "FOUNDER_DEFAULT_INVITE_QUOTA", 100)
+        super().save(*args, **kwargs)
+
     @property
     def pixel_icon_path(self) -> str:
         return f"icons/{self.pixel_icon}.svg"
@@ -399,7 +404,7 @@ class User(AbstractUser):
     @property
     def invite_cap(self) -> int:
         if self.is_staff or self.is_superuser:
-            return max(10, self.invite_quota)
+            return max(getattr(settings, "FOUNDER_DEFAULT_INVITE_QUOTA", 100), self.invite_quota)
         if self.is_l3_cultivator():
             return getattr(settings, "L3_INVITE_CAP", 1)
         return getattr(settings, "L2_INVITE_CAP", 1)

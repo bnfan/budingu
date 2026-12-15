@@ -1,16 +1,37 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}邀请码管理 · 布丁谷{% endblock %}
 
 {% block content %}
 <div class="box">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-    <h2 style="margin:0;">邀请新朋友入谷</h2>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+    <div>
+      <h2 style="margin:0;">邀请新朋友入谷</h2>
+      <div class="help" style="margin:2px 0 0;">单码 {{ expire_hours }} 小时有效，超时未用或作废均不扣额度；每次发码必须填写备注。</div>
+    </div>
     <span class="post-tag">当前身份：{{ user.member_type_label }}</span>
   </div>
-  <p class="help" style="margin-top:0;">
-    当前可用邀请额度：<strong>{{ user.invite_quota }}</strong> 枚（当前级别上限 {{ invite_cap }} 枚；单码 {{ expire_hours }} 小时内有效，超时未用不扣额度，可重新生成）。
-  </p>
+
+  <!-- 4-metric overview: issued, registered, pending, remaining -->
+  <div class="invite-stats-grid">
+    <a class="stat-cell" href="{% url 'invites' %}?status=all">
+      <span class="stat-num">{{ total_issued_count }}</span>
+      <span class="stat-label">累计发出</span>
+    </a>
+    <a class="stat-cell" href="{% url 'invites' %}?status=registered">
+      <span class="stat-num" style="color:var(--green);">{{ registered_count }}</span>
+      <span class="stat-label">注册成功</span>
+    </a>
+    <a class="stat-cell" href="{% url 'invites' %}?status=active">
+      <span class="stat-num" style="color:var(--amber);">{{ active_unused_count }}</span>
+      <span class="stat-label">待使用</span>
+    </a>
+    <div class="stat-cell">
+      <span class="stat-num" style="color:var(--maple);">{{ user.invite_quota }}</span>
+      <span class="stat-label">剩余额度</span>
+    </div>
+  </div>
 
   {% if user.invite_revoked and not user.is_staff %}
     <div class="sandbox-banner" style="margin-top:12px;border-color:var(--red-border);background:var(--red-bg);color:var(--red);">
@@ -23,17 +44,23 @@
   {% elif can_generate_more %}
     <form method="post" style="margin-top: 12px; display:flex; gap:8px; flex-wrap:wrap;">
       {% csrf_token %}
-      <input type="text" name="note" placeholder="可选备注（例如：发给老王）" style="flex:1; min-width:200px;">
-      <button type="submit" class="btn">生成一枚邀请码（{{ expire_hours }} 小时有效）</button>
+      <input
+        type="text"
+        name="note"
+        required
+        minlength="2"
+        maxlength="120"
+        placeholder="必填备注（至少 2 字，例如：发给前同事老王）"
+        style="flex:1; min-width:220px;"
+      >
+      <button type="submit" class="btn">生成一枚邀请码（{{ expire_hours }}h 有效）</button>
     </form>
-    {% if active_unused_count and not user.is_staff %}
-      <div class="help" style="margin-top:6px;">
-        当前已有 {{ active_unused_count }} / {{ max_active_allowed }} 枚未使用的有效码。
-      </div>
-    {% endif %}
-  {% elif user.invite_unlocked and active_unused_count >= max_active_allowed and user.invite_quota > 0 and not user.is_staff %}
+    <div class="help" style="margin-top:6px;">
+      当前还可继续生成 <strong>{{ remaining_generatable }}</strong> 枚有效码（待使用 {{ active_unused_count }} / {{ max_active_allowed }} 枚）。
+    </div>
+  {% elif active_unused_count >= max_active_allowed and user.invite_quota > 0 %}
     <div class="sandbox-banner" style="margin-top:12px;">
-      你当前已持有 {{ active_unused_count }} 枚未使用的有效邀请码（已达同时持码上限 {{ max_active_allowed }} 枚），待其被使用或 {{ expire_hours }} 小时失效后可再次生成。
+      你当前已持有 {{ active_unused_count }} 枚未使用的有效邀请码（已达同时持码上限 {{ max_active_allowed }} 枚），待其被使用、手动「作废」或 {{ expire_hours }} 小时失效后可再次生成。
     </div>
   {% elif not user.invite_unlocked and not user.is_staff %}
     <div class="sandbox-banner" style="margin-top:12px;">
@@ -43,6 +70,10 @@
         <li>收获至少 {{ l2_thankers }} 位不同谷民的热茶赞赏（当前：<strong>{{ unique_thankers }} / {{ l2_thankers }} 位</strong>）</li>
       </ul>
     </div>
+  {% elif user.is_staff %}
+    <p class="help" style="margin-top:10px;">
+      当前剩余邀请额度已用完（0 枚），如需继续发放可在后台调整额度。
+    </p>
   {% else %}
     <p class="help" style="margin-top:10px;">
       你当前的邀请额度已用完。当你邀请的新朋友成为「活跃谷民」后系统将立即补回 1 枚；若对方暂未活跃，距上次发码满 {{ fallback_refill_days }} 天且你本人近期有正常活跃，也会自动保底补回 1 枚。
@@ -62,40 +93,93 @@
 
   <div class="help" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);">
     <strong>邀请流转规则：</strong>
-    所有拥有邀请权的正式成员统一持码上限 {{ l2_cap }} 枚；单枚邀请码 {{ expire_hours }} 小时内有效，未用失效不扣额度可重新生成；受邀人成为「活跃谷民」（满 10 天、至少 3 个活跃日、送出 ≥ 5 杯热茶且发言无违规）后自动返还 1 枚；若对方未活跃，距上次发码满 {{ fallback_refill_days }} 天且本人近期活跃时自动保底补回 1 枚（不超过持码上限）。
+    普通正式成员统一持码上限 {{ l2_cap }} 枚；单枚邀请码 {{ expire_hours }} 小时内有效，未用失效或手动「作废」均不扣额度；受邀人成为「活跃谷民」（满 10 天、至少 3 个活跃日、送出 ≥ 5 杯热茶且发言无违规）后自动返还 1 枚；若对方未活跃，距上次发码满 {{ fallback_refill_days }} 天且本人近期活跃时自动保底补回 1 枚。严禁有偿买卖或转售邀请码，一经查实买卖双方同封。
   </div>
 </div>
 
-<div class="card card-pad">
-  <h3 style="margin-top:0;">我发放的邀请码</h3>
+<div class="card">
+  <div class="card-head">
+    <strong style="font-size:15px;">发放记录</strong>
+    <div class="cat-tabs">
+      <a class="cat-pill {% if status_filter == 'all' %}active{% endif %}" href="{% url 'invites' %}?status=all">全部 ({{ total_issued_count }})</a>
+      <a class="cat-pill {% if status_filter == 'registered' %}active{% endif %}" href="{% url 'invites' %}?status=registered">注册成功 ({{ registered_count }})</a>
+      <a class="cat-pill {% if status_filter == 'active' %}active{% endif %}" href="{% url 'invites' %}?status=active">待使用 ({{ active_unused_count }})</a>
+      <a class="cat-pill {% if status_filter == 'expired' %}active{% endif %}" href="{% url 'invites' %}?status=expired">已失效 ({{ expired_count }})</a>
+    </div>
+  </div>
+
   {% if user_invites %}
     <ul class="post-list">
       {% for inv in user_invites %}
-        <li class="post-row" style="padding:10px 0;">
+        <li class="post-row" style="align-items:flex-start;">
           <div class="post-main">
-            <code>{{ inv.code }}</code>
-            {% if inv.used_by %}
-              · 已被 <a href="{% url 'profile' inv.used_by.username %}"><u>{{ inv.used_by.username }}</u></a> 使用
-              {% if inv.used_by.invite_rewarded_inviter %}
-                <span class="post-tag post-tag-exp" style="margin-left:4px;">已触发伯乐返码</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              {% if inv.used_by %}
+                <span class="post-tag post-tag-exp">已注册</span>
+              {% elif inv.is_valid %}
+                <span class="post-tag post-tag-ask">待使用</span>
+              {% else %}
+                <span class="post-tag">已失效</span>
               {% endif %}
-            {% elif inv.is_valid %}
-              · 有效（至 {{ inv.expires_at|date:"Y-m-d H:i" }}）
-              · <a href="{% url 'register' %}?code={{ inv.code }}"><u>注册直链</u></a>
-              · <form class="inline-form" method="post" action="{% url 'invite_revoke' inv.pk %}" style="display:inline;">
+              <code style="font-family:var(--mono);font-size:13px;">{{ inv.code }}</code>
+              {% if inv.note %}
+                <span style="font-size:13.5px;color:var(--ink);">备注：{{ inv.note }}</span>
+              {% endif %}
+            </div>
+
+            <div class="post-meta">
+              {% if inv.used_by %}
+                <a href="{% url 'profile' inv.used_by.username %}" style="display:inline-flex;align-items:center;gap:5px;color:var(--ink);font-weight:600;text-decoration:underline;">
+                  <img class="px-icon" src="{% static inv.used_by.pixel_icon_path %}" alt="">
+                  <span>{{ inv.used_by.username }}</span>
+                </a>
+                <span class="post-tag" style="font-size:11px;padding:0 5px;">{{ inv.used_by.member_type_label }}</span>
+                <span class="meta-dot">·</span>
+                <span>注册于 {{ inv.used_at|date:"Y-m-d H:i" }}</span>
+                {% if inv.used_by.invite_rewarded_inviter %}
+                  <span class="post-tag post-tag-exp" style="font-size:11px;padding:0 5px;">已触发伯乐返码</span>
+                {% endif %}
+              {% elif inv.is_valid %}
+                <span>有效至 {{ inv.expires_at|date:"Y-m-d H:i" }}</span>
+                <span class="meta-dot">·</span>
+                <a href="{% url 'register' %}?code={{ inv.code }}" style="text-decoration:underline;">注册直链</a>
+                <span class="meta-dot">·</span>
+                <button
+                  type="button"
+                  class="link-btn"
+                  style="font-size:12px;"
+                  data-copy-path="{% url 'register' %}?code={{ inv.code }}"
+                  onclick="(function(b){var u=window.location.origin+b.getAttribute('data-copy-path');if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){b.textContent='[已复制]';setTimeout(function(){b.textContent='[复制直链]';},1500);});}})(this)"
+                >[复制直链]</button>
+                <span class="meta-dot">·</span>
+                <form class="inline-form" method="post" action="{% url 'invite_revoke' inv.pk %}" style="display:inline;">
                   {% csrf_token %}
-                  <button type="submit" class="link-btn" style="font-size:12px;">[作废]</button>
+                  <button type="submit" class="link-btn" style="font-size:12px;color:var(--red);">[作废]</button>
                 </form>
-            {% else %}
-              · 已失效（不占额度）
-            {% endif %}
-            {% if inv.note %}<span class="help"> · {{ inv.note }}</span>{% endif %}
+              {% else %}
+                <span>创建于 {{ inv.created_at|date:"Y-m-d H:i" }}</span>
+                <span class="meta-dot">·</span>
+                <span>已过期或作废（不扣额度）</span>
+              {% endif %}
+            </div>
           </div>
         </li>
       {% endfor %}
     </ul>
   {% else %}
-    <p class="help" style="margin:0;">你还没有生成过邀请码。</p>
+    <div class="card-pad">
+      <p class="help" style="margin:0;">
+        {% if status_filter == 'registered' %}
+          还没有人使用你的邀请码完成注册。
+        {% elif status_filter == 'active' %}
+          当前没有待使用的有效邀请码。
+        {% elif status_filter == 'expired' %}
+          当前没有已失效的邀请码。
+        {% else %}
+          你还没有生成过邀请码。
+        {% endif %}
+      </p>
+    </div>
   {% endif %}
 </div>
 {% endblock %}

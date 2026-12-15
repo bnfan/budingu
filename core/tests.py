@@ -300,9 +300,14 @@ class CoreModelAndFlowTests(TestCase):
             closed_resp = self.client.get(reverse("knock"))
             self.assertContains(closed_resp, "暂时关闭")
 
-        # Member (L2) generates 24h invite code (48-bit); quota is NOT deducted until registration,
-        # and L2 cannot hold a 2nd active unused code at the same time.
+        # Member (L2) must provide a required note (>= 2 chars) to generate an invite code
         self.client.force_login(self.alice)
+        self.client.post(reverse("invites"), {"note": "   "})
+        self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 0)
+        self.client.post(reverse("invites"), {"note": "a"})
+        self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 0)
+
+        # Valid note generates 24h invite code (48-bit); quota is NOT deducted until registration
         self.client.post(reverse("invites"), {"note": "给朋友"})
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.invite_quota, 1)
@@ -377,7 +382,26 @@ class CoreModelAndFlowTests(TestCase):
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.invite_quota, 0)
 
-        # Admin approving a KnockRequest issues a 72h invite under staff (bud), and using it does NOT deduct staff quota
+        # Invites dashboard shows accurate counts, filter tabs, and profile link for registered invitee
+        self.client.force_login(self.alice)
+        inv_dash = self.client.get(reverse("invites") + "?status=registered")
+        self.assertEqual(inv_dash.status_code, 200)
+        self.assertEqual(inv_dash.context["total_issued_count"], 2)
+        self.assertEqual(inv_dash.context["registered_count"], 1)
+        self.assertEqual(inv_dash.context["active_unused_count"], 0)
+        self.assertEqual(inv_dash.context["expired_count"], 1)
+        self.assertContains(inv_dash, reverse("profile", args=[charlie.username]))
+        self.assertContains(inv_dash, "作废后重发")
+
+        # Newly created superuser automatically gets default 100 invite quota
+        new_founder = User.objects.create_superuser(
+            username="bud_founder",
+            email="bud_founder@budingu.com",
+            password="strong-password-123",
+        )
+        self.assertEqual(new_founder.invite_quota, 100)
+
+        # Admin approving a KnockRequest issues a 72h invite under staff (bud), and registration decrements staff quota
         from django.contrib.admin.sites import AdminSite
         from django.test import RequestFactory
         from .admin import KnockRequestAdmin
@@ -412,7 +436,7 @@ class CoreModelAndFlowTests(TestCase):
         knocker = User.objects.get(username="knocker_dev")
         self.assertEqual(knocker.invited_by_id, self.staff.pk)
         self.staff.refresh_from_db()
-        self.assertEqual(self.staff.invite_quota, staff_quota_before)
+        self.assertEqual(self.staff.invite_quota, staff_quota_before - 1)
         knocker_prof = self.client.get(reverse("profile", args=[knocker.username]))
         self.assertContains(knocker_prof, "邀请人")
         self.assertContains(knocker_prof, self.staff.username)
