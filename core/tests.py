@@ -341,7 +341,7 @@ class CoreModelAndFlowTests(TestCase):
         fresh_invite = InviteCode.objects.filter(created_by=self.alice).order_by("-created_at").first()
         self.assertTrue(fresh_invite.is_valid)
 
-        # Registration requires a meaningful working_on (>= 4 chars)
+        # Registration requires a meaningful working_on (4..30 chars)
         self.client.logout()
         bad_reg = self.client.post(
             reverse("register"),
@@ -357,6 +357,20 @@ class CoreModelAndFlowTests(TestCase):
         )
         self.assertEqual(bad_reg.status_code, 200)
         self.assertContains(bad_reg, "至少写满 4 个字")
+        long_reg = self.client.post(
+            reverse("register"),
+            {
+                "invite_code": fresh_invite.code,
+                "username": "charlie",
+                "email": "charlie@example.com",
+                "password1": "VeryStrongPass!2026",
+                "password2": "VeryStrongPass!2026",
+                "pixel_icon": "cat",
+                "working_on": "折" * 31,
+            },
+        )
+        self.assertEqual(long_reg.status_code, 200)
+        self.assertContains(long_reg, "30 个字以内")
         self.assertFalse(User.objects.filter(username="charlie").exists())
 
         # New user registers with fresh invite code -> inviter's quota drops to 0

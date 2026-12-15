@@ -86,11 +86,14 @@ class InviteRegisterForm(UserCreationForm):
         initial="sprout",
     )
     working_on = forms.CharField(
-        max_length=140,
+        max_length=30,
         required=True,
-        label="最近在折腾（必填，一句话）",
-        widget=forms.TextInput(attrs={"placeholder": "例如：用 AI 做一个极简记账工具 / 正在学 Rust"}),
-        error_messages={"required": "请用一句话写下你最近在折腾什么（至少 4 个字）。"},
+        label="最近在折腾（必填，4–30 字）",
+        widget=forms.TextInput(attrs={"maxlength": 30, "placeholder": "例如：用 AI 做一个极简记账工具"}),
+        error_messages={
+            "required": "请用一句话写下你最近在折腾什么（4–30 字）。",
+            "max_length": "请精简到 30 个字以内。",
+        },
     )
     github_url = forms.URLField(
         required=False,
@@ -122,11 +125,14 @@ class InviteRegisterForm(UserCreationForm):
 
 class ProfileEditForm(forms.ModelForm):
     working_on = forms.CharField(
-        max_length=140,
+        max_length=30,
         required=True,
-        label="最近在折腾",
-        widget=forms.TextInput(attrs={"placeholder": "例如：用 AI 做一个极简记账工具 / 正在学 Rust"}),
-        error_messages={"required": "请用一句话写下你最近在折腾什么（至少 4 个字）。"},
+        label="最近在折腾（必填，4–30 字）",
+        widget=forms.TextInput(attrs={"maxlength": 30, "placeholder": "例如：用 AI 做一个极简记账工具"}),
+        error_messages={
+            "required": "请用一句话写下你最近在折腾什么（4–30 字）。",
+            "max_length": "请精简到 30 个字以内。",
+        },
     )
 
     class Meta:

@@ -74,7 +74,7 @@ class User(AbstractUser):
         verbose_name="像素信物",
     )
     working_on = models.CharField(
-        max_length=140,
+        max_length=30,
         blank=True,
         verbose_name="最近在折腾",
     )
