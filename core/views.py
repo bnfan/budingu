@@ -305,6 +305,12 @@ def toggle_reaction(request, pk: int, kind: str):
     _attach_user_reactions([post], request.user)
 
     if request.htmx:
+        if request.POST.get("mode") == "feed":
+            return render(
+                request,
+                "partials/feed_tea_btn.html",
+                {"post": post},
+            )
         compact = request.POST.get("compact") == "1"
         return render(
             request,
@@ -423,13 +429,13 @@ def toggle_comment_thank(request, pk: int):
 
 
 # ---------------------------------------------------------------------------
-# HTMX Interaction #4: HN-style community flagging (L3 谷中耕者+) & staff comment fold
+# HTMX Interaction #4: HN-style community flagging (L3 布丁老农+) & staff comment fold
 # ---------------------------------------------------------------------------
 @login_required
 @require_POST
 def toggle_post_flag(request, pk: int):
     if not request.user.can_flag_posts:
-        return HttpResponseForbidden("仅谷中耕者与管理员可使用社区自动过滤标记。")
+        return HttpResponseForbidden("仅布丁老农与管理员可使用社区自动过滤标记。")
     post = get_object_or_404(Post, pk=pk, is_draft=False)
     if post.author_id == request.user.id:
         return HttpResponseForbidden("不能标记自己的帖子。")
@@ -570,10 +576,10 @@ def register(request):
                     invite.used_by = user
                     invite.used_at = now
                     invite.save(update_fields=["used_by", "used_at"])
-                    if inviter is not None and inviter.invite_quota > 0:
+                    if inviter is not None and not inviter.is_staff and inviter.invite_quota > 0:
                         inviter.invite_quota -= 1
                         inviter.save(update_fields=["invite_quota"])
-                        if not inviter.is_staff and inviter.invite_quota == 0:
+                        if inviter.invite_quota == 0:
                             InviteCode.objects.filter(
                                 created_by=inviter,
                                 used_by__isnull=True,
@@ -759,16 +765,28 @@ def invites(request):
             "unique_thankers": request.user.unique_thankers_count(),
             "total_thanks": request.user.total_received_thanks(),
             "has_violation": request.user.has_moderation_violation(),
-            "l2_days": getattr(settings, "L2_SETTLED_DAYS", 7),
+            "l2_days": getattr(settings, "L2_SETTLED_DAYS", 30),
             "l2_thankers": getattr(settings, "L2_UNIQUE_THANKERS", 7),
             "l2_cap": getattr(settings, "L2_INVITE_CAP", 1),
-            "l3_days": getattr(settings, "L3_SETTLED_DAYS", 60),
+            "l3_days": getattr(settings, "L3_SETTLED_DAYS", 90),
             "l3_thanks": getattr(settings, "L3_MIN_THANKS", 30),
             "l3_thankers": getattr(settings, "L3_UNIQUE_THANKERS", 10),
             "l3_cap": getattr(settings, "L3_INVITE_CAP", 1),
             "fallback_refill_days": getattr(settings, "INVITE_FALLBACK_REFILL_DAYS", 30),
         },
     )
+
+
+@login_required
+@require_POST
+def revoke_invite(request, pk: int):
+    """Allow a member to manually void their own unused valid invite code without losing quota."""
+    invite = get_object_or_404(InviteCode, pk=pk, created_by=request.user, used_by__isnull=True)
+    if invite.is_valid:
+        invite.expires_at = timezone.now()
+        invite.save(update_fields=["expires_at"])
+        messages.info(request, f"已作废邀请码 {invite.code}（不扣除额度，可随时重新生成）。")
+    return redirect("invites")
 
 
 def recent_comments(request):

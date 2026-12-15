@@ -7,27 +7,37 @@
 <div class="card">
   <div class="card-head">
     <div>
-      <strong style="font-size:15.5px;">谷口沙盒 · 24 小时黑板</strong>
-      <span class="help" style="margin-left:6px;">每小时自动清理，超时彻底擦除</span>
+      <strong style="font-size:15.5px;">谷口沙盒</strong>
+      <span class="help" style="margin-left:6px;">24 小时阅后即焚黑板，每小时自动清理（当前 {{ notes|length }} 条）</span>
     </div>
-    <span class="post-tag">当前留字 {{ notes|length }} 条</span>
+    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      {% if user.is_authenticated %}
+        <button
+          type="button"
+          class="btn btn-sm"
+          id="sandbox-compose-toggle"
+          aria-expanded="{% if form.errors %}true{% else %}false{% endif %}"
+          aria-controls="sandbox-compose-box"
+          onclick="(function(btn){var box=document.getElementById('sandbox-compose-box');var open=box.hidden;box.hidden=!open;btn.setAttribute('aria-expanded',String(open));if(open){var ta=box.querySelector('textarea');if(ta)ta.focus();}})(this)"
+        >写上黑板</button>
+      {% else %}
+        <a class="btn btn-sm" href="{% url 'login' %}?next={% url 'sandbox' %}">写上黑板</a>
+      {% endif %}
+      <a class="btn btn-ghost btn-sm" href="{% url 'home' %}">回到首页</a>
+    </div>
   </div>
 
-  <div class="card-pad">
-    <div class="sandbox-banner">
-      <div>
-        <strong>这里是一块阅后即焚的小黑板：</strong>
-        新客在入谷 {{ silent_hours }} 小时静默期内可以先在这里报到、测试 Markdown 代码块或聊聊近况（主区可浏览与收藏，暂不能发帖、回复或递热茶）；老谷民路过也可以顺手给新朋友递一杯热茶。超过 24 小时的内容会被系统彻底擦除且无法恢复。
+  {% if user.is_authenticated and user.is_in_silent_period %}
+    <div class="card-pad" style="padding-bottom:0;">
+      <div class="sandbox-banner" style="margin:0;">
+        你的新客 {{ silent_hours }} 小时静默期还剩约 <strong>{{ user.silent_remaining_text }}</strong>，期间可以先在这里报到或测试排版，期满后即可在主区（展示 / 经验 / 问答）自由发帖与回复。
       </div>
-      {% if user.is_authenticated and user.is_in_silent_period %}
-        <div style="margin-top:6px;color:var(--maple-dark);font-weight:600;">
-          你的静默期还剩约 {{ user.silent_remaining_text }}，期满后即可在主区（见闻 / 问答 / 分享）自由发帖与评论。
-        </div>
-      {% endif %}
     </div>
+  {% endif %}
 
-    {% if user.is_authenticated %}
-      <form method="post" style="margin-top:14px;">
+  {% if user.is_authenticated %}
+    <div id="sandbox-compose-box" class="card-pad" style="border-bottom:1px solid var(--border-soft);" {% if not form.errors %}hidden{% endif %}>
+      <form method="post">
         {% csrf_token %}
         <div class="form-row" style="margin-bottom:10px;">
           {{ form.title }}
@@ -37,29 +47,33 @@
           {{ form.body_md }}
           {{ form.body_md.errors }}
         </div>
-        <button type="submit" class="btn">写上黑板</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="submit" class="btn btn-sm">发布到黑板</button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            onclick="document.getElementById('sandbox-compose-box').hidden=true;document.getElementById('sandbox-compose-toggle').setAttribute('aria-expanded','false');"
+          >收起</button>
+          <span class="help" style="margin:0;">超过 24 小时后将被系统彻底擦除且无法恢复</span>
+        </div>
       </form>
-    {% else %}
-      <p class="help" style="margin:12px 0 0;">
-        <a href="{% url 'login' %}?next={% url 'sandbox' %}" style="color:var(--maple);"><u>登录</u></a> 后即可在黑板上留字，或先 <a href="{% url 'knock' %}" style="color:var(--maple);"><u>申请入谷</u></a>。
-      </p>
-    {% endif %}
-  </div>
-</div>
+    </div>
+  {% endif %}
 
-<div class="card" style="margin-top:14px;">
   {% if notes %}
     <ul class="post-list">
       {% for note in notes %}
         <li class="sandbox-note">
           <div class="comment-meta" style="justify-content:space-between;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <a href="{% url 'profile' note.author.username %}" style="display:inline-flex;align-items:center;gap:5px;">
-                <img class="px-icon" src="{% static note.author.pixel_icon_path %}" alt="">
+              <a href="{% url 'profile' note.author.username %}" style="display:inline-flex;align-items:center;gap:6px;">
+                <span class="avatar-sq avatar-xs">
+                  <img src="{% static note.author.pixel_icon_path %}" alt="{{ note.author.username }}">
+                </span>
                 <strong>{{ note.author.username }}</strong>
               </a>
               {% if note.author.is_in_silent_period %}
-                <span class="post-tag post-tag-exp">新谷民</span>
+                <span class="post-tag post-tag-exp">布丁新客</span>
               {% endif %}
               <span>{{ note.created_at|timesince }}前</span>
               <span class="meta-dot">·</span>
@@ -86,7 +100,7 @@
     </ul>
   {% else %}
     <div class="card-pad">
-      <p class="help" style="margin:0;">黑板现在干干净净，还没有人写下今天的字迹。</p>
+      <p class="help" style="margin:0;">黑板现在干干净净，点击右上角「写上黑板」留下今天的第一条字迹吧。</p>
     </div>
   {% endif %}
 </div>

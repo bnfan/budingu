@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils import timezone
@@ -117,13 +120,16 @@ class KnockRequestAdmin(admin.ModelAdmin):
     readonly_fields = ("invite_code", "reviewed_by", "reviewed_at", "created_at")
     actions = ["approve_and_issue_invite", "reject_knocks"]
 
-    @admin.action(description="通过审核并一键发码")
+    @admin.action(description="通过审核并一键发码（72 小时有效）")
     def approve_and_issue_invite(self, request, queryset):
         issued = []
         now = timezone.now()
+        knock_hours = getattr(settings, "KNOCK_INVITE_EXPIRE_HOURS", 72)
+        expires_at = now + timedelta(hours=knock_hours)
         for knock in queryset.filter(status=KnockRequest.STATUS_PENDING):
             invite = InviteCode.objects.create(
                 created_by=request.user,
+                expires_at=expires_at,
                 note=f"敲门通过: {knock.handle or knock.email}",
             )
             knock.status = KnockRequest.STATUS_APPROVED
@@ -136,7 +142,7 @@ class KnockRequestAdmin(admin.ModelAdmin):
         if issued:
             self.message_user(
                 request,
-                "已通过并生成邀请码：" + " | ".join(issued),
+                f"已通过并生成邀请码（{knock_hours} 小时有效）：" + " | ".join(issued),
                 level=messages.SUCCESS,
             )
         else:

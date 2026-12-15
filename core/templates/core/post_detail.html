@@ -15,8 +15,10 @@
     <h1>{{ post.title }}</h1>
 
     <div class="post-meta">
-      <a href="{% url 'profile' post.author.username %}" style="display:inline-flex;align-items:center;gap:5px;">
-        <img class="px-icon" src="{% static post.author.pixel_icon_path %}" alt="">
+      <a href="{% url 'profile' post.author.username %}" style="display:inline-flex;align-items:center;gap:7px;">
+        <span class="avatar-sq avatar-sm">
+          <img src="{% static post.author.pixel_icon_path %}" alt="{{ post.author.username }}">
+        </span>
         <strong>{{ post.author.username }}</strong>
       </a>
       {% if post.author.working_on %}

@@ -36,6 +36,7 @@ urlpatterns = [
     path("u/<str:username>/comments/", views.profile_comments, name="profile_comments"),
     path("settings/profile/", views.profile_edit, name="profile_edit"),
     path("invites/", views.invites, name="invites"),
+    path("invites/<int:pk>/revoke/", views.revoke_invite, name="invite_revoke"),
     path("tree/", views.invite_tree, name="invite_tree"),
     path("sandbox/", views.sandbox, name="sandbox"),
     path("sandbox/<int:pk>/thank/", views.sandbox_thank, name="sandbox_thank"),

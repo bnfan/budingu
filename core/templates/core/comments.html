@@ -18,8 +18,10 @@
       {% for comment in page_obj %}
         <li class="sandbox-note">
           <div class="comment-meta" style="margin-bottom:8px;">
-            <a href="{% url 'profile' comment.author.username %}" style="display:inline-flex;align-items:center;gap:5px;">
-              <img class="px-icon" src="{% static comment.author.pixel_icon_path %}" alt="">
+            <a href="{% url 'profile' comment.author.username %}" style="display:inline-flex;align-items:center;gap:6px;">
+              <span class="avatar-sq avatar-xs">
+                <img src="{% static comment.author.pixel_icon_path %}" alt="{{ comment.author.username }}">
+              </span>
               <strong>{{ comment.author.username }}</strong>
             </a>
             {% if comment.reply_to_user %}

@@ -44,7 +44,7 @@ class CoreModelAndFlowTests(TestCase):
             pixel_icon="lantern",
             invite_quota=5,
         )
-        veteran_joined = timezone.now() - timedelta(days=10)
+        veteran_joined = timezone.now() - timedelta(days=35)
         self.alice = User.objects.create_user(
             username="alice",
             email="alice@example.com",
@@ -98,39 +98,43 @@ class CoreModelAndFlowTests(TestCase):
         Post.objects.filter(pk=older.pk).update(created_at=now - timedelta(hours=24))
         older.refresh_from_db()
 
-        # Newer bookmarked show post should outrank older one
-        bookmarked = Post.objects.create(
+        # Newer thanked show post should outrank older one; bookmarks do NOT affect public ranking
+        thanked_show = Post.objects.create(
             author=self.bob,
             post_type=Post.TYPE_SHOW,
-            title="High bookmark show",
+            title="High tea show",
             url="https://github.com/example/repo",
             body_md="Built with SQLite",
-            thanks_count=1,
-            bookmark_count=4,
+            thanks_count=2,
+            bookmark_count=0,
         )
-        self.assertGreater(bookmarked.gravity_score(now), older.gravity_score(now))
+        score_before_bm = thanked_show.gravity_score(now)
+        thanked_show.bookmark_count = 10
+        self.assertAlmostEqual(thanked_show.gravity_score(now), score_before_bm, places=6)
+        self.assertAlmostEqual(thanked_show.gravity_score(now), (2 + 1) / (0 + 2), places=2)
+        self.assertGreater(thanked_show.gravity_score(now), older.gravity_score(now))
 
-        # Home shows all published posts (show + exp + ask), purely ranked by HN gravity,
+        # Home shows all published posts (show + exp + ask), ranked by (thanks + 1) / (age_hours + 2),
         # and title ALWAYS links to internal post_detail even when url is set.
         home_resp = self.client.get(reverse("home"))
         self.assertEqual(home_resp.status_code, 200)
         home_posts = list(home_resp.context["page_obj"].object_list)
-        self.assertEqual([p.pk for p in home_posts], [bookmarked.pk, ask_post.pk, older.pk])
+        self.assertEqual([p.pk for p in home_posts], [thanked_show.pk, ask_post.pk, older.pk])
         self.assertNotContains(home_resp, "Draft signal")
-        self.assertContains(home_resp, f'href="/p/{bookmarked.pk}/"')
+        self.assertContains(home_resp, f'href="/p/{thanked_show.pk}/"')
 
         # Topic feeds filter strictly by post_type
         exp_resp = self.client.get(reverse("feed_exp"))
         self.assertContains(exp_resp, older.title)
         self.assertNotContains(exp_resp, ask_post.title)
-        self.assertNotContains(exp_resp, bookmarked.title)
+        self.assertNotContains(exp_resp, thanked_show.title)
 
         ask_resp = self.client.get(reverse("feed_ask"))
         self.assertContains(ask_resp, ask_post.title)
         self.assertNotContains(ask_resp, older.title)
 
         show_resp = self.client.get(reverse("feed_show"))
-        self.assertContains(show_resp, bookmarked.title)
+        self.assertContains(show_resp, thanked_show.title)
         self.assertNotContains(show_resp, older.title)
 
         # Bare link post without body_md is rejected
@@ -310,9 +314,24 @@ class CoreModelAndFlowTests(TestCase):
         self.client.post(reverse("invites"), {"note": "囤码测试"})
         self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 1)
 
-        # If the 24h code expires unused, quota stays 1 and alice can regenerate a fresh code!
-        InviteCode.objects.filter(pk=invite.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
-        self.client.post(reverse("invites"), {"note": "过期后重发"})
+        # Another member cannot revoke alice's invite code (404)
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post(reverse("invite_revoke", args=[invite.pk])).status_code, 404)
+        invite.refresh_from_db()
+        self.assertTrue(invite.is_valid)
+
+        # Alice can manually revoke her own unused code without losing quota, then immediately regenerate!
+        self.client.force_login(self.alice)
+        self.assertRedirects(
+            self.client.post(reverse("invite_revoke", args=[invite.pk])),
+            reverse("invites"),
+        )
+        invite.refresh_from_db()
+        self.assertFalse(invite.is_valid)
+        self.alice.refresh_from_db()
+        self.assertEqual(self.alice.invite_quota, 1)
+
+        self.client.post(reverse("invites"), {"note": "作废后重发"})
         self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 2)
         fresh_invite = InviteCode.objects.filter(created_by=self.alice).order_by("-created_at").first()
         self.assertTrue(fresh_invite.is_valid)
@@ -334,15 +353,31 @@ class CoreModelAndFlowTests(TestCase):
         self.assertRedirects(reg_resp, reverse("home"))
         charlie = User.objects.get(username="charlie")
         self.assertEqual(charlie.invited_by_id, self.alice.pk)
-        self.assertEqual(charlie.member_type_label, "新客")
+        self.assertEqual(charlie.member_type_label, "布丁新客")
         fresh_invite.refresh_from_db()
         self.assertFalse(fresh_invite.is_valid)
         self.assertEqual(fresh_invite.used_by_id, charlie.pk)
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.invite_quota, 0)
 
-        # Knock-approved invite code is issued by staff (bud) -> registers under bud's invite tree
-        knock_invite = InviteCode.objects.create(created_by=self.staff, note="敲门通过: knocker")
+        # Admin approving a KnockRequest issues a 72h invite under staff (bud), and using it does NOT deduct staff quota
+        from django.contrib.admin.sites import AdminSite
+        from django.test import RequestFactory
+        from .admin import KnockRequestAdmin
+
+        staff_quota_before = self.staff.invite_quota
+        pending_knock = KnockRequest.objects.filter(status=KnockRequest.STATUS_PENDING).first()
+        rf = RequestFactory()
+        admin_req = rf.post("/admin/")
+        admin_req.user = self.staff
+        k_admin = KnockRequestAdmin(KnockRequest, AdminSite())
+        k_admin.message_user = lambda *a, **kw: None
+        k_admin.approve_and_issue_invite(admin_req, KnockRequest.objects.filter(pk=pending_knock.pk))
+        pending_knock.refresh_from_db()
+        knock_invite = pending_knock.invite_code
+        self.assertIsNotNone(knock_invite)
+        self.assertGreater((knock_invite.expires_at - knock_invite.created_at).total_seconds(), 70 * 3600)
+
         self.client.logout()
         knock_reg = self.client.post(
             reverse("register"),
@@ -359,6 +394,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertRedirects(knock_reg, reverse("home"))
         knocker = User.objects.get(username="knocker_dev")
         self.assertEqual(knocker.invited_by_id, self.staff.pk)
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.invite_quota, staff_quota_before)
         knocker_prof = self.client.get(reverse("profile", args=[knocker.username]))
         self.assertContains(knocker_prof, "邀请人")
         self.assertContains(knocker_prof, self.staff.username)
@@ -378,6 +415,8 @@ class CoreModelAndFlowTests(TestCase):
         resp = self.client.get(reverse("about"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "关于布丁谷")
+        self.assertContains(resp, "首页排序算法")
+        self.assertContains(resp, "(热茶数 + 1) ÷ (发布小时数 + 2)")
         self.assertContains(resp, "在这个巨变的 AI 时代，普通的技术人如何找到自己的出路？")
         self.assertContains(resp, "Buddy，欢迎来到布丁谷！")
         self.assertEqual(Post.POST_TYPE_CHOICES, [("show", "展示"), ("exp", "经验"), ("ask", "问答")])
@@ -395,8 +434,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(profile_resp.status_code, 200)
         self.assertContains(profile_resp, "会员类型")
         self.assertContains(profile_resp, "站长")
-        self.assertContains(profile_resp, "布丁谷民")
-        self.assertEqual(self.staff.member_type_label, "站长 · 布丁谷民")
+        self.assertContains(profile_resp, "布丁小农")
+        self.assertEqual(self.staff.member_type_label, "站长 · 布丁小农")
         self.assertContains(profile_resp, "入谷时间")
         self.assertContains(profile_resp, "热茶往来")
         self.assertContains(profile_resp, "收到")
@@ -428,7 +467,7 @@ class CoreModelAndFlowTests(TestCase):
 
         # Newbie (L0 新客) cannot thank posts or comments (403), but CAN bookmark (200)
         self.client.force_login(newbie)
-        self.assertEqual(newbie.member_type_label, "新客")
+        self.assertEqual(newbie.member_type_label, "布丁新客")
         self.assertEqual(
             self.client.post(
                 reverse("toggle_reaction", args=[post.pk, Reaction.KIND_THANK]),
@@ -548,10 +587,15 @@ class CoreModelAndFlowTests(TestCase):
         self.assertFalse(Post.objects.filter(title="Second post").exists())
 
     def test_l0_to_l3_trust_ladder_inviter_reward_and_soft_ban(self):
-        # bob (L1 布丁谷民, settled 9 days, invited by alice who currently has quota=0)
+        # bob (L1 布丁小农, settled 34 days, invited by alice who used her quota 5 days ago)
         self.alice.invite_quota = 0
         self.alice.save(update_fields=["invite_quota"])
-        self.assertEqual(self.bob.member_type_label, "布丁谷民")
+        InviteCode.objects.create(
+            created_by=self.alice,
+            used_by=self.bob,
+            used_at=timezone.now() - timedelta(days=5),
+        )
+        self.assertEqual(self.bob.member_type_label, "布丁小农")
         self.assertEqual(self.bob.invite_quota, 0)
         self.assertFalse(self.bob.invite_unlocked)
 
@@ -594,19 +638,19 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(c_resp, "teacup-lit.svg")
         self.bob.refresh_from_db()
         self.assertFalse(self.bob.invite_unlocked)
-        self.assertEqual(self.bob.member_type_label, "布丁谷民")
+        self.assertEqual(self.bob.member_type_label, "布丁小农")
 
-        # 7th distinct thanker -> unlocks L2 谷中友人 (quota=1) AND returns +1 to inviter alice (L2 cap=1)
+        # 7th distinct thanker -> unlocks L2 布丁耕者 (quota=1); inviter refill requires 活跃谷民
         Reaction.toggle(thankers[6], p_bob, Reaction.KIND_THANK)
         self.bob.refresh_from_db()
         self.alice.refresh_from_db()
         self.assertTrue(self.bob.invite_unlocked)
-        self.assertEqual(self.bob.member_type_label, "谷中友人")
+        self.assertEqual(self.bob.member_type_label, "布丁耕者")
         self.assertEqual(self.bob.invite_quota, 1)
-        self.assertTrue(self.bob.invite_rewarded_inviter)
-        self.assertEqual(self.alice.invite_quota, 1)
+        self.assertFalse(self.bob.invite_rewarded_inviter)
+        self.assertEqual(self.alice.invite_quota, 0)
 
-        # L2 谷中友人 cannot edit/save the L3 1-project showcase
+        # L2 布丁耕者 cannot edit/save the L3 1-project showcase
         self.client.force_login(self.bob)
         self.client.post(
             reverse("profile_edit"),
@@ -620,8 +664,8 @@ class CoreModelAndFlowTests(TestCase):
         self.bob.refresh_from_db()
         self.assertEqual(self.bob.showcase_name, "")
 
-        # Promote alice to L3 谷中耕者: 60+ settled days, >= 30 thanks from >= 15 unique thankers, no violations
-        User.objects.filter(pk=self.alice.pk).update(date_joined=timezone.now() - timedelta(days=65))
+        # Promote alice to L3 布丁老农: 90+ settled days, >= 30 thanks from >= 10 unique thankers, no violations
+        User.objects.filter(pk=self.alice.pk).update(date_joined=timezone.now() - timedelta(days=95))
         self.alice.refresh_from_db()
         alice_posts = [
             Post.objects.create(
@@ -648,12 +692,12 @@ class CoreModelAndFlowTests(TestCase):
         self.alice.refresh_from_db()
         self.assertFalse(self.alice.is_l3_cultivator())
 
-        # Reach >= 10 distinct thankers and >= 30 total thanks -> unlocks L3 谷中耕者 (unified cap=1)!
+        # Reach >= 10 distinct thankers and >= 30 total thanks -> unlocks L3 布丁老农 (unified cap=1)!
         for u in extra_voters[10:]:
             if u.pk != self.alice.pk:
                 Reaction.toggle(u, alice_posts[0], Reaction.KIND_THANK)
         self.alice.refresh_from_db()
-        self.assertEqual(self.alice.member_type_label, "谷中耕者")
+        self.assertEqual(self.alice.member_type_label, "布丁老农")
         self.assertTrue(self.alice.is_l3_cultivator())
         self.assertEqual(self.alice.invite_cap, 1)
         self.assertEqual(self.alice.invite_quota, 1)
@@ -678,11 +722,11 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(prof_resp, "BudCLI")
         self.assertContains(prof_resp, "极简本地 AI 命令行工具")
 
-        # L3 谷中耕者 shares unified cap of 1 simultaneous 24h code (2nd is blocked)
+        # L3 布丁老农 shares unified cap of 1 simultaneous 24h code (2nd is blocked)
         self.client.post(reverse("invites"), {"note": "耕者邀请 1"})
-        self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 1)
+        self.assertEqual(InviteCode.objects.filter(created_by=self.alice, used_by__isnull=True).count(), 1)
         self.client.post(reverse("invites"), {"note": "第 2 枚应被拦截"})
-        self.assertEqual(InviteCode.objects.filter(created_by=self.alice).count(), 1)
+        self.assertEqual(InviteCode.objects.filter(created_by=self.alice, used_by__isnull=True).count(), 1)
 
         # Inviter responsibility (30-day liability window):
         # 1) Old invitee (>30d since joining) banned -> does NOT penalize inviter
@@ -753,8 +797,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertFalse(l2_solo.try_fallback_refill_invite())
 
     def test_hn_automatic_flag_penalty_and_hiding(self):
-        # Helper to build L3 谷中耕者 accounts (65d old, 30 thanks from >=15 unique thankers, no violations)
-        old_date = timezone.now() - timedelta(days=65)
+        # Helper to build L3 布丁老农 accounts (95d old, 30 thanks from >=10 unique thankers, no violations)
+        old_date = timezone.now() - timedelta(days=95)
         voters = [self.staff, self.alice, self.bob] + [
             User.objects.get_or_create(username=f"gvoter{k}", defaults={"date_joined": old_date})[0]
             for k in range(12)
@@ -840,7 +884,7 @@ class CoreModelAndFlowTests(TestCase):
             username="quiet_curator",
             password="strong-password-123",
             invited_by=self.alice,
-            date_joined=now - timedelta(days=16),
+            date_joined=now - timedelta(days=12),
         )
         posts = [
             Post.objects.create(

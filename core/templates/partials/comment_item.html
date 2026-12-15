@@ -15,8 +15,10 @@
     </div>
   {% else %}
     <div class="comment-meta">
-      <a href="{% url 'profile' comment.author.username %}">
-        <img class="px-icon" src="{% static comment.author.pixel_icon_path %}" alt="">
+      <a href="{% url 'profile' comment.author.username %}" style="display:inline-flex;align-items:center;gap:6px;">
+        <span class="avatar-sq avatar-xs">
+          <img src="{% static comment.author.pixel_icon_path %}" alt="{{ comment.author.username }}">
+        </span>
         <strong>{{ comment.author.username }}</strong>
       </a>
       {% if comment.author_id == post.author_id %}

@@ -18,22 +18,20 @@
       <ul class="post-list">
         {% for post in page_obj %}
           <li class="post-row">
+            {% include "partials/feed_tea_btn.html" with post=post %}
+
             <div class="post-main">
               <div class="post-title-line">
                 <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
+                <span class="post-tag post-tag-{{ post.post_type }}">{{ post.get_post_type_display }}</span>
                 {% if post.url %}<span class="post-domain">({{ post.domain }})</span>{% endif %}
               </div>
               <div class="post-meta">
-                <span class="post-tag post-tag-{{ post.post_type }}">{{ post.get_post_type_display }}</span>
                 <span>{{ post.created_at|date:"Y-m-d" }}</span>
                 <span class="meta-dot">·</span>
-                {% include "partials/reaction_buttons.html" with post=post compact=True %}
+                <a href="{% url 'post_detail' post.pk %}#comments">{% if post.visible_comment_count %}{{ post.visible_comment_count }} 条回应{% else %}讨论{% endif %}</a>
               </div>
             </div>
-            <a
-              class="reply-badge {% if post.visible_comment_count %}has-replies{% endif %}"
-              href="{% url 'post_detail' post.pk %}#comments"
-            >{{ post.visible_comment_count }}</a>
           </li>
         {% endfor %}
       </ul>

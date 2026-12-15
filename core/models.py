@@ -60,8 +60,8 @@ class User(AbstractUser):
         verbose_name="邀请人",
     )
     invite_quota = models.PositiveIntegerField(default=0, verbose_name="剩余邀请额度")
-    invite_unlocked = models.BooleanField(default=False, verbose_name="已晋升 L2 谷中友人")
-    l3_bonus_granted = models.BooleanField(default=False, verbose_name="已晋升 L3 谷中耕者并发放额度")
+    invite_unlocked = models.BooleanField(default=False, verbose_name="已晋升 L2 布丁耕者")
+    l3_bonus_granted = models.BooleanField(default=False, verbose_name="已晋升 L3 布丁老农并发放额度")
     invite_rewarded_inviter = models.BooleanField(default=False, verbose_name="已触发伯乐返码")
     invite_frozen_until = models.DateTimeField(null=True, blank=True, verbose_name="发码冻结截止")
     last_invite_refill_at = models.DateTimeField(null=True, blank=True, verbose_name="上次保底补码时间")
@@ -112,16 +112,16 @@ class User(AbstractUser):
         if not self.is_active:
             return "已封禁"
         if self.is_in_silent_period:
-            return "新客"
+            return "布丁新客"
         if self.is_l3_cultivator():
-            return "谷中耕者"
+            return "布丁老农"
         if self.is_staff or self.is_superuser:
             if self.is_l2_qualified():
-                return "谷中友人"
-            return "布丁谷民"
+                return "布丁耕者"
+            return "布丁小农"
         if self.invite_unlocked and not self.invite_revoked and not self.is_invite_frozen:
-            return "谷中友人"
-        return "布丁谷民"
+            return "布丁耕者"
+        return "布丁小农"
 
     @property
     def member_type_label(self) -> str:
@@ -151,7 +151,7 @@ class User(AbstractUser):
 
     @property
     def can_give_thanks(self) -> bool:
-        """L0 新客 (first 24h) cannot give 热茶, but can still bookmark."""
+        """L0 布丁新客 (first 24h) cannot give 热茶, but can still bookmark."""
         if not self.is_active:
             return False
         return not self.is_in_silent_period
@@ -280,14 +280,14 @@ class User(AbstractUser):
 
     def is_active_member(self) -> bool:
         """
-        Backend active-member qualification (triggers 伯乐返码 & counts toward L4):
-        1. Active, past silent period, settled >= 14 days, active on >= 3 distinct calendar days
+        Backend active-member qualification (triggers 伯乐返码):
+        1. Active, past silent period, settled >= 10 days, active on >= 3 distinct calendar days
         2. Given >= 5 non-self 热茶
         3. Clean record: not revoked/frozen, no auto-hidden posts, no folded comments
         """
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
-        min_settled = getattr(settings, "ACTIVE_MEMBER_SETTLED_DAYS", 14)
+        min_settled = getattr(settings, "ACTIVE_MEMBER_SETTLED_DAYS", 10)
         min_days = getattr(settings, "ACTIVE_MEMBER_MIN_DAYS", 3)
         min_given = getattr(settings, "ACTIVE_MEMBER_MIN_THANKS_GIVEN", 5)
         if self.settled_days < min_settled or self.active_interaction_days() < min_days:
@@ -297,7 +297,7 @@ class User(AbstractUser):
         return self.total_given_thanks() >= min_given
 
     def graduated_invitees_count(self) -> int:
-        """Count of active direct invitees who became L2 谷中友人 or 活跃谷民."""
+        """Count of active direct invitees who became L2 布丁耕者 or 活跃谷民."""
         direct = User.objects.filter(invited_by_id=self.pk, is_active=True)
         count = 0
         for child in direct:
@@ -311,15 +311,15 @@ class User(AbstractUser):
     def is_l2_qualified(self) -> bool:
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
-        min_days = getattr(settings, "L2_SETTLED_DAYS", 7)
+        min_days = getattr(settings, "L2_SETTLED_DAYS", 30)
         min_thankers = getattr(settings, "L2_UNIQUE_THANKERS", 7)
         return self.settled_days >= min_days and self.unique_thankers_count() >= min_thankers
 
     def is_l3_cultivator(self) -> bool:
-        """L3 谷中耕者: 60d settled + >=30 thanks from >=10 unique thankers + no moderation violations."""
+        """L3 布丁老农: 90d settled + >=30 thanks from >=10 unique thankers + no moderation violations."""
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
-        min_days = getattr(settings, "L3_SETTLED_DAYS", 60)
+        min_days = getattr(settings, "L3_SETTLED_DAYS", 90)
         min_thanks = getattr(settings, "L3_MIN_THANKS", 30)
         min_thankers = getattr(settings, "L3_UNIQUE_THANKERS", 10)
         return (
@@ -406,7 +406,7 @@ class User(AbstractUser):
 
     @property
     def can_flag_posts(self) -> bool:
-        """L3 谷中耕者 and staff can use community flagging."""
+        """L3 布丁老农 and staff can use community flagging."""
         if not self.is_active:
             return False
         if self.is_staff or self.is_superuser:
@@ -415,7 +415,7 @@ class User(AbstractUser):
 
     @property
     def can_showcase_project(self) -> bool:
-        """L3 谷中耕者 and staff unlock the 1-project profile showcase."""
+        """L3 布丁老农 and staff unlock the 1-project profile showcase."""
         if not self.is_active:
             return False
         if self.is_staff or self.is_superuser:
@@ -447,13 +447,13 @@ class User(AbstractUser):
 
     def reward_inviter_if_eligible(self) -> bool:
         """
-        伯乐返码: Once an invitee becomes either L2 谷中友人 OR an 活跃谷民
-        (14d + 3 active days + 5 given thanks / real participation), automatically
-        return 1 invite code to their inviter (up to inviter's cap: L2=1, L3=2, L4=3).
+        伯乐返码: Once an invitee becomes an 活跃谷民
+        (10d + 3 active days + 5 given thanks + no violations), automatically
+        return 1 invite code to their inviter (up to inviter's unified cap of 1).
         """
         if not self.invited_by_id or self.invite_rewarded_inviter:
             return False
-        if not (self.invite_unlocked or self.is_active_member()):
+        if not self.is_active_member():
             return False
 
         with transaction.atomic():
@@ -473,10 +473,10 @@ class User(AbstractUser):
 
     def try_unlock_invites(self) -> bool:
         """
-        Sync L2 谷中友人 / L3 谷中耕者 progression & 伯乐返码 idempotently:
-        - L2 (7 settled days + 7 unique thankers): unlock invite privilege (quota -> 1)
-        - 伯乐返码: triggered when invitee reaches L2 or 活跃谷民
-        - L3 谷中耕者 (60d + 30 thanks from >=10 thankers + no violations): [标记], 1-project showcase (unified invite cap 1)
+        Sync L2 布丁耕者 / L3 布丁老农 progression & 伯乐返码 idempotently:
+        - L2 (30 settled days + 7 unique thankers): unlock invite privilege (quota -> 1)
+        - 伯乐返码: triggered when invitee becomes 活跃谷民 (10d + 3 active days + 5 given thanks + clean record)
+        - L3 布丁老农 (90d + 30 thanks from >=10 thankers + no violations): [标记], 1-project showcase (unified invite cap 1)
         """
         progressed = False
         if not self.invite_unlocked and not self.is_staff and not self.is_superuser:
@@ -738,14 +738,14 @@ class Post(models.Model):
 
     def gravity_score(self, now=None) -> float:
         """
-        Pure HN-style automatic gravity ranking (no manual homepage promotion):
-        Rank = (thanks_count + 2 * bookmark_count + 1) / ((AgeHours + 2) ** 1.3)
+        Transparent linear tea-rate ranking (一眼懂):
+        Score = (thanks_count + 1) / (age_hours + 2)
+        - Bookmarks are private and do NOT affect public ranking.
         - Posts reaching FLAG_PENALTY_THRESHOLD community flags automatically sink (x0.2).
         """
         now = now or timezone.now()
         age_hours = max(0.0, (now - self.created_at).total_seconds() / 3600.0)
-        numerator = self.thanks_count + (2 * self.bookmark_count) + 1
-        score = numerator / ((age_hours + 2.0) ** 1.3)
+        score = (self.thanks_count + 1.0) / (age_hours + 2.0)
         if not self.flag_exempt:
             penalty_threshold = getattr(settings, "FLAG_PENALTY_THRESHOLD", 2)
             if self.flags_count >= penalty_threshold:

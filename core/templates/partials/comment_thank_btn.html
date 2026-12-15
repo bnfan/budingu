@@ -7,7 +7,8 @@
       hx-post="{% url 'toggle_comment_thank' comment.pk %}"
       hx-target="#comment-thank-{{ comment.pk }}"
       hx-swap="outerHTML"
-      title="给这条回复递一杯热茶"
+      aria-pressed="{% if comment.user_thanked %}true{% else %}false{% endif %}"
+      title="{% if comment.user_thanked %}已送热茶（点击可取消）{% else %}给这条回复送一杯热茶{% endif %}"
     >
       {% if comment.user_thanked %}
         <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="已赞赏">

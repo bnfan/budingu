@@ -9,7 +9,8 @@
         hx-vals='{"compact": "{% if compact %}1{% else %}0{% endif %}"}'
         hx-target="#reactions-{{ post.pk }}"
         hx-swap="outerHTML"
-        title="递一杯热茶"
+        aria-pressed="{% if post.user_thanked %}true{% else %}false{% endif %}"
+        title="{% if post.user_thanked %}已送热茶（点击可取消）{% else %}送一杯热茶{% endif %}"
       >
         {% if post.user_thanked %}
           <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="已感谢">
