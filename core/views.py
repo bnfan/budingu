@@ -77,6 +77,26 @@ def _attach_user_reactions(posts, user):
     return posts
 
 
+def _attach_user_comment_thanks(comments, user):
+    """Annotate each comment in a list/page with a user_thanked boolean."""
+    comments = list(comments)
+    if not comments:
+        return comments
+    if not user.is_authenticated:
+        for comment in comments:
+            comment.user_thanked = False
+        return comments
+
+    thanked_ids = set(
+        CommentThank.objects.filter(
+            user=user, comment_id__in=[c.pk for c in comments]
+        ).values_list("comment_id", flat=True)
+    )
+    for comment in comments:
+        comment.user_thanked = comment.pk in thanked_ids
+    return comments
+
+
 def _base_post_queryset():
     hide_threshold = getattr(settings, "FLAG_HIDE_THRESHOLD", 3)
     return (
@@ -194,17 +214,7 @@ def post_detail(request, pk: int):
     for c in top_comments:
         all_comments.append(c)
         all_comments.extend(c.replies.all())
-    if request.user.is_authenticated and all_comments:
-        thanked_comment_ids = set(
-            CommentThank.objects.filter(
-                user=request.user, comment_id__in=[c.pk for c in all_comments]
-            ).values_list("comment_id", flat=True)
-        )
-        for c in all_comments:
-            c.user_thanked = c.pk in thanked_comment_ids
-    else:
-        for c in all_comments:
-            c.user_thanked = False
+    _attach_user_comment_thanks(all_comments, request.user)
 
     _attach_user_reactions([post], request.user)
     user_flagged = False
@@ -446,6 +456,7 @@ def staff_toggle_fold(request, pk: int):
     comment.is_folded = not comment.is_folded
     comment.save(update_fields=["is_folded"])
     comment.author.try_unlock_invites()
+    _attach_user_comment_thanks([comment], request.user)
 
     if request.htmx:
         return render(
@@ -636,6 +647,7 @@ def profile_comments(request, username: str):
     )
     paginator = Paginator(qs, 30)
     page_obj = paginator.get_page(request.GET.get("page"))
+    _attach_user_comment_thanks(page_obj.object_list, request.user)
     return render(
         request,
         "core/profile_comments.html",
@@ -819,6 +831,7 @@ def recent_comments(request):
     )
     paginator = Paginator(qs, 30)
     page_obj = paginator.get_page(request.GET.get("page"))
+    _attach_user_comment_thanks(page_obj.object_list, request.user)
     return render(
         request,
         "core/comments.html",

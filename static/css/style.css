@@ -531,6 +531,9 @@ a:hover { color: var(--maple); }
 .react-btn:hover { border-color: var(--maple-border); background: var(--maple-bg); color: var(--maple); }
 .react-btn.active { border-color: var(--maple-border); color: var(--maple); background: var(--maple-bg); font-weight: 600; }
 .react-btn.bookmarked { border-color: var(--blue-border); color: var(--blue); background: var(--blue-bg); font-weight: 600; }
+.react-btn.comment-tea-btn { padding: 2px 6px; }
+.react-btn.is-static { cursor: default; opacity: 0.78; }
+.react-btn.is-static:hover { border-color: var(--border); background: var(--surface); color: var(--muted); }
 
 .staff-btn {
   background: none;

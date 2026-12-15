@@ -23,6 +23,7 @@
               <span class="meta-dot">·</span>
               <span>回应了</span>
               <a href="{% url 'post_detail' comment.post_id %}#c-{{ comment.pk }}" style="color:var(--ink);font-weight:600;">{{ comment.post.title }}</a>
+              {% include "partials/comment_thank_btn.html" with comment=comment %}
             </div>
             <div class="md-body">{{ comment.body_html }}</div>
           </li>

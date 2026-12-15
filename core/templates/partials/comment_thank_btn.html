@@ -1,26 +1,52 @@
 {% load static %}
 <span id="comment-thank-{{ comment.pk }}">
-  {% if user.is_authenticated and user.can_give_thanks and user.id != comment.author_id %}
-    <button
-      type="button"
-      class="react-btn {% if comment.user_thanked %}active{% endif %}"
-      hx-post="{% url 'toggle_comment_thank' comment.pk %}"
-      hx-target="#comment-thank-{{ comment.pk }}"
-      hx-swap="outerHTML"
-      aria-pressed="{% if comment.user_thanked %}true{% else %}false{% endif %}"
-      title="{% if comment.user_thanked %}已送热茶（点击可取消）{% else %}给这条回复送一杯热茶{% endif %}"
-    >
-      {% if comment.user_thanked %}
-        <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="已赞赏">
-      {% else %}
+  {% if user.is_authenticated %}
+    {% if user.id == comment.author_id %}
+      <span
+        class="react-btn comment-tea-btn is-static"
+        title="这条回复收获了 {{ comment.thanks_count }} 杯热茶（仅你自己可见）"
+      >
+        {% if comment.thanks_count %}
+          <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="收获热茶">
+        {% else %}
+          <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="热茶">
+        {% endif %}
+        <span>{{ comment.thanks_count }}</span>
+      </span>
+    {% elif user.can_give_thanks %}
+      <button
+        type="button"
+        class="react-btn comment-tea-btn {% if comment.user_thanked %}active{% endif %}"
+        hx-post="{% url 'toggle_comment_thank' comment.pk %}"
+        hx-target="#comment-thank-{{ comment.pk }}"
+        hx-swap="outerHTML"
+        aria-pressed="{% if comment.user_thanked %}true{% else %}false{% endif %}"
+        aria-label="{% if comment.user_thanked %}已送热茶（点击可取消）{% else %}给这条回复送一杯热茶{% endif %}"
+        title="{% if comment.user_thanked %}已送热茶（点击可取消）{% else %}给这条回复送一杯热茶{% endif %}"
+      >
+        {% if comment.user_thanked %}
+          <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="已送热茶">
+        {% else %}
+          <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="送热茶">
+        {% endif %}
+      </button>
+    {% else %}
+      <span
+        class="react-btn comment-tea-btn is-static"
+        style="opacity:0.55;cursor:not-allowed;"
+        title="布丁新客 24 小时静默期内暂不能送热茶"
+      >
         <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="热茶">
-      {% endif %}
-      <span>{{ comment.thanks_count }}</span>
-    </button>
-  {% elif comment.thanks_count %}
-    <span class="react-btn" style="cursor:default;" title="收获热茶">
+      </span>
+    {% endif %}
+  {% else %}
+    <a
+      class="react-btn comment-tea-btn"
+      href="{% url 'login' %}?next={{ request.path }}"
+      aria-label="登录后给这条回复送一杯热茶"
+      title="登录后给这条回复送一杯热茶"
+    >
       <img class="px-icon" src="{% static 'icons/teacup.svg' %}" alt="热茶">
-      <span>{{ comment.thanks_count }}</span>
-    </span>
+    </a>
   {% endif %}
 </span>

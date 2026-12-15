@@ -964,3 +964,83 @@ class CoreModelAndFlowTests(TestCase):
             self.client.post(reverse("create_reply", args=[c_root.pk]), {"body_md": "Spam flood 3"}, HTTP_HX_REQUEST="true").status_code,
             429,
         )
+
+    def test_hn_style_comment_thanks_visibility_and_recent_comments(self):
+        """Option A (HN-style): comment tea button is always visible on post detail & /comments/,
+        public count is hidden from non-authors, and only the comment author sees their count."""
+        post = Post.objects.create(
+            author=self.staff,
+            title="HN comment tea test",
+            body_md="这是一篇超过三十个字的测试帖子，用来验证评论热茶的 HN 风格显示与交互。",
+        )
+        comment = Comment.objects.create(
+            post=post,
+            author=self.bob,
+            body_md="这是一条写得很认真的实战回应。",
+        )
+
+        # 1. Anonymous visitor: sees login link teacup on /p/<pk>/ and /comments/, no count
+        for url in (reverse("post_detail", args=[post.pk]), reverse("recent_comments")):
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, f'id="comment-thank-{comment.pk}"')
+            self.assertContains(resp, "登录后给这条回复送一杯热茶")
+            self.assertNotContains(resp, "仅你自己可见")
+
+        # 2. L0 user in silent period: sees muted static teacup without count, POST forbidden
+        newbie = User.objects.create_user(
+            username="l0_reader",
+            password="strong-password-123",
+            date_joined=timezone.now(),
+        )
+        self.client.force_login(newbie)
+        resp_l0 = self.client.get(reverse("recent_comments"))
+        self.assertContains(resp_l0, "布丁新客 24 小时静默期内暂不能送热茶")
+        self.assertNotContains(resp_l0, f'hx-post="{reverse("toggle_comment_thank", args=[comment.pk])}"')
+        self.assertEqual(
+            self.client.post(reverse("toggle_comment_thank", args=[comment.pk]), HTTP_HX_REQUEST="true").status_code,
+            403,
+        )
+
+        # 3. Logged-in non-author (alice): sees HTMX teacup button on /comments/ and /p/<pk>/, NO numeric count
+        self.client.force_login(self.alice)
+        for url in (
+            reverse("post_detail", args=[post.pk]),
+            reverse("recent_comments"),
+            reverse("profile_comments", args=[self.bob.username]),
+        ):
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, f'hx-post="{reverse("toggle_comment_thank", args=[comment.pk])}"')
+            self.assertContains(resp, "给这条回复送一杯热茶")
+            self.assertNotContains(resp, "仅你自己可见")
+
+        # Alice sends tea via HTMX: button lights up, DB thanks_count=1, still NO numeric count shown to alice
+        toggle_resp = self.client.post(
+            reverse("toggle_comment_thank", args=[comment.pk]),
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(toggle_resp.status_code, 200)
+        self.assertContains(toggle_resp, "teacup-lit.svg")
+        self.assertContains(toggle_resp, 'aria-pressed="true"')
+        self.assertNotContains(toggle_resp, "<span>1</span>")
+        comment.refresh_from_db()
+        self.assertEqual(comment.thanks_count, 1)
+
+        # Reloading /comments/ as alice shows lit teacup state
+        recent_after = self.client.get(reverse("recent_comments"))
+        self.assertContains(recent_after, 'aria-pressed="true"')
+        self.assertContains(recent_after, "已送热茶（点击可取消）")
+
+        # 4. Comment author (bob): sees private received count (1) on post detail, /comments/, and /u/bob/comments/
+        self.client.force_login(self.bob)
+        for url in (
+            reverse("post_detail", args=[post.pk]),
+            reverse("recent_comments"),
+            reverse("profile_comments", args=[self.bob.username]),
+        ):
+            resp_author = self.client.get(url)
+            self.assertEqual(resp_author.status_code, 200)
+            self.assertContains(resp_author, "这条回复收获了 1 杯热茶（仅你自己可见）")
+            self.assertContains(resp_author, "<span>1</span>")
+            self.assertContains(resp_author, "teacup-lit.svg")

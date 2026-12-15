@@ -30,6 +30,7 @@
                 {% endif %}
                 <span class="meta-dot">·</span>
                 <span>{{ comment.created_at|timesince }}前</span>
+                {% include "partials/comment_thank_btn.html" with comment=comment %}
                 {% if comment.is_helpful %}
                   <span class="helpful-stamp">
                     <img class="px-icon" src="{% static 'icons/stamp.svg' %}" alt="帮了大忙">
