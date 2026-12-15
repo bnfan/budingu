@@ -675,23 +675,6 @@ class KnockRequest(models.Model):
 
 
 class Post(models.Model):
-    TYPE_SHOW = "show"
-    TYPE_EXP = "exp"
-    TYPE_ASK = "ask"
-
-    POST_TYPE_CHOICES = [
-        (TYPE_SHOW, "展示"),
-        (TYPE_EXP, "经验"),
-        (TYPE_ASK, "问答"),
-    ]
-
-    post_type = models.CharField(
-        max_length=16,
-        choices=POST_TYPE_CHOICES,
-        default=TYPE_EXP,
-        db_index=True,
-        verbose_name="主题分类",
-    )
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -716,7 +699,7 @@ class Post(models.Model):
 
     def __str__(self) -> str:
         prefix = "[草稿] " if self.is_draft else ""
-        return f"{prefix}[{self.get_post_type_display()}] {self.title}"
+        return f"{prefix}{self.title}"
 
     def clean(self):
         super().clean()

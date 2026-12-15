@@ -79,17 +79,15 @@ class CoreModelAndFlowTests(TestCase):
             body_md="Draft body",
             is_draft=True,
         )
-        # Normal ask post appears in home (all) and /ask/, but not /exp/ or /show/
+        # Normal post appears in unified home and latest feeds
         ask_post = Post.objects.create(
             author=self.alice,
-            post_type=Post.TYPE_ASK,
             title="Ask post in home",
             body_md="Hello ask",
         )
-        # Older low-score exp post
+        # Older low-score post
         older = Post.objects.create(
             author=self.alice,
-            post_type=Post.TYPE_EXP,
             title="Older exp note",
             body_md="Body",
             thanks_count=1,
@@ -98,10 +96,9 @@ class CoreModelAndFlowTests(TestCase):
         Post.objects.filter(pk=older.pk).update(created_at=now - timedelta(hours=24))
         older.refresh_from_db()
 
-        # Newer thanked show post should outrank older one; bookmarks do NOT affect public ranking
+        # Newer thanked post should outrank older one; bookmarks do NOT affect public ranking
         thanked_show = Post.objects.create(
             author=self.bob,
-            post_type=Post.TYPE_SHOW,
             title="High tea show",
             url="https://github.com/example/repo",
             body_md="Built with SQLite",
@@ -114,7 +111,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertAlmostEqual(thanked_show.gravity_score(now), (2 + 1) / (0 + 2), places=2)
         self.assertGreater(thanked_show.gravity_score(now), older.gravity_score(now))
 
-        # Home shows all published posts (show + exp + ask), ranked by (thanks + 1) / (age_hours + 2),
+        # Home shows all published posts in one unified stream ranked by (thanks + 1) / (age_hours + 2),
         # and title ALWAYS links to internal post_detail even when url is set.
         home_resp = self.client.get(reverse("home"))
         self.assertEqual(home_resp.status_code, 200)
@@ -123,31 +120,24 @@ class CoreModelAndFlowTests(TestCase):
         self.assertNotContains(home_resp, "Draft signal")
         self.assertContains(home_resp, f'href="/p/{thanked_show.pk}/"')
 
-        # Topic feeds filter strictly by post_type
-        exp_resp = self.client.get(reverse("feed_exp"))
-        self.assertContains(exp_resp, older.title)
-        self.assertNotContains(exp_resp, ask_post.title)
-        self.assertNotContains(exp_resp, thanked_show.title)
-
-        ask_resp = self.client.get(reverse("feed_ask"))
-        self.assertContains(ask_resp, ask_post.title)
-        self.assertNotContains(ask_resp, older.title)
-
-        show_resp = self.client.get(reverse("feed_show"))
-        self.assertContains(show_resp, thanked_show.title)
-        self.assertNotContains(show_resp, older.title)
+        # Latest shows all published posts ordered newest-first
+        latest_resp = self.client.get(reverse("latest"))
+        self.assertEqual(latest_resp.status_code, 200)
+        self.assertContains(latest_resp, older.title)
+        self.assertContains(latest_resp, ask_post.title)
+        self.assertContains(latest_resp, thanked_show.title)
 
         # Bare link post without body_md is rejected
         self.client.force_login(self.staff)
         bad_submit = self.client.post(
             reverse("post_create"),
-            {"post_type": Post.TYPE_SHOW, "title": "Bare link", "url": "https://example.com", "body_md": "   "},
+            {"title": "Bare link", "url": "https://example.com", "body_md": "   "},
         )
         self.assertEqual(bad_submit.status_code, 200)
         self.assertFalse(Post.objects.filter(title="Bare link").exists())
 
     def test_comment_max_two_levels_lock(self):
-        post = Post.objects.create(author=self.alice, title="Ask test", post_type=Post.TYPE_ASK, body_md="Q?")
+        post = Post.objects.create(author=self.alice, title="Ask test", body_md="Q?")
         level1 = Comment.objects.create(post=post, author=self.bob, body_md="Top reply")
         level2 = Comment.objects.create(post=post, author=self.alice, parent=level1, reply_to_user=self.bob, body_md="Sub reply")
         # Attempting to nest under level2 must flatten to level1 and preserve reply_to_user
@@ -204,7 +194,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(post.bookmark_count, 2)
 
     def test_htmx_inline_reply_helpful_stamp_and_staff_actions(self):
-        post = Post.objects.create(author=self.alice, title="How to tune SQLite?", post_type=Post.TYPE_ASK, body_md="Help")
+        post = Post.objects.create(author=self.alice, title="How to tune SQLite?", body_md="Help")
         c1 = Comment.objects.create(post=post, author=self.bob, body_md="Enable WAL mode.")
 
         # HTMX #2: inline reply form + reply creation
@@ -474,7 +464,6 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(resp, "(热茶数 + 1) ÷ (发布小时数 + 2)")
         self.assertContains(resp, "在这个巨变的 AI 时代，普通的技术人如何找到自己的出路？")
         self.assertContains(resp, "Buddy，欢迎来到布丁谷！")
-        self.assertEqual(Post.POST_TYPE_CHOICES, [("show", "展示"), ("exp", "经验"), ("ask", "问答")])
 
     def test_invite_tree_and_member_numbers(self):
         resp = self.client.get(reverse("invite_tree"))
@@ -609,14 +598,14 @@ class CoreModelAndFlowTests(TestCase):
         # Missing human_confirm or body < 30 chars must be rejected
         too_short = self.client.post(
             reverse("post_create"),
-            {"post_type": Post.TYPE_EXP, "title": "Short post", "body_md": "太短了", "human_confirm": "on"},
+            {"title": "Short post", "body_md": "太短了", "human_confirm": "on"},
         )
         self.assertEqual(too_short.status_code, 200)
         self.assertFalse(Post.objects.filter(title="Short post").exists())
 
         no_pledge = self.client.post(
             reverse("post_create"),
-            {"post_type": Post.TYPE_EXP, "title": "No pledge", "body_md": long_body},
+            {"title": "No pledge", "body_md": long_body},
         )
         self.assertEqual(no_pledge.status_code, 200)
         self.assertFalse(Post.objects.filter(title="No pledge").exists())
@@ -625,7 +614,6 @@ class CoreModelAndFlowTests(TestCase):
         first = self.client.post(
             reverse("post_create"),
             {
-                "post_type": Post.TYPE_EXP,
                 "title": "Valid first post",
                 "body_md": long_body,
                 "human_confirm": "on",
@@ -636,7 +624,7 @@ class CoreModelAndFlowTests(TestCase):
         # 2nd post within 24h is blocked by daily limit (1/day)
         second = self.client.post(
             reverse("post_create"),
-            {"post_type": Post.TYPE_EXP, "title": "Second post", "body_md": long_body, "human_confirm": "on"},
+            {"title": "Second post", "body_md": long_body, "human_confirm": "on"},
         )
         self.assertRedirects(second, reverse("post_create"))
         self.assertFalse(Post.objects.filter(title="Second post").exists())
@@ -656,13 +644,11 @@ class CoreModelAndFlowTests(TestCase):
 
         p_bob = Post.objects.create(
             author=self.bob,
-            post_type=Post.TYPE_SHOW,
             title="Bob's tool",
             body_md="这是一个超过三十个字的真实作品分享，记录了我用 Python 写的命令行工具。",
         )
         other_post = Post.objects.create(
             author=self.alice,
-            post_type=Post.TYPE_ASK,
             title="Ask SQLite",
             body_md="这是一个超过三十个字的真实求助问题，希望得到一线工程经验的解答。",
         )
@@ -725,7 +711,6 @@ class CoreModelAndFlowTests(TestCase):
         alice_posts = [
             Post.objects.create(
                 author=self.alice,
-                post_type=Post.TYPE_EXP,
                 title=f"Alice deep post {k}",
                 body_md="这是一篇超过三十个字的一线实战复盘文章，详细记录了产品开发与成本优化。",
             )
@@ -882,7 +867,6 @@ class CoreModelAndFlowTests(TestCase):
         g3 = make_cultivator("guard3")
         spam_post = Post.objects.create(
             author=self.bob,
-            post_type=Post.TYPE_EXP,
             title="Low quality AI spam",
             body_md="这是一条疑似批量生成的低质量灌水内容，测试社区自动降权与自动隐藏过滤机制。",
         )

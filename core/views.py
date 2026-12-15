@@ -87,23 +87,21 @@ def _base_post_queryset():
     )
 
 
-def _render_feed(request, *, feed: str, active_type: str = "", default_sort: str = "hot"):
-    """Shared feed renderer for 首页 (all), 展示/经验/问答 (topic), and 最新."""
+def _render_feed(request, *, feed: str, default_sort: str = "hot"):
+    """Shared feed renderer for 首页 (hot) and 最新 (latest)."""
     sort = request.GET.get("sort", default_sort).strip()
     if sort not in ("hot", "latest"):
         sort = default_sort
     q = request.GET.get("q", "").strip()
 
     qs = _base_post_queryset()
-    if active_type in dict(Post.POST_TYPE_CHOICES):
-        qs = qs.filter(post_type=active_type)
     if q:
         qs = qs.filter(Q(title__icontains=q) | Q(body_md__icontains=q))
 
     if sort == "latest":
         items = qs.order_by("-created_at")
     else:
-        # Rank recent candidates by gravity score (SQLite-portable & fast).
+        # Rank recent candidates by transparent linear tea-rate score.
         items = list(qs.order_by("-created_at")[:300])
         now = timezone.now()
         items.sort(key=lambda p: p.gravity_score(now), reverse=True)
@@ -117,33 +115,20 @@ def _render_feed(request, *, feed: str, active_type: str = "", default_sort: str
         "core/index.html",
         {
             "feed": feed,
-            "active_type": active_type,
             "active_sort": sort,
-            "post_types": Post.POST_TYPE_CHOICES,
             "page_obj": page_obj,
         },
     )
 
 
 def home(request):
-    """首页：全部（展示 · 经验 · 问答）帖子的综合信息流。"""
-    post_type = request.GET.get("type", "").strip()
-    if post_type not in dict(Post.POST_TYPE_CHOICES):
-        post_type = ""
-    return _render_feed(request, feed="home", active_type=post_type, default_sort="hot")
-
-
-def category_feed(request, post_type: str):
-    """主题分类信息流：展示 (/show/)、经验 (/exp/)、问答 (/ask/)。"""
-    return _render_feed(request, feed=post_type, active_type=post_type, default_sort="hot")
+    """首页：全站帖子按热茶与时间自动排序。"""
+    return _render_feed(request, feed="home", default_sort="hot")
 
 
 def latest(request):
     """最新流：按发布时间倒序平铺全部已发布帖子。"""
-    post_type = request.GET.get("type", "").strip()
-    if post_type not in dict(Post.POST_TYPE_CHOICES):
-        post_type = ""
-    return _render_feed(request, feed="latest", active_type=post_type, default_sort="latest")
+    return _render_feed(request, feed="latest", default_sort="latest")
 
 
 @login_required
@@ -162,8 +147,6 @@ def bookmarks(request):
         "core/index.html",
         {
             "feed": "bookmarks",
-            "active_type": "",
-            "post_types": Post.POST_TYPE_CHOICES,
             "page_obj": page_obj,
         },
     )
@@ -384,15 +367,15 @@ def create_reply(request, pk: int):
 
 
 # ---------------------------------------------------------------------------
-# HTMX Interaction #3: OP marks a comment as "帮了大忙" on Ask posts
+# HTMX Interaction #3: OP marks a comment as "帮了大忙"
 # ---------------------------------------------------------------------------
 @login_required
 @require_POST
 def toggle_helpful(request, pk: int):
     comment = get_object_or_404(Comment.objects.select_related("post", "author"), pk=pk)
     post = comment.post
-    if post.post_type != Post.TYPE_ASK or post.author_id != request.user.id:
-        return HttpResponseForbidden("仅问答（Ask）帖子的楼主可以点亮「帮了大忙」。")
+    if post.author_id != request.user.id:
+        return HttpResponseForbidden("仅帖子楼主可以点亮「帮了大忙」。")
 
     comment.is_helpful = not comment.is_helpful
     comment.save(update_fields=["is_helpful"])

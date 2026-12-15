@@ -40,8 +40,7 @@
 
               <div style="font-size:13px;color:var(--muted);margin-bottom:6px;">
                 回应了
-                <span class="post-tag post-tag-{{ comment.post.post_type }}" style="margin:0 4px;">{{ comment.post.get_post_type_display }}</span>
-                <a href="{% url 'post_detail' comment.post_id %}#c-{{ comment.pk }}" style="color:var(--ink);font-weight:600;">
+                <a href="{% url 'post_detail' comment.post_id %}#c-{{ comment.pk }}" style="color:var(--ink);font-weight:600;margin-left:3px;">
                   {{ comment.post.title }}
                 </a>
               </div>

@@ -69,28 +69,23 @@
   {% endif %}
 </div>
 
-<!-- 2. Board / Category Quick Navigation -->
+<!-- 2. Valley Quick Navigation -->
 <div class="card card-pad">
   <h3 class="side-title">
-    <span>主题直达</span>
-    <a href="{% url 'home' %}" style="font-size:12px;font-weight:400;color:var(--muted);">全部 &rarr;</a>
+    <span>谷内导航</span>
   </h3>
   <div style="display:flex;flex-direction:column;gap:6px;">
     <a class="side-board-link" href="{% url 'home' %}">
-      <span>首页 · 全部帖子</span>
-      <span style="font-size:11px;color:var(--maple);">ALL</span>
+      <span>首页 · 谷内热议</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--maple);">HOT</span>
     </a>
-    <a class="side-board-link" href="{% url 'feed_show' %}">
-      <span>展示</span>
-      <span class="post-tag post-tag-show" style="font-size:10.5px;padding:0 5px;">Show</span>
+    <a class="side-board-link" href="{% url 'latest' %}">
+      <span>最新 · 按时间排序</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--muted);">NEW</span>
     </a>
-    <a class="side-board-link" href="{% url 'feed_exp' %}">
-      <span>经验</span>
-      <span class="post-tag post-tag-exp" style="font-size:10.5px;padding:0 5px;">Exp</span>
-    </a>
-    <a class="side-board-link" href="{% url 'feed_ask' %}">
-      <span>问答</span>
-      <span class="post-tag post-tag-ask" style="font-size:10.5px;padding:0 5px;">Ask</span>
+    <a class="side-board-link" href="{% url 'recent_comments' %}">
+      <span>回应 · 实时讨论</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--blue);">TALK</span>
     </a>
     <a class="side-board-link" href="{% url 'sandbox' %}">
       <span>谷口沙盒</span>

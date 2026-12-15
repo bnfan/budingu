@@ -14,21 +14,21 @@ class PostForm(forms.ModelForm):
 
     class Meta:
         model = Post
-        fields = ["post_type", "title", "body_md", "url"]
+        fields = ["title", "body_md", "url"]
         widgets = {
-            "title": forms.TextInput(attrs={"placeholder": "用一句清晰的人话概括你的作品、经验或问题"}),
+            "title": forms.TextInput(attrs={"placeholder": "用一句清晰的人话概括你要分享或讨论的内容"}),
             "body_md": forms.Textarea(
                 attrs={
                     "rows": 9,
                     "placeholder": (
-                        "支持 Markdown（至少 30 字）。\n"
-                        "· 展示：聊聊你亲手做了什么、怎么做的、有哪些有趣的细节；\n"
-                        "· 经验：写下你亲身踩过的坑、工作流、实测心得或读书/游戏笔记；\n"
-                        "· 问答：说明你遇到了什么卡点、已经尝试过哪些办法。"
+                        "支持 Markdown（至少 30 字）。欢迎分享：\n"
+                        "· 你亲手用 AI 或代码做出来的作品/项目（哪怕还在早期）；\n"
+                        "· 亲身踩过的坑、真实复盘、工作流或变现心得；\n"
+                        "· AI 回答不好、需要真人实战经验帮你权衡的问题。"
                     ),
                 }
             ),
-            "url": forms.URLInput(attrs={"placeholder": "https://...（可选，例如项目主页、GitHub 仓库或参考资料）"}),
+            "url": forms.URLInput(attrs={"placeholder": "https://...（选填，例如项目主页、GitHub 仓库或参考资料）"}),
         }
 
     def clean_body_md(self):
@@ -97,7 +97,7 @@ class InviteRegisterForm(UserCreationForm):
     )
     github_url = forms.URLField(
         required=False,
-        label="GitHub 主页（可选）",
+        label="GitHub 主页（选填）",
         widget=forms.URLInput(attrs={"placeholder": "https://github.com/yourname"}),
     )
 

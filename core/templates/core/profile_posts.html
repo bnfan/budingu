@@ -23,7 +23,6 @@
             <div class="post-main">
               <div class="post-title-line">
                 <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
-                <span class="post-tag post-tag-{{ post.post_type }}">{{ post.get_post_type_display }}</span>
                 {% if post.url %}<span class="post-domain">({{ post.domain }})</span>{% endif %}
               </div>
               <div class="post-meta">

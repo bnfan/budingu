@@ -11,7 +11,7 @@
     {% endif %}
   </div>
   <p class="help" style="margin:0 0 16px;">
-    选择主题分类（<strong>展示</strong> / <strong>经验</strong> / <strong>问答</strong>），正文至少 {{ min_body_chars }} 字，写下你的真实思考、作品背景或遇到的问题。
+    正文至少 {{ min_body_chars }} 字，欢迎分享你亲手做的产品、真实踩坑复盘，或需要真人经验权衡的问题。
   </p>
 
   {% if limit_reached %}
@@ -25,12 +25,6 @@
       {% csrf_token %}
       {{ form.non_field_errors }}
       <div class="form-row">
-        <label for="{{ form.post_type.id_for_label }}">主题分类</label>
-        {{ form.post_type }}
-        <div id="topic-hint" class="help"></div>
-        {{ form.post_type.errors }}
-      </div>
-      <div class="form-row">
         <label for="{{ form.title.id_for_label }}">标题</label>
         {{ form.title }}
         {{ form.title.errors }}
@@ -41,7 +35,7 @@
         {{ form.body_md.errors }}
       </div>
       <div class="form-row">
-        <label for="{{ form.url.id_for_label }}">作品 / 参考链接（可选）</label>
+        <label for="{{ form.url.id_for_label }}">作品 / 参考链接（选填）</label>
         {{ form.url }}
         {{ form.url.errors }}
       </div>
@@ -56,22 +50,6 @@
       </div>
       <button type="submit" class="btn">发布帖子</button>
     </form>
-
-    <script>
-      (function () {
-        var select = document.getElementById('{{ form.post_type.id_for_label }}');
-        var hint = document.getElementById('topic-hint');
-        if (!select || !hint) return;
-        var hints = {
-          show: '展示提示：说说你亲手做了什么、怎么实现的、哪怕是半成品也欢迎晒出来。',
-          exp: '经验提示：写清背景、你亲自试过什么、踩过哪些坑或有什么实测心得。',
-          ask: '问答提示：说清目标、你已经试过哪些办法，以及为什么需要真人经验帮着权衡。'
-        };
-        function sync() { hint.textContent = hints[select.value] || ''; }
-        select.addEventListener('change', sync);
-        sync();
-      })();
-    </script>
   {% endif %}
 </div>
 {% endblock %}

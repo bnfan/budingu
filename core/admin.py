@@ -162,7 +162,6 @@ class KnockRequestAdmin(admin.ModelAdmin):
 class PostAdmin(admin.ModelAdmin):
     list_display = (
         "title",
-        "post_type",
         "author",
         "is_draft",
         "thanks_count",
@@ -171,7 +170,7 @@ class PostAdmin(admin.ModelAdmin):
         "flag_exempt",
         "created_at",
     )
-    list_filter = ("is_draft", "flag_exempt", "post_type", "created_at")
+    list_filter = ("is_draft", "flag_exempt", "created_at")
     list_editable = ("is_draft", "flag_exempt")
     search_fields = ("title", "url", "body_md", "author__username")
     raw_id_fields = ("author",)

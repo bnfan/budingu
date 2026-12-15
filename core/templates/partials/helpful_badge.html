@@ -6,7 +6,7 @@
       帮了大忙
     </span>
   {% endif %}
-  {% if user.is_authenticated and post.post_type == 'ask' and post.author_id == user.id %}
+  {% if user.is_authenticated and post.author_id == user.id %}
     <button
       type="button"
       class="link-btn"

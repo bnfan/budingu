@@ -34,19 +34,16 @@ DEFAULT_KEYWORDS = (
 
 DEMO_SIGNALS = [
     {
-        "post_type": Post.TYPE_EXP,
         "title": "SQLite WAL 模式在单机 Web 社区中的实测压测笔记",
         "url": "https://sqlite.org/wal.html",
-        "body_md": "雷达初筛灵感：官方 WAL 文档与并发读优化要点，适合实测后补充成经验贴。",
+        "body_md": "雷达初筛灵感：官方 WAL 文档与并发读优化要点，适合实测后补充成实战笔记。",
     },
     {
-        "post_type": Post.TYPE_SHOW,
         "title": "Litestream：把单机 SQLite 每秒增量同步到对象存储",
         "url": "https://litestream.io/",
         "body_md": "雷达初筛灵感：几乎零成本实现 SQLite 灾备，换 VPS 五分钟原地复活。",
     },
     {
-        "post_type": Post.TYPE_EXP,
         "title": "HTMX 2.0 极简局部刷新模式速查",
         "url": "https://htmx.org/docs/",
         "body_md": "雷达初筛灵感：不碰 Node/Webpack，用 4 个 HTML 属性搞定高频交互。",
@@ -151,7 +148,6 @@ class Command(BaseCommand):
                     created_count += 1
                     continue
                 Post.objects.create(
-                    post_type=item["post_type"],
                     author=author,
                     title=item["title"],
                     url=item["url"],
@@ -191,21 +187,14 @@ class Command(BaseCommand):
             if not any(kw in lower_title for kw in DEFAULT_KEYWORDS):
                 continue
 
-            if lower_title.startswith("show hn:"):
-                post_type = Post.TYPE_SHOW
-            elif lower_title.startswith("ask hn:"):
-                post_type = Post.TYPE_ASK
-            else:
-                post_type = Post.TYPE_EXP
             summary = _summarize_with_llm(title, url, score)
 
             if dry_run:
-                self.stdout.write(f"[DRY-RUN] ({score} pts) [{post_type}] {title} -> {url}")
+                self.stdout.write(f"[DRY-RUN] ({score} pts) {title} -> {url}")
                 saved += 1
                 continue
 
             Post.objects.create(
-                post_type=post_type,
                 author=author,
                 title=title[:160],
                 url=url,

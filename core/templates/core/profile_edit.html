@@ -26,12 +26,14 @@
       {{ form.working_on.errors }}
     </div>
     <div class="form-row">
-      <label for="{{ form.github_url.id_for_label }}">GitHub 主页</label>
+      <label for="{{ form.github_url.id_for_label }}">GitHub 主页（选填）</label>
       {{ form.github_url }}
+      {{ form.github_url.errors }}
     </div>
     <div class="form-row">
-      <label for="{{ form.blog_url.id_for_label }}">个人博客</label>
+      <label for="{{ form.blog_url.id_for_label }}">个人博客（选填）</label>
       {{ form.blog_url }}
+      {{ form.blog_url.errors }}
     </div>
 
     {% if can_showcase %}

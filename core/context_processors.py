@@ -74,7 +74,6 @@ def site_sidebar(request):
         "sidebar_recent_members": recent_members,
         "sidebar_sandbox_count": sandbox_count,
         "sidebar_user_counts": user_counts,
-        "sidebar_post_types": Post.POST_TYPE_CHOICES,
         "search_query": request.GET.get("q", "").strip(),
         "maple_season": season,
         "maple_logo_path": logo_path,

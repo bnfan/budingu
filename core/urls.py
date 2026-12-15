@@ -5,9 +5,6 @@ from . import views
 
 urlpatterns = [
     path("", views.home, name="home"),
-    path("show/", views.category_feed, {"post_type": "show"}, name="feed_show"),
-    path("exp/", views.category_feed, {"post_type": "exp"}, name="feed_exp"),
-    path("ask/", views.category_feed, {"post_type": "ask"}, name="feed_ask"),
     path("latest/", views.latest, name="latest"),
     path("comments/", views.recent_comments, name="recent_comments"),
     path("bookmarks/", views.bookmarks, name="bookmarks"),

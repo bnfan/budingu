@@ -6,11 +6,12 @@
 {% block content %}
 <article class="card card-pad">
   <div class="post-header">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-      <span class="post-tag post-tag-{{ post.post_type }}">{{ post.get_post_type_display }}</span>
-      {% if post.is_draft %}<span class="post-tag">草稿预览</span>{% endif %}
-      {% if post.is_auto_hidden %}<span class="post-tag">已自动过滤</span>{% endif %}
-    </div>
+    {% if post.is_draft or post.is_auto_hidden %}
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+        {% if post.is_draft %}<span class="post-tag">草稿预览</span>{% endif %}
+        {% if post.is_auto_hidden %}<span class="post-tag">已自动过滤</span>{% endif %}
+      </div>
+    {% endif %}
 
     <h1>{{ post.title }}</h1>
 
