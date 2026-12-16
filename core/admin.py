@@ -175,10 +175,16 @@ class PostAdmin(admin.ModelAdmin):
     raw_id_fields = ("author",)
     actions = ["publish_drafts", "exempt_from_auto_filter"]
 
-    @admin.action(description="发布草稿（is_draft=False）")
+    def save_model(self, request, obj, form, change):
+        if change and not obj.is_draft and Post.objects.filter(pk=obj.pk, is_draft=True).exists():
+            obj.created_at = timezone.now()
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description="发布草稿（is_draft=False，刷新发布时间）")
     def publish_drafts(self, request, queryset):
-        updated = queryset.update(is_draft=False)
-        self.message_user(request, f"已发布：{updated} 篇帖子。", level=messages.SUCCESS)
+        now = timezone.now()
+        updated = queryset.filter(is_draft=True).update(is_draft=False, created_at=now)
+        self.message_user(request, f"已发布：{updated} 篇草稿帖子。", level=messages.SUCCESS)
 
     @admin.action(description="免除自动过滤降权/隐藏（flag_exempt=True）")
     def exempt_from_auto_filter(self, request, queryset):

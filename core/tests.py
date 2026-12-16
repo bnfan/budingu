@@ -454,6 +454,43 @@ class CoreModelAndFlowTests(TestCase):
         tree_resp = self.client.get(reverse("invite_tree"))
         self.assertNotContains(tree_resp, "system_radar")
 
+        # Publishing an aged draft refreshes created_at so it starts fresh in feed & ranking
+        from django.contrib.admin.sites import AdminSite
+        from django.test import RequestFactory
+        from .admin import PostAdmin
+
+        drafts = list(Post.objects.filter(is_draft=True).order_by("id"))
+        aged = timezone.now() - timedelta(hours=12)
+        Post.objects.filter(pk__in=[drafts[0].pk, drafts[1].pk]).update(created_at=aged)
+
+        rf = RequestFactory()
+        req = rf.post("/admin/")
+        req.user = self.staff
+        p_admin = PostAdmin(Post, AdminSite())
+        p_admin.message_user = lambda *a, **kw: None
+
+        # 1) Batch action publish_drafts refreshes created_at
+        p_admin.publish_drafts(req, Post.objects.filter(pk=drafts[0].pk))
+        drafts[0].refresh_from_db()
+        self.assertFalse(drafts[0].is_draft)
+        self.assertGreater(drafts[0].created_at, timezone.now() - timedelta(minutes=1))
+
+        # 2) Single edit save_model (is_draft True -> False) also refreshes created_at
+        drafts[1].refresh_from_db()
+        drafts[1].is_draft = False
+        p_admin.save_model(req, drafts[1], form=None, change=True)
+        drafts[1].refresh_from_db()
+        self.assertFalse(drafts[1].is_draft)
+        self.assertGreater(drafts[1].created_at, timezone.now() - timedelta(minutes=1))
+
+        # 3) Re-saving an already published post does NOT alter its created_at
+        old_published_time = timezone.now() - timedelta(hours=5)
+        Post.objects.filter(pk=drafts[1].pk).update(created_at=old_published_time)
+        drafts[1].refresh_from_db()
+        p_admin.save_model(req, drafts[1], form=None, change=True)
+        drafts[1].refresh_from_db()
+        self.assertEqual(drafts[1].created_at, old_published_time)
+
     def test_about_page(self):
         resp = self.client.get(reverse("about"))
         self.assertEqual(resp.status_code, 200)
