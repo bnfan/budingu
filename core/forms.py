@@ -83,7 +83,7 @@ class KnockRequestForm(forms.ModelForm):
         widgets = {
             "email": forms.EmailInput(attrs={"placeholder": "用于接收邀请码"}),
             "handle": forms.TextInput(attrs={"placeholder": "可选，例如 linus"}),
-            "profile_url": forms.URLInput(attrs={"placeholder": "https://github.com/yourname 或博客"}),
+            "profile_url": forms.TextInput(attrs={"placeholder": "GitHub 链接、X 链接、小红书账号等"}),
             "intro": forms.Textarea(
                 attrs={
                     "rows": 4,

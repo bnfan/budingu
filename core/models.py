@@ -645,8 +645,8 @@ class KnockRequest(models.Model):
         verbose_name="提交 IP",
     )
     handle = models.CharField(max_length=32, blank=True, verbose_name="期望 ID")
-    profile_url = models.URLField(verbose_name="GitHub / 博客链接")
-    intro = models.TextField(max_length=400, verbose_name="两句自我介绍")
+    profile_url = models.CharField(max_length=255, blank=True, verbose_name="个人公开信息")
+    intro = models.TextField(max_length=400, verbose_name="三句以内自我介绍")
     status = models.CharField(
         max_length=16,
         choices=STATUS_CHOICES,
