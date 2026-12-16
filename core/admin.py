@@ -21,7 +21,7 @@ class UserAdmin(BaseUserAdmin):
         "date_joined",
     )
     list_filter = ("is_staff", "is_active", "invite_unlocked", "invite_revoked")
-    search_fields = ("username", "email", "working_on", "github_url")
+    search_fields = ("username", "email", "working_on", "website_url")
     raw_id_fields = ("invited_by",)
     actions = ["ban_with_soft_accountability", "revoke_invites", "unfreeze_invites"]
     fieldsets = BaseUserAdmin.fieldsets + (
@@ -32,7 +32,6 @@ class UserAdmin(BaseUserAdmin):
                     "invited_by",
                     "invite_quota",
                     "invite_unlocked",
-                    "l3_bonus_granted",
                     "invite_rewarded_inviter",
                     "invite_strikes",
                     "invite_frozen_until",
@@ -40,8 +39,7 @@ class UserAdmin(BaseUserAdmin):
                     "invite_revoked",
                     "avatar_config",
                     "working_on",
-                    "github_url",
-                    "blog_url",
+                    "website_url",
                     "showcase_name",
                     "showcase_tagline",
                     "showcase_url",

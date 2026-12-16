@@ -113,15 +113,15 @@ class InviteRegisterForm(UserCreationForm):
             "max_length": "请精简到 30 个字以内。",
         },
     )
-    github_url = forms.URLField(
+    website_url = forms.URLField(
         required=False,
-        label="GitHub 主页（选填）",
-        widget=forms.URLInput(attrs={"placeholder": "https://github.com/yourname"}),
+        label="个人主页（选填）",
+        widget=forms.URLInput(attrs={"placeholder": "GitHub、个人博客、X 或作品主页，例如 https://..."}),
     )
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ("username", "email", "avatar_config", "working_on", "github_url")
+        fields = ("username", "email", "avatar_config", "working_on", "website_url")
 
     def clean_avatar_config(self):
         raw = self.cleaned_data.get("avatar_config")
@@ -167,15 +167,13 @@ class ProfileEditForm(forms.ModelForm):
         fields = [
             "avatar_config",
             "working_on",
-            "github_url",
-            "blog_url",
+            "website_url",
             "showcase_name",
             "showcase_tagline",
             "showcase_url",
         ]
         widgets = {
-            "github_url": forms.URLInput(attrs={"placeholder": "https://github.com/yourname"}),
-            "blog_url": forms.URLInput(attrs={"placeholder": "https://yourblog.dev"}),
+            "website_url": forms.URLInput(attrs={"placeholder": "GitHub、个人博客、X 或作品主页，例如 https://..."}),
             "showcase_name": forms.TextInput(attrs={"placeholder": "例如：BudNotes"}),
             "showcase_tagline": forms.TextInput(attrs={"placeholder": "一句话介绍这个作品解决什么问题（可选）"}),
             "showcase_url": forms.URLInput(attrs={"placeholder": "https://yourproduct.com（可选）"}),

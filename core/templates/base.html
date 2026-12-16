@@ -29,7 +29,7 @@
           <span class="brand-name">布丁谷<sup class="brand-beta">beta</sup></span>
         </a>
         <nav class="nav-links" aria-label="主导航">
-          <a href="{% url 'home' %}" class="{% if feed == 'home' or feed == 'show' or feed == 'exp' or feed == 'ask' %}active{% endif %}">首页</a>
+          <a href="{% url 'home' %}" class="{% if feed == 'home' %}active{% endif %}">首页</a>
           <span class="nav-sep">·</span>
           <a href="{% url 'latest' %}" class="{% if feed == 'latest' %}active{% endif %}">最新</a>
           <span class="nav-sep">·</span>

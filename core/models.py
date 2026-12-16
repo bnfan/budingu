@@ -52,7 +52,6 @@ class User(AbstractUser):
     )
     invite_quota = models.PositiveIntegerField(default=0, verbose_name="剩余邀请额度")
     invite_unlocked = models.BooleanField(default=False, verbose_name="已晋升 L2 布丁耕者")
-    l3_bonus_granted = models.BooleanField(default=False, verbose_name="已晋升 L3 布丁老农并发放额度")
     invite_rewarded_inviter = models.BooleanField(default=False, verbose_name="已触发伯乐返码")
     invite_frozen_until = models.DateTimeField(null=True, blank=True, verbose_name="发码冻结截止")
     last_invite_refill_at = models.DateTimeField(null=True, blank=True, verbose_name="上次保底补码时间")
@@ -68,8 +67,7 @@ class User(AbstractUser):
         blank=True,
         verbose_name="最近在折腾",
     )
-    github_url = models.URLField(blank=True, verbose_name="GitHub 主页")
-    blog_url = models.URLField(blank=True, verbose_name="个人博客")
+    website_url = models.URLField(blank=True, verbose_name="个人主页")
     showcase_name = models.CharField(max_length=60, blank=True, verbose_name="展柜作品名")
     showcase_tagline = models.CharField(max_length=120, blank=True, verbose_name="展柜作品简介")
     showcase_url = models.URLField(blank=True, verbose_name="展柜作品链接")
@@ -105,8 +103,13 @@ class User(AbstractUser):
         return f"{reverse('user_avatar', args=[self.username])}?v={self.avatar_hash}"
 
     @property
-    def member_number(self) -> int:
-        return self.pk
+    def website_display(self) -> str:
+        if not self.website_url:
+            return ""
+        parsed = urlparse(self.website_url)
+        host = parsed.netloc[4:] if parsed.netloc.lower().startswith("www.") else parsed.netloc
+        path = parsed.path.rstrip("/")
+        return f"{host}{path}" if host else self.website_url
 
     @property
     def staff_role_label(self) -> str:
@@ -505,19 +508,6 @@ class User(AbstractUser):
                         progressed = True
 
         self.reward_inviter_if_eligible()
-
-        if not self.l3_bonus_granted and not self.is_staff and not self.is_superuser:
-            if self.is_l3_cultivator():
-                l3_cap = getattr(settings, "L3_INVITE_CAP", 1)
-                with transaction.atomic():
-                    locked = User.objects.select_for_update().get(pk=self.pk)
-                    if not locked.l3_bonus_granted and not locked.invite_revoked and not locked.is_invite_frozen:
-                        locked.l3_bonus_granted = True
-                        locked.invite_quota = max(locked.invite_quota, l3_cap)
-                        locked.save(update_fields=["l3_bonus_granted", "invite_quota"])
-                        self.l3_bonus_granted = True
-                        self.invite_quota = locked.invite_quota
-                        progressed = True
 
         if self.try_fallback_refill_invite():
             progressed = True

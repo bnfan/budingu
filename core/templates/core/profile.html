@@ -77,17 +77,11 @@
           </div>
         {% endif %}
 
-        {% if member.github_url or member.blog_url %}
+        {% if member.website_url %}
           <div class="hn-profile-row">
-            <dt>主页外链</dt>
+            <dt>个人主页</dt>
             <dd>
-              {% if member.github_url %}
-                <a href="{{ member.github_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">GitHub</a>
-              {% endif %}
-              {% if member.github_url and member.blog_url %}<span class="meta-dot" style="margin:0 6px;">·</span>{% endif %}
-              {% if member.blog_url %}
-                <a href="{{ member.blog_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">个人博客</a>
-              {% endif %}
+              <a href="{{ member.website_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ member.website_display }}</a>
             </dd>
           </div>
         {% endif %}

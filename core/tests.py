@@ -504,7 +504,7 @@ class CoreModelAndFlowTests(TestCase):
         resp = self.client.get(reverse("invite_tree"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "布丁谷家族树")
-        self.assertNotContains(resp, f"#{self.staff.member_number}")
+        self.assertNotContains(resp, f"#{self.staff.pk}")
         self.assertContains(resp, "alice")
         self.assertContains(resp, "bob")
         self.assertContains(resp, "写一个极简静态博客")
@@ -774,7 +774,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(self.alice.member_type_label, "布丁老农")
         self.assertTrue(self.alice.is_l3_cultivator())
         self.assertEqual(self.alice.invite_cap, 1)
-        self.assertEqual(self.alice.invite_quota, 1)
+        self.assertTrue(self.alice.can_flag_posts)
         self.assertTrue(self.alice.can_showcase_project)
 
         # L3 谷中耕者 unlocks 1-project showcase on profile_edit & renders on /u/alice/
@@ -796,6 +796,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(prof_resp, "极简本地 AI 命令行工具")
 
         # L3 布丁老农 shares unified cap of 1 simultaneous 24h code (2nd is blocked)
+        self.alice.invite_quota = 1
+        self.alice.save(update_fields=["invite_quota"])
         self.client.post(reverse("invites"), {"note": "耕者邀请 1"})
         self.assertEqual(InviteCode.objects.filter(created_by=self.alice, used_by__isnull=True).count(), 1)
         self.client.post(reverse("invites"), {"note": "第 2 枚应被拦截"})

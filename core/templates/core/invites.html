@@ -111,7 +111,7 @@
   {% if user_invites %}
     <ul class="post-list">
       {% for inv in user_invites %}
-        <li class="post-row" style="align-items:flex-start;">
+        <li class="post-row invite-row">
           <div class="post-main">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
               {% if inv.used_by %}
@@ -141,21 +141,6 @@
                 {% endif %}
               {% elif inv.is_valid %}
                 <span>有效至 {{ inv.expires_at|date:"Y-m-d H:i" }}</span>
-                <span class="meta-dot">·</span>
-                <a href="{% url 'register' %}?code={{ inv.code }}" style="text-decoration:underline;">注册直链</a>
-                <span class="meta-dot">·</span>
-                <button
-                  type="button"
-                  class="link-btn"
-                  style="font-size:12px;"
-                  data-copy-path="{% url 'register' %}?code={{ inv.code }}"
-                  onclick="(function(b){var u=window.location.origin+b.getAttribute('data-copy-path');if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){b.textContent='[已复制]';setTimeout(function(){b.textContent='[复制直链]';},1500);});}})(this)"
-                >[复制直链]</button>
-                <span class="meta-dot">·</span>
-                <form class="inline-form" method="post" action="{% url 'invite_revoke' inv.pk %}" style="display:inline;">
-                  {% csrf_token %}
-                  <button type="submit" class="link-btn" style="font-size:12px;color:var(--red);">[作废]</button>
-                </form>
               {% else %}
                 <span>创建于 {{ inv.created_at|date:"Y-m-d H:i" }}</span>
                 <span class="meta-dot">·</span>
@@ -163,6 +148,21 @@
               {% endif %}
             </div>
           </div>
+
+          {% if not inv.used_by and inv.is_valid %}
+            <div class="invite-row-actions">
+              <button
+                type="button"
+                class="btn btn-sm"
+                data-copy-path="{% url 'register' %}?code={{ inv.code }}"
+                onclick="copyInviteLink(this)"
+              >复制注册链接</button>
+              <form class="inline-form" method="post" action="{% url 'invite_revoke' inv.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-ghost btn-sm btn-danger-ghost">作废</button>
+              </form>
+            </div>
+          {% endif %}
         </li>
       {% endfor %}
     </ul>
@@ -182,4 +182,28 @@
     </div>
   {% endif %}
 </div>
+<script>
+function copyInviteLink(btn) {
+  var url = window.location.origin + btn.getAttribute("data-copy-path");
+  function markDone() {
+    btn.textContent = "已复制 ✓";
+    setTimeout(function () { btn.textContent = "复制注册链接"; }, 1500);
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(url).then(markDone).catch(fallbackCopy);
+  } else {
+    fallbackCopy();
+  }
+  function fallbackCopy() {
+    var ta = document.createElement("textarea");
+    ta.value = url;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); markDone(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+}
+</script>
 {% endblock %}
