@@ -949,7 +949,7 @@ def invites(request):
             "total_thanks": request.user.total_received_thanks(),
             "has_violation": request.user.has_moderation_violation(),
             "l2_days": getattr(settings, "L2_SETTLED_DAYS", 30),
-            "l2_thankers": getattr(settings, "L2_UNIQUE_THANKERS", 7),
+            "l2_thankers": getattr(settings, "L2_UNIQUE_THANKERS", 5),
             "l2_cap": getattr(settings, "L2_INVITE_CAP", 1),
             "l3_days": getattr(settings, "L3_SETTLED_DAYS", 90),
             "l3_thanks": getattr(settings, "L3_MIN_THANKS", 30),

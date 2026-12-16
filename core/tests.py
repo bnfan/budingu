@@ -696,7 +696,7 @@ class CoreModelAndFlowTests(TestCase):
             403,
         )
 
-        # 6 distinct thankers (including 1 person thanking both post & comment) -> still NOT L2!
+        # 4 distinct thankers (including 1 person thanking both post & comment) -> still NOT L2!
         thankers = [self.staff, self.alice] + [
             User.objects.create_user(
                 username=f"fan{i}",
@@ -705,9 +705,9 @@ class CoreModelAndFlowTests(TestCase):
             )
             for i in range(5)
         ]
-        for u in thankers[:6]:
+        for u in thankers[:4]:
             Reaction.toggle(u, p_bob, Reaction.KIND_THANK)
-        # alice also thanks bob's comment -> 7 total thanks, but only 6 distinct thankers -> still L1!
+        # alice also thanks bob's comment -> 5 total thanks, but only 4 distinct thankers -> still L1!
         self.client.force_login(self.alice)
         c_resp = self.client.post(reverse("toggle_comment_thank", args=[c_bob.pk]), HTTP_HX_REQUEST="true")
         self.assertEqual(c_resp.status_code, 200)
@@ -716,8 +716,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertFalse(self.bob.invite_unlocked)
         self.assertEqual(self.bob.member_type_label, "布丁小农")
 
-        # 7th distinct thanker -> unlocks L2 布丁耕者 (quota=1); inviter refill requires 活跃谷民
-        Reaction.toggle(thankers[6], p_bob, Reaction.KIND_THANK)
+        # 5th distinct thanker -> unlocks L2 布丁耕者 (quota=1); inviter refill requires 活跃谷民
+        Reaction.toggle(thankers[4], p_bob, Reaction.KIND_THANK)
         self.bob.refresh_from_db()
         self.alice.refresh_from_db()
         self.assertTrue(self.bob.invite_unlocked)

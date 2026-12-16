@@ -327,7 +327,7 @@ class User(AbstractUser):
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
         min_days = getattr(settings, "L2_SETTLED_DAYS", 30)
-        min_thankers = getattr(settings, "L2_UNIQUE_THANKERS", 7)
+        min_thankers = getattr(settings, "L2_UNIQUE_THANKERS", 5)
         return self.settled_days >= min_days and self.unique_thankers_count() >= min_thankers
 
     def is_l3_cultivator(self) -> bool:
