@@ -599,8 +599,15 @@ a:hover { color: var(--maple); }
 .md-body blockquote.about-tree-quote {
   border-left-color: #166534;
 }
+.md-body blockquote.about-tree-quote-end {
+  border-left: none;
+  border-right: 3px solid #166534;
+}
 :root[data-theme="dark"] .md-body blockquote.about-tree-quote {
   border-left-color: #2f855a;
+}
+:root[data-theme="dark"] .md-body blockquote.about-tree-quote-end {
+  border-right-color: #2f855a;
 }
 .md-body a { color: var(--blue); text-decoration: underline; }
 
