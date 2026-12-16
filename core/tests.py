@@ -563,7 +563,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(resp, "首页排序算法")
         self.assertContains(resp, "(热茶数 + 1) ÷ (发布小时数 + 2)")
         self.assertContains(resp, "种一棵树最好的机会是十年前，其次是现在。")
-        self.assertContains(resp, "Buddy，欢迎来到布丁谷！")
+        self.assertContains(resp, "谢谢你看到这里。欢迎来布丁谷，种下一棵树！")
 
     def test_invite_tree_and_member_numbers(self):
         resp = self.client.get(reverse("invite_tree"))
