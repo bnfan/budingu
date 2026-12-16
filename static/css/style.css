@@ -936,7 +936,7 @@ textarea { resize: vertical; }
   line-height: 1.5;
 }
 
-/* Stardew-style 16x16 Pixel Avatar Studio */
+/* 16x16 Pixel Avatar Studio */
 .avatar-studio {
   display: flex;
   flex-direction: column;

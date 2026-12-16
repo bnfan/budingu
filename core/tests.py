@@ -1224,7 +1224,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(resp, 'viewBox="0 0 16 16"')
         self.assertContains(resp, 'shape-rendering="crispEdges"')
 
-        # 2. Profile edit page renders interactive Stardew-style avatar studio
+        # 2. Profile edit page renders interactive pixel avatar studio
         self.client.force_login(self.alice)
         edit_page = self.client.get(reverse("profile_edit"))
         self.assertEqual(edit_page.status_code, 200)

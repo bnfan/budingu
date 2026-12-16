@@ -1,4 +1,4 @@
-"""Stardew-Valley-inspired 16x16 layered pixel avatar engine.
+"""16x16 layered pixel avatar engine.
 
 Single source of truth shared between server-side SVG rendering and the
 zero-build client-side live previewer. Every avatar is stored as a tiny
@@ -496,7 +496,7 @@ ACCESSORY_OPTIONS = [
     },
     {
         "id": "straw_hat",
-        "label": "星露谷草帽",
+        "label": "草帽",
         "rects": [
             [4, 0, 8, 1, "outline"],
             [3, 1, 1, 2, "outline"],
@@ -697,7 +697,7 @@ def avatar_config_hash(config: dict[str, str]) -> str:
 
 
 def render_avatar_svg(raw_config: Any, *, seed: str = "") -> str:
-    """Render a crisp 16x16 Stardew-style pixel SVG string."""
+    """Render a crisp 16x16 pixel SVG string."""
     cfg = normalize_avatar_config(raw_config, seed=seed)
     bg = _BG_MAP[cfg["bg"]]
     skin = _SKIN_MAP[cfg["skin"]]

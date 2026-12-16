@@ -705,7 +705,7 @@ def register(request):
 
 
 def user_avatar(request, username: str):
-    """Serve a member's crisp 16x16 Stardew-style pixel SVG avatar with immutable versioned caching."""
+    """Serve a member's crisp 16x16 pixel SVG avatar with immutable versioned caching."""
     member = get_object_or_404(User, username=username)
     svg = render_avatar_svg(member.avatar_config, seed=member.username)
     response = HttpResponse(svg, content_type="image/svg+xml; charset=utf-8")
