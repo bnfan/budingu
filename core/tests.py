@@ -927,16 +927,16 @@ class CoreModelAndFlowTests(TestCase):
                 title=f"Curated post {i}",
                 body_md="这是一篇超过三十个字的实用工程笔记，供安静的读者阅读和赞赏。",
             )
-            for i in range(5)
+            for i in range(3)
         ]
-        # Give 5 thanks all on the SAME day -> NOT active member yet (needs >= 3 distinct days)
+        # Give 3 thanks all on the SAME day -> NOT active member yet (needs >= 3 distinct days)
         for p in posts:
             Reaction.toggle(quiet, p, Reaction.KIND_THANK)
         self.assertFalse(quiet.is_active_member())
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.invite_quota, 0)
 
-        # Spread 2 of those thanks across 2 earlier calendar days -> 3 distinct active days!
+        # Spread 2 of those thanks across 2 earlier calendar days -> 3 thanks across 3 distinct active days!
         reactions = list(Reaction.objects.filter(user=quiet, kind=Reaction.KIND_THANK).order_by("id"))
         Reaction.objects.filter(pk=reactions[0].pk).update(created_at=now - timedelta(days=4))
         Reaction.objects.filter(pk=reactions[1].pk).update(created_at=now - timedelta(days=2))
@@ -1263,3 +1263,36 @@ class CoreModelAndFlowTests(TestCase):
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.avatar_config["skin"], "cat")
         self.assertEqual(payload["avatar_url"], self.alice.avatar_url)
+
+    def test_rss_feed_excludes_drafts_and_hidden_posts(self):
+        pub = Post.objects.create(
+            author=self.alice,
+            title="Public RSS Post",
+            url="https://example.com/rss-demo",
+            body_md="这是一篇超过三十个字的公开发布帖子，用于验证全站 RSS 订阅源输出正常。",
+        )
+        Post.objects.create(
+            author=self.staff,
+            title="Secret Draft Post",
+            is_draft=True,
+            body_md="这是一篇超过三十个字的后台草稿，不应该出现在公开 RSS 订阅源里面。",
+        )
+        Post.objects.create(
+            author=self.bob,
+            title="Flag Hidden Post",
+            flags_count=3,
+            body_md="这是一篇超过三十个字且已被自动过滤隐藏的帖子，也不应该出现在 RSS 里。",
+        )
+
+        resp = self.client.get(reverse("rss_feed"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("application/rss+xml", resp["Content-Type"])
+        self.assertContains(resp, "Public RSS Post")
+        self.assertContains(resp, f"/p/{pub.pk}/")
+        self.assertContains(resp, "https://example.com/rss-demo")
+        self.assertNotContains(resp, "Secret Draft Post")
+        self.assertNotContains(resp, "Flag Hidden Post")
+
+        home_resp = self.client.get(reverse("home"))
+        self.assertContains(home_resp, 'type="application/rss+xml"')
+        self.assertContains(home_resp, reverse("rss_feed"))

@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from . import views
+from .feeds import LatestPostsFeed
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -44,5 +45,6 @@ urlpatterns = [
     path("sandbox/<int:pk>/thank/", views.sandbox_thank, name="sandbox_thank"),
     path("sandbox/<int:pk>/delete/", views.sandbox_delete, name="sandbox_delete"),
     path("about/", views.about, name="about"),
+    path("rss/", LatestPostsFeed(), name="rss_feed"),
     path("healthz/", views.healthz, name="healthz"),
 ]

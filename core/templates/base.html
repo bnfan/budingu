@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}布丁谷 · budingu.com{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{% static maple_logo_path %}">
+  <link rel="alternate" type="application/rss+xml" title="布丁谷 · RSS" href="{% url 'rss_feed' %}">
   <script>
     (function () {
       var saved = null;
@@ -25,7 +26,7 @@
       <div class="nav-left">
         <a class="brand" href="{% url 'home' %}" title="布丁谷 · {{ maple_season_label }}（四季自动换装）">
           <img class="brand-logo" src="{% static maple_logo_path %}" alt="布丁谷{{ maple_season_label }}">
-          <span>布丁谷</span>
+          <span class="brand-name">布丁谷<sup class="brand-beta">beta</sup></span>
         </a>
         <nav class="nav-links" aria-label="主导航">
           <a href="{% url 'home' %}" class="{% if feed == 'home' or feed == 'show' or feed == 'exp' or feed == 'ask' %}active{% endif %}">首页</a>
@@ -113,7 +114,8 @@
     </span>
     <span>
       <a href="{% url 'about' %}">关于</a> ·
-      <a href="{% url 'knock' %}">申请入谷</a>
+      <a href="{% url 'knock' %}">申请入谷</a> ·
+      <a href="{% url 'rss_feed' %}">RSS</a>
     </span>
   </footer>
 </body>

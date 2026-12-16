@@ -301,7 +301,7 @@ class User(AbstractUser):
             return False
         min_settled = getattr(settings, "ACTIVE_MEMBER_SETTLED_DAYS", 10)
         min_days = getattr(settings, "ACTIVE_MEMBER_MIN_DAYS", 3)
-        min_given = getattr(settings, "ACTIVE_MEMBER_MIN_THANKS_GIVEN", 5)
+        min_given = getattr(settings, "ACTIVE_MEMBER_MIN_THANKS_GIVEN", 3)
         if self.settled_days < min_settled or self.active_interaction_days() < min_days:
             return False
         if self.has_moderation_violation():
