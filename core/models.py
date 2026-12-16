@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 from .markdown_utils import render_markdown
@@ -83,6 +83,11 @@ class User(AbstractUser):
     showcase_name = models.CharField(max_length=60, blank=True, verbose_name="展柜作品名")
     showcase_tagline = models.CharField(max_length=120, blank=True, verbose_name="展柜作品简介")
     showcase_url = models.URLField(blank=True, verbose_name="展柜作品链接")
+    notifications_read_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="上次已读提醒时间",
+    )
 
     class Meta:
         verbose_name = "成员"
@@ -555,6 +560,22 @@ class User(AbstractUser):
             ).update(expires_at=now)
             return f"已封禁 {self.username}；其邀请人 {inviter.username} 已自动进入 {freeze_days} 天邀请冷静期（到期自动恢复）。"
 
+    def reply_notifications_queryset(self):
+        """Visible replies to this user's published posts or direct replies to this user."""
+        return (
+            Comment.objects.filter(is_folded=False, post__is_draft=False)
+            .filter(Q(post__author_id=self.pk) | Q(reply_to_user_id=self.pk))
+            .exclude(author_id=self.pk)
+            .select_related("author", "post", "reply_to_user")
+            .order_by("-created_at")
+        )
+
+    def unread_notifications_count(self) -> int:
+        qs = self.reply_notifications_queryset()
+        if self.notifications_read_at:
+            qs = qs.filter(created_at__gt=self.notifications_read_at)
+        return qs.count()
+
 
 class InviteCode(models.Model):
     code = models.CharField(
@@ -690,6 +711,7 @@ class Post(models.Model):
     flags_count = models.PositiveIntegerField(default=0, db_index=True, verbose_name="社区标记数")
     flag_exempt = models.BooleanField(default=False, verbose_name="免除自动降权")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="创建时间")
+    edited_at = models.DateTimeField(null=True, blank=True, verbose_name="编辑时间")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="更新时间")
 
     class Meta:
@@ -716,6 +738,22 @@ class Post(models.Model):
     @property
     def body_html(self) -> str:
         return render_markdown(self.body_md)
+
+    @property
+    def edit_deadline(self):
+        minutes = getattr(settings, "EDIT_WINDOW_MINUTES", 15)
+        return self.created_at + timedelta(minutes=minutes)
+
+    @property
+    def is_within_edit_window(self) -> bool:
+        return timezone.now() <= self.edit_deadline
+
+    @property
+    def edit_remaining_minutes(self) -> int:
+        delta = (self.edit_deadline - timezone.now()).total_seconds()
+        if delta <= 0:
+            return 0
+        return max(1, int((delta + 59) // 60))
 
     @property
     def is_auto_hidden(self) -> bool:
@@ -775,6 +813,7 @@ class Comment(models.Model):
     is_helpful = models.BooleanField(default=False, verbose_name="帮了大忙")
     is_folded = models.BooleanField(default=False, verbose_name="静默折叠")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="创建时间")
+    edited_at = models.DateTimeField(null=True, blank=True, verbose_name="编辑时间")
 
     class Meta:
         ordering = ["created_at"]
@@ -807,6 +846,22 @@ class Comment(models.Model):
     @property
     def body_html(self) -> str:
         return render_markdown(self.body_md)
+
+    @property
+    def edit_deadline(self):
+        minutes = getattr(settings, "EDIT_WINDOW_MINUTES", 15)
+        return self.created_at + timedelta(minutes=minutes)
+
+    @property
+    def is_within_edit_window(self) -> bool:
+        return timezone.now() <= self.edit_deadline
+
+    @property
+    def edit_remaining_minutes(self) -> int:
+        delta = (self.edit_deadline - timezone.now()).total_seconds()
+        if delta <= 0:
+            return 0
+        return max(1, int((delta + 59) // 60))
 
 
 class CommentThank(models.Model):

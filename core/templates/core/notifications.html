@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}我的提醒 · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <strong style="font-size:15.5px;">我的提醒</strong>
+      <span class="help" style="margin-left:6px;">有人回应了你的帖子或评论</span>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'home' %}">回到首页</a>
+  </div>
+
+  {% if page_obj.object_list %}
+    <ul class="post-list">
+      {% for comment in page_obj %}
+        <li class="sandbox-note {% if comment.is_unread %}notify-unread{% endif %}">
+          <div class="media-row">
+            <a class="author-token feed-avatar" href="{% url 'profile' comment.author.username %}" title="{{ comment.author.username }}">
+              <img src="{% static comment.author.pixel_icon_path %}" alt="{{ comment.author.username }}">
+            </a>
+
+            <div class="media-body">
+              <div class="comment-meta" style="margin-bottom:4px;">
+                <a href="{% url 'profile' comment.author.username %}"><strong>{{ comment.author.username }}</strong></a>
+                <span>{% if comment.is_direct_reply %}回复了你的评论{% else %}回应了你的帖子{% endif %}</span>
+                <span class="meta-dot">·</span>
+                <span>{{ comment.created_at|timesince }}前</span>
+                {% if comment.is_unread %}
+                  <span class="post-tag" style="color:var(--maple);border-color:var(--maple-border);background:var(--surface);">新</span>
+                {% endif %}
+                {% if comment.is_helpful %}
+                  <span class="helpful-stamp">
+                    <img class="px-icon" src="{% static 'icons/stamp.svg' %}" alt="帮了大忙">
+                    帮了大忙
+                  </span>
+                {% endif %}
+                {% include "partials/comment_thank_btn.html" with comment=comment %}
+              </div>
+
+              <div style="font-size:13px;color:var(--muted);margin-bottom:6px;">
+                来自帖子
+                <a href="{% url 'post_detail' comment.post_id %}#c-{{ comment.pk }}" style="color:var(--ink);font-weight:600;margin-left:3px;">
+                  {{ comment.post.title }}
+                </a>
+              </div>
+
+              <div class="md-body">{{ comment.body_html }}</div>
+            </div>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <nav class="pager">
+      <div>
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}">&larr; 上一页</a>
+        {% endif %}
+      </div>
+      <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
+      <div>
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}">下一页 &rarr;</a>
+        {% endif %}
+      </div>
+    </nav>
+  {% else %}
+    <div class="card-pad">
+      <p class="help" style="margin:0;">暂时还没有收到新的回应提醒，去首页参与讨论或发一篇帖子吧。</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

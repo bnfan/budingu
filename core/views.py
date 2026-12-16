@@ -16,6 +16,7 @@ from .forms import (
     CommentForm,
     InviteRegisterForm,
     KnockRequestForm,
+    PostEditForm,
     PostForm,
     ProfileEditForm,
     SandboxNoteForm,
@@ -279,6 +280,49 @@ def post_create(request):
     )
 
 
+@login_required
+def post_edit(request, pk: int):
+    qs = Post.objects.select_related("author")
+    if not request.user.is_staff:
+        qs = qs.filter(is_draft=False)
+    post = get_object_or_404(qs, pk=pk)
+
+    if post.author_id != request.user.id and not request.user.is_staff:
+        return HttpResponseForbidden("仅帖子作者或管理员可编辑此帖。")
+
+    edit_window = getattr(settings, "EDIT_WINDOW_MINUTES", 15)
+    if not request.user.is_staff and not post.is_within_edit_window:
+        if request.method == "POST":
+            return HttpResponseForbidden(f"发布已超过 {edit_window} 分钟，帖子内容已锁定不可再编辑。")
+        messages.error(request, f"发布已超过 {edit_window} 分钟，帖子内容已锁定不可再编辑。")
+        return redirect("post_detail", pk=post.pk)
+
+    min_body_chars = getattr(settings, "POST_MIN_BODY_CHARS", 30)
+    if request.method == "POST":
+        form = PostEditForm(request.POST, instance=post)
+        if form.is_valid():
+            updated = form.save(commit=False)
+            updated.edited_at = timezone.now()
+            updated.save(update_fields=["title", "body_md", "url", "edited_at", "updated_at"])
+            messages.success(request, "帖子修改已保存。")
+            return redirect("post_detail", pk=post.pk)
+    else:
+        form = PostEditForm(instance=post)
+
+    return render(
+        request,
+        "core/post_form.html",
+        {
+            "form": form,
+            "is_edit": True,
+            "post": post,
+            "edit_window_minutes": edit_window,
+            "min_body_chars": min_body_chars,
+            "limit_reached": False,
+        },
+    )
+
+
 # ---------------------------------------------------------------------------
 # HTMX Interaction #1: Thank / Bookmark buttons
 # ---------------------------------------------------------------------------
@@ -374,6 +418,60 @@ def create_reply(request, pk: int):
             },
         )
     return redirect(f"/p/{target.post_id}/#c-{reply.pk}")
+
+
+@login_required
+def comment_edit(request, pk: int):
+    comment = get_object_or_404(
+        Comment.objects.select_related("post", "author", "reply_to_user"),
+        pk=pk,
+        post__is_draft=False,
+    )
+    if comment.author_id != request.user.id and not request.user.is_staff:
+        return HttpResponseForbidden("仅评论作者或管理员可编辑此评论。")
+    if comment.is_folded and not request.user.is_staff:
+        return HttpResponseForbidden("已折叠的评论不可编辑。")
+
+    edit_window = getattr(settings, "EDIT_WINDOW_MINUTES", 15)
+    if not request.user.is_staff and not comment.is_within_edit_window:
+        return HttpResponseForbidden(f"发布已超过 {edit_window} 分钟，评论已锁定不可再编辑。")
+
+    if request.method == "POST":
+        form = CommentForm(request.POST, instance=comment)
+        if not form.is_valid():
+            if request.htmx:
+                return render(
+                    request,
+                    "partials/comment_edit_form.html",
+                    {"comment": comment, "form": form, "edit_window_minutes": edit_window},
+                    status=422,
+                )
+            messages.error(request, "评论内容不能为空。")
+            return redirect(f"/p/{comment.post_id}/#c-{comment.pk}")
+
+        updated = form.save(commit=False)
+        updated.edited_at = timezone.now()
+        updated.save(update_fields=["body_md", "edited_at"])
+        _attach_user_comment_thanks([updated], request.user)
+        if request.htmx:
+            return render(
+                request,
+                "partials/comment_item.html",
+                {
+                    "comment": updated,
+                    "post": comment.post,
+                    "is_reply": comment.parent_id is not None,
+                },
+            )
+        messages.success(request, "评论修改已保存。")
+        return redirect(f"/p/{comment.post_id}/#c-{comment.pk}")
+
+    form = CommentForm(instance=comment)
+    return render(
+        request,
+        "partials/comment_edit_form.html",
+        {"comment": comment, "form": form, "edit_window_minutes": edit_window},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -647,7 +745,7 @@ def profile_comments(request, username: str):
     )
     paginator = Paginator(qs, 30)
     page_obj = paginator.get_page(request.GET.get("page"))
-    _attach_user_comment_thanks(page_obj.object_list, request.user)
+    page_obj.object_list = _attach_user_comment_thanks(page_obj.object_list, request.user)
     return render(
         request,
         "core/profile_comments.html",
@@ -831,12 +929,40 @@ def recent_comments(request):
     )
     paginator = Paginator(qs, 30)
     page_obj = paginator.get_page(request.GET.get("page"))
-    _attach_user_comment_thanks(page_obj.object_list, request.user)
+    page_obj.object_list = _attach_user_comment_thanks(page_obj.object_list, request.user)
     return render(
         request,
         "core/comments.html",
         {
             "feed": "comments",
+            "page_obj": page_obj,
+        },
+    )
+
+
+@login_required
+def notifications(request):
+    """极简回应提醒 (/notifications/)：展示他人对你帖子或评论的回复，打开即标记已读。"""
+    prev_read_at = request.user.notifications_read_at
+    qs = request.user.reply_notifications_queryset()
+    paginator = Paginator(qs, 30)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    items = _attach_user_comment_thanks(page_obj.object_list, request.user)
+    for item in items:
+        item.is_unread = prev_read_at is None or item.created_at > prev_read_at
+        item.is_direct_reply = item.reply_to_user_id == request.user.pk
+    page_obj.object_list = items
+
+    now = timezone.now()
+    User.objects.filter(pk=request.user.pk).update(notifications_read_at=now)
+    request.user.notifications_read_at = now
+
+    return render(
+        request,
+        "core/notifications.html",
+        {
+            "feed": "notifications",
             "page_obj": page_obj,
         },
     )

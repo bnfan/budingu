@@ -1,0 +1,28 @@
+<form
+  class="box"
+  style="padding: 10px; margin: 6px 0;"
+  hx-post="{% url 'comment_edit' comment.pk %}"
+  hx-target="#c-{{ comment.pk }}"
+  hx-swap="outerHTML"
+>
+  {% csrf_token %}
+  <div class="help" style="margin: 0 0 6px;">
+    {% if user.is_staff %}
+      编辑评论（管理员）：
+    {% else %}
+      编辑评论（发布后 {{ edit_window_minutes }} 分钟内可修改，剩余约 {{ comment.edit_remaining_minutes }} 分钟）：
+    {% endif %}
+  </div>
+  {{ form.body_md }}
+  {% if form.body_md.errors %}
+    <ul class="errorlist">{% for e in form.body_md.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% endif %}
+  <div style="margin-top: 8px; display: flex; gap: 8px;">
+    <button type="submit" class="btn">保存修改</button>
+    <button
+      type="button"
+      class="btn btn-ghost"
+      onclick="document.getElementById('reply-slot-{{ comment.pk }}').innerHTML=''"
+    >取消</button>
+  </div>
+</form>

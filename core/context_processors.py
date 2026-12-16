@@ -58,6 +58,7 @@ def site_sidebar(request):
     ).count()
 
     user_counts = None
+    unread_notifications_count = 0
     if request.user.is_authenticated:
         user_counts = {
             "posts": Post.objects.filter(author=request.user, is_draft=False).count(),
@@ -66,6 +67,7 @@ def site_sidebar(request):
             ).count(),
             "invites": request.user.invite_quota,
         }
+        unread_notifications_count = request.user.unread_notifications_count()
 
     season, logo_path, season_label = resolve_maple_season(request)
 
@@ -74,6 +76,7 @@ def site_sidebar(request):
         "sidebar_recent_members": recent_members,
         "sidebar_sandbox_count": sandbox_count,
         "sidebar_user_counts": user_counts,
+        "unread_notifications_count": unread_notifications_count,
         "search_query": request.GET.get("q", "").strip(),
         "maple_season": season,
         "maple_logo_path": logo_path,

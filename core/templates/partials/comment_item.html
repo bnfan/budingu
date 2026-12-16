@@ -29,6 +29,9 @@
             <span>回复 <a href="{% url 'profile' comment.reply_to_user.username %}">@{{ comment.reply_to_user.username }}</a></span>
           {% endif %}
           <span>{{ comment.created_at|timesince }}前</span>
+          {% if comment.edited_at %}
+            <span title="最后编辑于 {{ comment.edited_at|date:'Y-m-d H:i' }}">（已编辑）</span>
+          {% endif %}
 
           {% include "partials/helpful_badge.html" with comment=comment post=post %}
 
@@ -40,6 +43,19 @@
               hx-target="#reply-slot-{{ comment.pk }}"
               hx-swap="innerHTML"
             >回复</button>
+          {% endif %}
+
+          {% if user.is_authenticated %}
+            {% if user.is_staff or user.id == comment.author_id and comment.is_within_edit_window %}
+              <button
+                type="button"
+                class="link-btn"
+                hx-get="{% url 'comment_edit' comment.pk %}"
+                hx-target="#reply-slot-{{ comment.pk }}"
+                hx-swap="innerHTML"
+                title="{% if user.is_staff %}管理员编辑{% else %}发布后 15 分钟内可修改（剩余约 {{ comment.edit_remaining_minutes }} 分钟）{% endif %}"
+              >编辑</button>
+            {% endif %}
           {% endif %}
 
           {% if user.is_staff %}

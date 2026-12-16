@@ -1044,3 +1044,175 @@ class CoreModelAndFlowTests(TestCase):
             self.assertContains(resp_author, "这条回复收获了 1 杯热茶（仅你自己可见）")
             self.assertContains(resp_author, "<span>1</span>")
             self.assertContains(resp_author, "teacup-lit.svg")
+
+    def test_minimal_reply_notifications_flow(self):
+        # Anonymous users must log in to view /notifications/
+        anon_resp = self.client.get(reverse("notifications"))
+        self.assertEqual(anon_resp.status_code, 302)
+        self.assertIn("/login/", anon_resp["Location"])
+
+        alice_post = Post.objects.create(
+            author=self.alice,
+            title="Alice asks about SQLite backups",
+            body_md="这是一篇超过三十个字的真实运维分享，讨论 SQLite 在单机生产环境下的增量备份策略。",
+        )
+        staff_post = Post.objects.create(
+            author=self.staff,
+            title="Staff shares deployment tips",
+            body_md="这是一篇超过三十个字的部署笔记，记录 systemd 与 Caddy 搭配 Gunicorn 的配置。",
+        )
+
+        # Self-comment on own post does NOT notify alice
+        Comment.objects.create(post=alice_post, author=self.alice, body_md="Self follow-up note")
+        self.assertEqual(self.alice.unread_notifications_count(), 0)
+
+        # 1) Bob replies to Alice's post -> unread count = 1
+        c_post_reply = Comment.objects.create(
+            post=alice_post,
+            author=self.bob,
+            body_md="推荐使用 sqlite3 .backup 或 Litestream。",
+        )
+        # 2) Alice comments on Staff's post, and Bob directly replies to Alice -> unread count = 2
+        c_alice = Comment.objects.create(post=staff_post, author=self.alice, body_md="Caddy 自动 HTTPS 真省心")
+        c_direct_reply = Comment.objects.create(
+            post=staff_post,
+            author=self.bob,
+            parent=c_alice,
+            reply_to_user=self.alice,
+            body_md="同意，而且内存占用极低。",
+        )
+        # 3) Folded comment should NOT notify Alice
+        Comment.objects.create(
+            post=alice_post,
+            author=self.staff,
+            body_md="Folded spam comment",
+            is_folded=True,
+        )
+
+        self.assertEqual(self.alice.unread_notifications_count(), 2)
+
+        # Home page navbar highlights unread count for Alice
+        self.client.force_login(self.alice)
+        home_resp = self.client.get(reverse("home"))
+        self.assertContains(home_resp, "nav-notify has-unread")
+        self.assertContains(home_resp, "提醒 (2)")
+
+        # Visiting /notifications/ displays both unread items and immediately marks them read
+        notif_resp = self.client.get(reverse("notifications"))
+        self.assertEqual(notif_resp.status_code, 200)
+        self.assertContains(notif_resp, "回应了你的帖子")
+        self.assertContains(notif_resp, "回复了你的评论")
+        self.assertContains(notif_resp, c_post_reply.body_md)
+        self.assertContains(notif_resp, c_direct_reply.body_md)
+        self.assertContains(notif_resp, "notify-unread")
+        self.assertNotContains(notif_resp, "Self follow-up note")
+        self.assertNotContains(notif_resp, "Folded spam comment")
+        self.assertNotContains(notif_resp, "nav-notify has-unread")
+
+        # Subsequent visits show 0 unread and no unread highlight
+        self.alice.refresh_from_db()
+        self.assertEqual(self.alice.unread_notifications_count(), 0)
+        notif_again = self.client.get(reverse("notifications"))
+        self.assertNotContains(notif_again, "notify-unread")
+        home_after = self.client.get(reverse("home"))
+        self.assertNotContains(home_after, "nav-notify has-unread")
+
+    def test_fifteen_minute_edit_window_for_posts_and_comments(self):
+        post = Post.objects.create(
+            author=self.alice,
+            title="Initial title with typo",
+            body_md="这是一篇超过三十个字的测试帖子，用来验证发帖后十五分钟内可以自由修正错别字。",
+        )
+        comment = Comment.objects.create(
+            post=post,
+            author=self.bob,
+            body_md="最初的回复内容（有个错别字）",
+        )
+
+        # 1. Author (alice) sees edit link and can edit post within 15 minutes
+        self.client.force_login(self.alice)
+        detail = self.client.get(reverse("post_detail", args=[post.pk]))
+        self.assertContains(detail, reverse("post_edit", args=[post.pk]))
+
+        edit_get = self.client.get(reverse("post_edit", args=[post.pk]))
+        self.assertEqual(edit_get.status_code, 200)
+        self.assertContains(edit_get, "保存修改")
+
+        edit_post = self.client.post(
+            reverse("post_edit", args=[post.pk]),
+            {
+                "title": "Fixed post title",
+                "body_md": "这是一篇超过三十个字的修正后正文，已经修好了刚才的 Markdown 排版与错别字。",
+                "url": "https://example.com/fixed",
+            },
+        )
+        self.assertEqual(edit_post.status_code, 302)
+        post.refresh_from_db()
+        self.assertEqual(post.title, "Fixed post title")
+        self.assertEqual(post.url, "https://example.com/fixed")
+        self.assertIsNotNone(post.edited_at)
+
+        detail_after = self.client.get(reverse("post_detail", args=[post.pk]))
+        self.assertContains(detail_after, "（已编辑）")
+
+        # 2. Non-author (bob) cannot edit alice's post
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(reverse("post_edit", args=[post.pk])).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse("post_edit", args=[post.pk]),
+                {"title": "Hacked", "body_md": "x" * 40, "url": ""},
+            ).status_code,
+            403,
+        )
+
+        # 3. Comment author (bob) can inline-edit comment via HTMX within 15 minutes
+        c_get = self.client.get(reverse("comment_edit", args=[comment.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(c_get.status_code, 200)
+        self.assertContains(c_get, "保存修改")
+
+        c_post = self.client.post(
+            reverse("comment_edit", args=[comment.pk]),
+            {"body_md": "修正后的回复内容，更加清晰准确。"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(c_post.status_code, 200)
+        self.assertContains(c_post, "修正后的回复内容，更加清晰准确。")
+        self.assertContains(c_post, "（已编辑）")
+        comment.refresh_from_db()
+        self.assertIsNotNone(comment.edited_at)
+
+        # Non-author (alice) cannot edit bob's comment
+        self.client.force_login(self.alice)
+        self.assertEqual(self.client.get(reverse("comment_edit", args=[comment.pk])).status_code, 403)
+
+        # 4. After 15 minutes, regular authors are locked out of editing post & comment
+        expired_time = timezone.now() - timedelta(minutes=16)
+        Post.objects.filter(pk=post.pk).update(created_at=expired_time)
+        Comment.objects.filter(pk=comment.pk).update(created_at=expired_time)
+
+        detail_expired = self.client.get(reverse("post_detail", args=[post.pk]))
+        self.assertNotContains(detail_expired, reverse("post_edit", args=[post.pk]))
+        self.assertEqual(self.client.get(reverse("post_edit", args=[post.pk])).status_code, 302)
+        self.assertEqual(
+            self.client.post(
+                reverse("post_edit", args=[post.pk]),
+                {"title": "Too late", "body_md": "超过十五分钟后尝试修改正文内容，应该被拒绝并返回四零三状态码。", "url": ""},
+            ).status_code,
+            403,
+        )
+
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(reverse("comment_edit", args=[comment.pk])).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse("comment_edit", args=[comment.pk]),
+                {"body_md": "Too late comment edit"},
+                HTTP_HX_REQUEST="true",
+            ).status_code,
+            403,
+        )
+
+        # 5. Staff can still edit aged post if needed
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse("post_edit", args=[post.pk])).status_code, 200)

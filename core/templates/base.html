@@ -61,6 +61,11 @@
         </button>
         {% if user.is_authenticated %}
           <a class="btn btn-sm" href="{% url 'post_create' %}">+ 发帖</a>
+          <a
+            href="{% url 'notifications' %}"
+            class="nav-notify {% if unread_notifications_count %}has-unread{% endif %}"
+            title="{% if unread_notifications_count %}你有 {{ unread_notifications_count }} 条新回应提醒{% else %}我的回应提醒{% endif %}"
+          >提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
           <a href="{% url 'profile' user.username %}" style="display:inline-flex;align-items:center;gap:5px;font-size:13.5px;">
             <img class="px-icon" src="{% static user.pixel_icon_path %}" alt="">
             <span>{{ user.username }}</span>

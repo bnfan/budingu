@@ -871,6 +871,20 @@ textarea { resize: vertical; }
   border-bottom: 1px solid var(--border-soft);
 }
 .sandbox-note:last-child { border-bottom: none; }
+.nav-notify {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.nav-notify:hover { color: var(--maple); }
+.nav-notify.has-unread {
+  color: var(--maple);
+  font-weight: 600;
+}
+.notify-unread {
+  border-left: 3px solid var(--maple);
+  background: var(--maple-bg);
+}
 
 /* Centered HN-style Profile Card */
 .profile-center {

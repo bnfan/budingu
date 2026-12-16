@@ -1,17 +1,25 @@
 {% extends "base.html" %}
 
-{% block title %}发帖 · 布丁谷{% endblock %}
+{% block title %}{% if is_edit %}编辑帖子{% else %}发帖{% endif %} · 布丁谷{% endblock %}
 
 {% block content %}
 <div class="box">
   <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-    <h2 style="margin:0;">发布新帖</h2>
-    {% if not user.is_staff %}
+    <h2 style="margin:0;">{% if is_edit %}编辑帖子{% else %}发布新帖{% endif %}</h2>
+    {% if is_edit %}
+      {% if not user.is_staff %}
+        <span class="help" style="margin:0;">发布后 {{ edit_window_minutes }} 分钟内可修改（剩余约 <strong>{{ post.edit_remaining_minutes }}</strong> 分钟）</span>
+      {% endif %}
+    {% elif not user.is_staff %}
       <span class="help" style="margin:0;">24 小时内还可发布 <strong>{{ daily_remaining }}</strong> / {{ daily_limit }} 篇</span>
     {% endif %}
   </div>
   <p class="help" style="margin:0 0 16px;">
-    正文至少 {{ min_body_chars }} 字，欢迎分享你亲手做的产品、真实踩坑复盘，或需要真人经验权衡的问题。
+    {% if is_edit %}
+      可修正错别字、Markdown 排版或补充参考链接；超过 {{ edit_window_minutes }} 分钟后帖子内容将锁定。
+    {% else %}
+      正文至少 {{ min_body_chars }} 字，欢迎分享你亲手做的产品、真实踩坑复盘，或需要真人经验权衡的问题。
+    {% endif %}
   </p>
 
   {% if limit_reached %}
@@ -39,16 +47,23 @@
         {{ form.url }}
         {{ form.url.errors }}
       </div>
-      <div class="form-row">
-        <div class="sandbox-banner" style="padding:10px 12px;">
-          <label class="check-row" for="{{ form.human_confirm.id_for_label }}" style="margin:0;font-weight:600;color:var(--ink);">
-            {{ form.human_confirm }}
-            <span>{{ form.human_confirm.label }}</span>
-          </label>
-          {{ form.human_confirm.errors }}
+      {% if not is_edit %}
+        <div class="form-row">
+          <div class="sandbox-banner" style="padding:10px 12px;">
+            <label class="check-row" for="{{ form.human_confirm.id_for_label }}" style="margin:0;font-weight:600;color:var(--ink);">
+              {{ form.human_confirm }}
+              <span>{{ form.human_confirm.label }}</span>
+            </label>
+            {{ form.human_confirm.errors }}
+          </div>
         </div>
+      {% endif %}
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button type="submit" class="btn">{% if is_edit %}保存修改{% else %}发布帖子{% endif %}</button>
+        {% if is_edit %}
+          <a class="btn btn-ghost" href="{% url 'post_detail' post.pk %}">取消</a>
+        {% endif %}
       </div>
-      <button type="submit" class="btn">发布帖子</button>
     </form>
   {% endif %}
 </div>

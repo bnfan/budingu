@@ -43,6 +43,16 @@ class PostForm(forms.ModelForm):
         return body
 
 
+class PostEditForm(forms.ModelForm):
+    class Meta:
+        model = Post
+        fields = ["title", "body_md", "url"]
+        widgets = PostForm.Meta.widgets
+
+    def clean_body_md(self):
+        return PostForm.clean_body_md(self)
+
+
 class CommentForm(forms.ModelForm):
     class Meta:
         model = Comment
@@ -55,6 +65,12 @@ class CommentForm(forms.ModelForm):
                 }
             )
         }
+
+    def clean_body_md(self):
+        body = (self.cleaned_data.get("body_md") or "").strip()
+        if not body:
+            raise forms.ValidationError("评论内容不能为空。")
+        return body
 
 
 class KnockRequestForm(forms.ModelForm):

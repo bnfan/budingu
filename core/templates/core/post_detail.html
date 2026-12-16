@@ -26,6 +26,19 @@
       {% endif %}
       <span class="meta-dot">·</span>
       <span>{{ post.created_at|date:"Y-m-d H:i" }}</span>
+      {% if post.edited_at %}
+        <span title="最后编辑于 {{ post.edited_at|date:'Y-m-d H:i' }}">（已编辑）</span>
+      {% endif %}
+      {% if user.is_authenticated %}
+        {% if user.is_staff or user.id == post.author_id and post.is_within_edit_window %}
+          <span class="meta-dot">·</span>
+          <a
+            href="{% url 'post_edit' post.pk %}"
+            style="color:var(--maple);"
+            title="{% if user.is_staff %}管理员编辑{% else %}发布后 15 分钟内可修改（剩余约 {{ post.edit_remaining_minutes }} 分钟）{% endif %}"
+          >编辑{% if not user.is_staff %}（剩 {{ post.edit_remaining_minutes }} 分钟）{% endif %}</a>
+        {% endif %}
+      {% endif %}
       <span style="margin-left:auto;display:inline-flex;align-items:center;gap:10px;">
         {% include "partials/reaction_buttons.html" with post=post compact=False %}
         {% include "partials/flag_button.html" with post=post user_flagged=user_flagged %}
