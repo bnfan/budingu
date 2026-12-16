@@ -5,7 +5,15 @@ from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 
 from .avatar import normalize_avatar_config
-from .models import Comment, InviteCode, KnockRequest, Post, SandboxNote, User
+from .models import (
+    Comment,
+    InviteCode,
+    KnockRequest,
+    Post,
+    SandboxNote,
+    User,
+    email_is_registered,
+)
 
 
 class PostForm(forms.ModelForm):
@@ -119,6 +127,12 @@ class InviteRegisterForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ("username", "email")
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        if email_is_registered(email):
+            raise forms.ValidationError("该邮箱已被其他账号注册，请直接登录或更换常用邮箱。")
+        return email
 
     def clean_invite_code(self):
         raw_code = self.cleaned_data["invite_code"].strip().upper()

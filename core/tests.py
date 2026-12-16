@@ -270,7 +270,20 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(long_knock.status_code, 200)
         self.assertEqual(KnockRequest.objects.count(), 0)
 
-        # Knock submission + 30-day duplicate email cooldown (including +alias & Gmail dots) + IP limit
+        # Already-registered email (including +alias) cannot knock again
+        existing_knock = self.client.post(
+            reverse("knock"),
+            {
+                "email": "alice+extra@example.com",
+                "profile_url": "",
+                "intro": "这是一条来自已注册邮箱别名的敲门入谷测试申请。",
+            },
+            REMOTE_ADDR="10.0.0.8",
+        )
+        self.assertContains(existing_knock, "已注册过布丁谷账号")
+        self.assertEqual(KnockRequest.objects.count(), 0)
+
+        # Knock submission + 30-day email limit (2 submissions allowed, 3rd blocked including +alias & Gmail dots) + IP limit
         knock_resp = self.client.post(
             reverse("knock"),
             {
@@ -283,17 +296,31 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(knock_resp.status_code, 200)
         self.assertEqual(KnockRequest.objects.count(), 1)
 
-        dup_knock = self.client.post(
+        # 2nd submission within 30 days (via Gmail alias) is allowed
+        second_same_email = self.client.post(
+            reverse("knock"),
+            {
+                "email": "newdev+retry@gmail.com",
+                "profile_url": "",
+                "intro": "补充一份更详细的个人项目介绍，希望再次申请敲门入谷。",
+            },
+            REMOTE_ADDR="10.0.0.2",
+        )
+        self.assertEqual(second_same_email.status_code, 200)
+        self.assertEqual(KnockRequest.objects.count(), 2)
+
+        # 3rd submission within 30 days (via normalized Gmail alias) is blocked
+        third_same_email = self.client.post(
             reverse("knock"),
             {
                 "email": "newdev+spam@gmail.com",
                 "profile_url": "",
                 "intro": "这是一条超过十五个字的邮箱别名绕过测试自我介绍。",
             },
-            REMOTE_ADDR="10.0.0.2",
+            REMOTE_ADDR="10.0.0.3",
         )
-        self.assertContains(dup_knock, "请勿重复提交")
-        self.assertEqual(KnockRequest.objects.count(), 1)
+        self.assertContains(third_same_email, "请勿重复提交")
+        self.assertEqual(KnockRequest.objects.count(), 2)
 
         # Same IP 2nd distinct email succeeds, 3rd within 24h is blocked
         self.client.post(
@@ -305,7 +332,7 @@ class CoreModelAndFlowTests(TestCase):
             },
             REMOTE_ADDR="10.0.0.1",
         )
-        self.assertEqual(KnockRequest.objects.count(), 2)
+        self.assertEqual(KnockRequest.objects.count(), 3)
         third_ip = self.client.post(
             reverse("knock"),
             {
@@ -316,7 +343,7 @@ class CoreModelAndFlowTests(TestCase):
             REMOTE_ADDR="10.0.0.1",
         )
         self.assertContains(third_ip, "次数过多")
-        self.assertEqual(KnockRequest.objects.count(), 2)
+        self.assertEqual(KnockRequest.objects.count(), 3)
 
         with override_settings(KNOCK_OPEN=False):
             closed_resp = self.client.get(reverse("knock"))
@@ -377,6 +404,18 @@ class CoreModelAndFlowTests(TestCase):
         )
         self.assertEqual(bad_reg.status_code, 200)
         self.assertContains(bad_reg, "找回密码")
+        dup_email_reg = self.client.post(
+            reverse("register"),
+            {
+                "invite_code": fresh_invite.code,
+                "username": "charlie",
+                "email": "alice+dup@example.com",
+                "password1": "VeryStrongPass!2026",
+                "password2": "VeryStrongPass!2026",
+            },
+        )
+        self.assertEqual(dup_email_reg.status_code, 200)
+        self.assertContains(dup_email_reg, "已被其他账号注册")
         self.assertFalse(User.objects.filter(username="charlie").exists())
 
         # New user registers with fresh invite code -> inviter's quota drops to 0, auto pixel avatar created

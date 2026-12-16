@@ -37,6 +37,7 @@ from .models import (
     SandboxNote,
     SandboxThank,
     User,
+    email_is_registered,
     normalize_email_address,
 )
 
@@ -579,6 +580,7 @@ def staff_toggle_fold(request, pk: int):
 def knock_request(request):
     knock_open = getattr(settings, "KNOCK_OPEN", True)
     cooldown_days = getattr(settings, "KNOCK_COOLDOWN_DAYS", 30)
+    email_cooldown_limit = getattr(settings, "KNOCK_EMAIL_COOLDOWN_LIMIT", 2)
     ip_daily_limit = getattr(settings, "KNOCK_IP_DAILY_LIMIT", 2)
     submitted = False
     if request.method == "POST":
@@ -597,13 +599,21 @@ def knock_request(request):
                 client_ip = _get_client_ip(request)
                 now = timezone.now()
                 since = now - timedelta(days=cooldown_days)
-                if KnockRequest.objects.filter(
-                    Q(normalized_email=norm_email) | Q(email__iexact=email),
-                    created_at__gte=since,
-                ).exists():
+                if email_is_registered(email):
                     form.add_error(
                         "email",
-                        f"该邮箱在最近 {cooldown_days} 天内已提交过敲门入谷申请，请勿重复提交，耐心等待审核。",
+                        "该邮箱已注册过布丁谷账号，请直接登录。",
+                    )
+                elif (
+                    KnockRequest.objects.filter(
+                        Q(normalized_email=norm_email) | Q(email__iexact=email),
+                        created_at__gte=since,
+                    ).count()
+                    >= email_cooldown_limit
+                ):
+                    form.add_error(
+                        "email",
+                        f"该邮箱在最近 {cooldown_days} 天内已达到提交上限（{email_cooldown_limit} 次），请勿重复提交，耐心等待审核。",
                     )
                 elif (
                     client_ip

@@ -41,6 +41,26 @@ def normalize_email_address(email: str) -> str:
     return f"{local}@{domain}"
 
 
+def email_is_registered(email: str) -> bool:
+    """Return True if any User already holds this email (case, +alias, and Gmail-dot normalized)."""
+    cleaned = (email or "").strip().lower()
+    if not cleaned:
+        return False
+    if User.objects.filter(email__iexact=cleaned).exists():
+        return True
+    norm = normalize_email_address(cleaned)
+    if "@" not in norm:
+        return False
+    _, domain = norm.rsplit("@", 1)
+    if domain == "gmail.com":
+        candidates = User.objects.filter(
+            Q(email__iendswith="@gmail.com") | Q(email__iendswith="@googlemail.com")
+        ).values_list("email", flat=True)
+    else:
+        candidates = User.objects.filter(email__iendswith=f"@{domain}").values_list("email", flat=True)
+    return any(normalize_email_address(existing) == norm for existing in candidates)
+
+
 class User(AbstractUser):
     invited_by = models.ForeignKey(
         "self",
