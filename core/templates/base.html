@@ -60,28 +60,6 @@
           <img class="px-icon icon-moon" src="{% static 'icons/moon.svg' %}" alt="切换到黑夜模式">
           <img class="px-icon icon-sun" src="{% static 'icons/sun.svg' %}" alt="切换到白天模式">
         </button>
-        {% if user.is_authenticated %}
-          <a class="btn btn-sm" href="{% url 'post_create' %}">+ 发帖</a>
-          <a
-            href="{% url 'notifications' %}"
-            class="nav-notify {% if unread_notifications_count %}has-unread{% endif %}"
-            title="{% if unread_notifications_count %}你有 {{ unread_notifications_count }} 条新回应提醒{% else %}我的回应提醒{% endif %}"
-          >提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
-          <a href="{% url 'profile' user.username %}" style="display:inline-flex;align-items:center;gap:5px;font-size:13.5px;">
-            <img class="px-avatar" src="{{ user.avatar_url }}" alt="">
-            <span>{{ user.username }}</span>
-          </a>
-          {% if user.is_staff %}
-            <a href="/admin/" style="font-size:13px;color:var(--maple);">后台</a>
-          {% endif %}
-          <form class="inline-form" method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button type="submit" class="link-btn" style="font-size:13px;">退出</button>
-          </form>
-        {% else %}
-          <a class="btn btn-ghost btn-sm" href="{% url 'login' %}">登录</a>
-          <a class="btn btn-sm" href="{% url 'knock' %}">敲门入谷</a>
-        {% endif %}
       </div>
     </div>
   </header>
@@ -114,7 +92,7 @@
     </span>
     <span>
       <a href="{% url 'about' %}">关于</a> ·
-      <a href="{% url 'knock' %}">申请入谷</a> ·
+      <a href="{% url 'knock' %}">敲门入谷</a> ·
       <a href="{% url 'rss_feed' %}">RSS</a>
     </span>
   </footer>

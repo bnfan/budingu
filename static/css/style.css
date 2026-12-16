@@ -646,6 +646,25 @@ a:hover { color: var(--maple); }
   gap: 10px;
   margin-bottom: 10px;
 }
+.side-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+.side-logout-btn:hover {
+  opacity: 1;
+  background: var(--maple-bg);
+  border-color: var(--maple-border);
+}
 .side-stats-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -690,8 +709,19 @@ a:hover { color: var(--maple); }
 }
 .stat-cell {
   background: var(--bg);
+  border: 1px solid transparent;
   border-radius: 5px;
   padding: 7px 4px;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+a.stat-cell:hover,
+a.stat-cell.active {
+  background: var(--maple-bg);
+  border-color: var(--maple-border);
+}
+a.stat-cell.active .stat-num,
+a.stat-cell.active .stat-label {
+  color: var(--maple);
 }
 .stat-num {
   display: block;
@@ -758,6 +788,15 @@ a:hover { color: var(--maple); }
 }
 .form-row { margin-bottom: 14px; }
 .form-row label { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 5px; }
+.hp-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
 input[type="text"], input[type="email"], input[type="url"],
 input[type="password"], select, textarea {
   width: 100%;

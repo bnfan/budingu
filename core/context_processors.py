@@ -62,10 +62,12 @@ def site_sidebar(request):
     if request.user.is_authenticated:
         user_counts = {
             "posts": Post.objects.filter(author=request.user, is_draft=False).count(),
+            "comments": Comment.objects.filter(
+                author=request.user, is_folded=False, post__is_draft=False
+            ).count(),
             "bookmarks": Reaction.objects.filter(
                 user=request.user, kind=Reaction.KIND_BOOKMARK
             ).count(),
-            "invites": request.user.invite_quota,
         }
         unread_notifications_count = request.user.unread_notifications_count()
 

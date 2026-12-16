@@ -233,6 +233,43 @@ class CoreModelAndFlowTests(TestCase):
         self.assertTrue(c1.is_folded)
 
     def test_knock_and_invite_registration_flow(self):
+        # Bot filling invisible honeypot field is silently discarded without saving
+        bot_resp = self.client.post(
+            reverse("knock"),
+            {
+                "email": "bot@spam.example",
+                "profile_url": "https://spam.example",
+                "intro": "Buy cheap links now",
+                "website_hp": "https://spam.example",
+            },
+            REMOTE_ADDR="10.0.0.99",
+        )
+        self.assertEqual(bot_resp.status_code, 200)
+        self.assertEqual(KnockRequest.objects.count(), 0)
+
+        # Intro length validation: < 15 chars or > 200 chars rejected
+        short_knock = self.client.post(
+            reverse("knock"),
+            {
+                "email": "short@example.com",
+                "profile_url": "",
+                "intro": "求一个邀请码",
+            },
+            REMOTE_ADDR="10.0.0.5",
+        )
+        self.assertContains(short_knock, "至少写满 15 个字")
+        long_knock = self.client.post(
+            reverse("knock"),
+            {
+                "email": "long@example.com",
+                "profile_url": "",
+                "intro": "折" * 201,
+            },
+            REMOTE_ADDR="10.0.0.5",
+        )
+        self.assertEqual(long_knock.status_code, 200)
+        self.assertEqual(KnockRequest.objects.count(), 0)
+
         # Knock submission + 30-day duplicate email cooldown (including +alias & Gmail dots) + IP limit
         knock_resp = self.client.post(
             reverse("knock"),
@@ -251,7 +288,7 @@ class CoreModelAndFlowTests(TestCase):
             {
                 "email": "newdev+spam@gmail.com",
                 "profile_url": "",
-                "intro": "别名绕过测试。",
+                "intro": "这是一条超过十五个字的邮箱别名绕过测试自我介绍。",
             },
             REMOTE_ADDR="10.0.0.2",
         )
@@ -264,7 +301,7 @@ class CoreModelAndFlowTests(TestCase):
             {
                 "email": "second@example.com",
                 "profile_url": "https://github.com/second",
-                "intro": "第二个申请。",
+                "intro": "这是来自同一网络的第二个认真敲门入谷自我介绍。",
             },
             REMOTE_ADDR="10.0.0.1",
         )
@@ -274,7 +311,7 @@ class CoreModelAndFlowTests(TestCase):
             {
                 "email": "third@example.com",
                 "profile_url": "https://github.com/third",
-                "intro": "同 IP 第三次申请。",
+                "intro": "这是来自同一网络的第三次测试敲门入谷自我介绍。",
             },
             REMOTE_ADDR="10.0.0.1",
         )
@@ -326,37 +363,23 @@ class CoreModelAndFlowTests(TestCase):
         fresh_invite = InviteCode.objects.filter(created_by=self.alice).order_by("-created_at").first()
         self.assertTrue(fresh_invite.is_valid)
 
-        # Registration requires a meaningful working_on (4..30 chars)
+        # Minimal registration requires email for password recovery
         self.client.logout()
         bad_reg = self.client.post(
             reverse("register"),
             {
                 "invite_code": fresh_invite.code,
                 "username": "charlie",
-                "email": "charlie@example.com",
+                "email": "",
                 "password1": "VeryStrongPass!2026",
                 "password2": "VeryStrongPass!2026",
-                "working_on": "hi",
             },
         )
         self.assertEqual(bad_reg.status_code, 200)
-        self.assertContains(bad_reg, "至少写满 4 个字")
-        long_reg = self.client.post(
-            reverse("register"),
-            {
-                "invite_code": fresh_invite.code,
-                "username": "charlie",
-                "email": "charlie@example.com",
-                "password1": "VeryStrongPass!2026",
-                "password2": "VeryStrongPass!2026",
-                "working_on": "折" * 31,
-            },
-        )
-        self.assertEqual(long_reg.status_code, 200)
-        self.assertContains(long_reg, "30 个字以内")
+        self.assertContains(bad_reg, "找回密码")
         self.assertFalse(User.objects.filter(username="charlie").exists())
 
-        # New user registers with fresh invite code -> inviter's quota drops to 0
+        # New user registers with fresh invite code -> inviter's quota drops to 0, auto pixel avatar created
         reg_resp = self.client.post(
             reverse("register"),
             {
@@ -365,12 +388,17 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "charlie@example.com",
                 "password1": "VeryStrongPass!2026",
                 "password2": "VeryStrongPass!2026",
-                "avatar_config": '{"bg":"sky","skin":"cat","hair":"bald","hair_color":"ink","eyes":"happy","mouth":"cat","shirt":"forest","accessory":"maple_clip"}',
-                "working_on": "折腾 HTMX",
             },
         )
         self.assertRedirects(reg_resp, reverse("home"))
         charlie = User.objects.get(username="charlie")
+        self.assertTrue(charlie.avatar_config)
+
+        # Profile edit enforces working_on length (4..30 chars)
+        short_prof = self.client.post(reverse("profile_edit"), {"working_on": "hi"})
+        self.assertContains(short_prof, "至少写满 4 个字")
+        long_prof = self.client.post(reverse("profile_edit"), {"working_on": "折" * 31})
+        self.assertContains(long_prof, "30 个字以内")
         self.assertEqual(charlie.invited_by_id, self.alice.pk)
         self.assertEqual(charlie.member_type_label, "布丁新客")
         fresh_invite.refresh_from_db()
@@ -425,7 +453,6 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "knocker_dev@example.com",
                 "password1": "VeryStrongPass!2026",
                 "password2": "VeryStrongPass!2026",
-                "working_on": "做独立 AI 工具",
             },
         )
         self.assertRedirects(knock_reg, reverse("home"))
@@ -439,7 +466,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertNotContains(knocker_prof, "入谷方式")
         tree_resp = self.client.get(reverse("invite_tree"))
         self.assertContains(tree_resp, "knocker_dev")
-        self.assertNotContains(tree_resp, "敲门入谷")
+        root_usernames = [node["user"].username for node in tree_resp.context["tree_roots"]]
+        self.assertNotIn("knocker_dev", root_usernames)
 
     def test_fetch_radar_seed_demo_is_idempotent(self):
         call_command("fetch_radar", seed_demo=True)
@@ -1333,3 +1361,28 @@ class CoreModelAndFlowTests(TestCase):
         home_resp = self.client.get(reverse("home"))
         self.assertContains(home_resp, 'type="application/rss+xml"')
         self.assertContains(home_resp, reverse("rss_feed"))
+
+    def test_own_vs_other_profile_posts_and_comments_layout(self):
+        self.client.force_login(self.alice)
+        # Viewing own posts/comments/bookmarks: unified layout WITH right sidebar and 回到首页
+        for url, title in (
+            (reverse("profile_posts", args=[self.alice.username]), "我的发帖"),
+            (reverse("profile_comments", args=[self.alice.username]), "我的回应"),
+            (reverse("bookmarks"), "我的收藏"),
+        ):
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, title)
+            self.assertContains(resp, 'class="side-col"')
+            self.assertContains(resp, "回到首页")
+            self.assertNotContains(resp, "返回资料卡")
+
+        # Viewing another member's posts/comments: centered layout WITHOUT right sidebar, WITH 返回资料卡
+        for url in (
+            reverse("profile_posts", args=[self.bob.username]),
+            reverse("profile_comments", args=[self.bob.username]),
+        ):
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, "返回资料卡")
+            self.assertNotContains(resp, 'class="side-col"')

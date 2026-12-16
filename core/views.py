@@ -1,5 +1,4 @@
 from datetime import timedelta
-import json
 
 from django.conf import settings
 from django.contrib import messages
@@ -14,7 +13,6 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from .avatar import (
-    DEFAULT_AVATAR_CONFIG,
     get_avatar_editor_spec,
     normalize_avatar_config,
     render_avatar_svg,
@@ -585,42 +583,47 @@ def knock_request(request):
     submitted = False
     if request.method == "POST":
         if not knock_open:
-            messages.error(request, "当前敲门申请通道暂时关闭，仅开放老谷民邀请入谷。")
+            messages.error(request, "当前敲门入谷通道暂时关闭，仅开放老谷民邀请入谷。")
             return redirect("knock")
-        form = KnockRequestForm(request.POST)
-        if form.is_valid():
-            email = form.cleaned_data["email"].strip()
-            norm_email = normalize_email_address(email)
-            client_ip = _get_client_ip(request)
-            now = timezone.now()
-            since = now - timedelta(days=cooldown_days)
-            if KnockRequest.objects.filter(
-                Q(normalized_email=norm_email) | Q(email__iexact=email),
-                created_at__gte=since,
-            ).exists():
-                form.add_error(
-                    "email",
-                    f"该邮箱在最近 {cooldown_days} 天内已提交过敲门申请，请勿重复提交，耐心等待审核。",
-                )
-            elif (
-                client_ip
-                and KnockRequest.objects.filter(
-                    submit_ip=client_ip,
-                    created_at__gte=now - timedelta(hours=24),
-                ).count()
-                >= ip_daily_limit
-            ):
-                form.add_error(
-                    None,
-                    "当前网络在 24 小时内提交申请次数过多，请明天再试。",
-                )
-            else:
-                knock = form.save(commit=False)
-                knock.normalized_email = norm_email
-                knock.submit_ip = client_ip
-                knock.save()
-                submitted = True
-                form = KnockRequestForm()
+        if (request.POST.get("website_hp") or "").strip():
+            # Invisible honeypot triggered by a bot: silently discard without saving.
+            submitted = True
+            form = KnockRequestForm()
+        else:
+            form = KnockRequestForm(request.POST)
+            if form.is_valid():
+                email = form.cleaned_data["email"].strip()
+                norm_email = normalize_email_address(email)
+                client_ip = _get_client_ip(request)
+                now = timezone.now()
+                since = now - timedelta(days=cooldown_days)
+                if KnockRequest.objects.filter(
+                    Q(normalized_email=norm_email) | Q(email__iexact=email),
+                    created_at__gte=since,
+                ).exists():
+                    form.add_error(
+                        "email",
+                        f"该邮箱在最近 {cooldown_days} 天内已提交过敲门入谷申请，请勿重复提交，耐心等待审核。",
+                    )
+                elif (
+                    client_ip
+                    and KnockRequest.objects.filter(
+                        submit_ip=client_ip,
+                        created_at__gte=now - timedelta(hours=24),
+                    ).count()
+                    >= ip_daily_limit
+                ):
+                    form.add_error(
+                        None,
+                        "当前网络在 24 小时内提交申请次数过多，请明天再试。",
+                    )
+                else:
+                    knock = form.save(commit=False)
+                    knock.normalized_email = norm_email
+                    knock.submit_ip = client_ip
+                    knock.save()
+                    submitted = True
+                    form = KnockRequestForm()
     else:
         form = KnockRequestForm()
     return render(
@@ -687,20 +690,12 @@ def register(request):
                     messages.success(request, f"欢迎入谷，{user.username}！")
                     return redirect("home")
     else:
-        initial["avatar_config"] = json.dumps(DEFAULT_AVATAR_CONFIG, ensure_ascii=False)
         form = InviteRegisterForm(initial=initial)
 
-    avatar_initial = normalize_avatar_config(
-        request.POST.get("avatar_config") if request.method == "POST" else DEFAULT_AVATAR_CONFIG
-    )
     return render(
         request,
         "core/register.html",
-        {
-            "form": form,
-            "avatar_spec": get_avatar_editor_spec(),
-            "avatar_initial": avatar_initial,
-        },
+        {"form": form},
     )
 
 
@@ -753,12 +748,15 @@ def profile_posts(request, username: str):
     paginator = Paginator(qs, 30)
     page_obj = paginator.get_page(request.GET.get("page"))
     _attach_user_reactions(page_obj.object_list, request.user)
+    is_own_profile = request.user.is_authenticated and request.user.pk == member.pk
     return render(
         request,
         "core/profile_posts.html",
         {
             "member": member,
             "page_obj": page_obj,
+            "is_own_profile": is_own_profile,
+            "feed": "my_posts" if is_own_profile else "",
         },
     )
 
@@ -773,12 +771,15 @@ def profile_comments(request, username: str):
     paginator = Paginator(qs, 30)
     page_obj = paginator.get_page(request.GET.get("page"))
     page_obj.object_list = _attach_user_comment_thanks(page_obj.object_list, request.user)
+    is_own_profile = request.user.is_authenticated and request.user.pk == member.pk
     return render(
         request,
         "core/profile_comments.html",
         {
             "member": member,
             "page_obj": page_obj,
+            "is_own_profile": is_own_profile,
+            "feed": "my_comments" if is_own_profile else "",
         },
     )
 

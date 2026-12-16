@@ -7,7 +7,7 @@
 <div class="box">
   <h2 style="margin-top:0;">凭邀请码入谷</h2>
   <p class="help" style="margin-bottom: 16px;">
-    还没有邀请码？可以先提交一份 <a href="{% url 'knock' %}"><u>敲门申请</u></a>。
+    还没有邀请码？可以先去 <a href="{% url 'knock' %}"><u>敲门入谷</u></a>。
   </p>
 
   <form method="post">
@@ -19,12 +19,12 @@
       {{ form.invite_code.errors }}
     </div>
     <div class="form-row">
-      <label for="{{ form.username.id_for_label }}">用户名</label>
+      <label for="{{ form.username.id_for_label }}">用户 ID（你的登录凭证）</label>
       {{ form.username }}
       {{ form.username.errors }}
     </div>
     <div class="form-row">
-      <label for="{{ form.email.id_for_label }}">邮箱</label>
+      <label for="{{ form.email.id_for_label }}">邮箱（用于找回密码）</label>
       {{ form.email }}
       {{ form.email.errors }}
     </div>
@@ -37,22 +37,6 @@
       <label for="{{ form.password2.id_for_label }}">确认密码</label>
       {{ form.password2 }}
       {{ form.password2.errors }}
-    </div>
-    <div class="form-row">
-      <label>我的头像</label>
-      {{ form.avatar_config }}
-      {% include "partials/avatar_editor.html" %}
-      {{ form.avatar_config.errors }}
-    </div>
-    <div class="form-row">
-      <label for="{{ form.working_on.id_for_label }}">最近在折腾（必填，4–30 字）</label>
-      {{ form.working_on }}
-      {{ form.working_on.errors }}
-    </div>
-    <div class="form-row">
-      <label for="{{ form.website_url.id_for_label }}">个人主页（选填）</label>
-      {{ form.website_url }}
-      {{ form.website_url.errors }}
     </div>
     <button type="submit" class="btn">完成注册</button>
   </form>

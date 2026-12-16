@@ -7,7 +7,7 @@
       <a href="{% url 'profile' user.username %}" class="author-token">
         <img src="{{ user.avatar_url }}" alt="{{ user.username }}">
       </a>
-      <div style="min-width:0;">
+      <div style="min-width:0;flex:1;">
         <div style="font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;">
           <a href="{% url 'profile' user.username %}">{{ user.username }}</a>
         </div>
@@ -15,20 +15,26 @@
           {{ user.working_on|default:"去个人资料写一句正在折腾的事" }}
         </div>
       </div>
+      <form class="inline-form" method="post" action="{% url 'logout' %}" style="margin-left:auto;flex-shrink:0;">
+        {% csrf_token %}
+        <button type="submit" class="side-logout-btn" title="退出登录" aria-label="退出登录">
+          <img class="px-icon" src="{% static 'icons/door-exit.svg' %}" alt="退出登录">
+        </button>
+      </form>
     </div>
 
     <div class="side-stats-grid">
-      <a class="stat-cell" href="{% url 'profile' user.username %}">
+      <a class="stat-cell {% if feed == 'my_posts' %}active{% endif %}" href="{% url 'profile_posts' user.username %}">
         <span class="stat-num">{{ sidebar_user_counts.posts }}</span>
         <span class="stat-label">发帖</span>
       </a>
-      <a class="stat-cell" href="{% url 'bookmarks' %}">
+      <a class="stat-cell {% if feed == 'my_comments' %}active{% endif %}" href="{% url 'profile_comments' user.username %}">
+        <span class="stat-num">{{ sidebar_user_counts.comments }}</span>
+        <span class="stat-label">回应</span>
+      </a>
+      <a class="stat-cell {% if feed == 'bookmarks' %}active{% endif %}" href="{% url 'bookmarks' %}">
         <span class="stat-num">{{ sidebar_user_counts.bookmarks }}</span>
         <span class="stat-label">收藏</span>
-      </a>
-      <a class="stat-cell" href="{% url 'invites' %}">
-        <span class="stat-num">{{ sidebar_user_counts.invites }}</span>
-        <span class="stat-label">邀请额度</span>
       </a>
     </div>
 
@@ -40,7 +46,7 @@
     {% endif %}
 
     <div class="side-links">
-      <a href="{% url 'notifications' %}"{% if unread_notifications_count %} style="color:var(--maple);font-weight:600;"{% endif %}>提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
+      <a href="{% url 'notifications' %}" class="nav-notify {% if unread_notifications_count %}has-unread{% endif %}">提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
       <a href="{% url 'profile_edit' %}">编辑资料</a>
       <a href="{% url 'invites' %}">发放邀请码</a>
       {% if user.is_staff %}

@@ -86,10 +86,21 @@ class KnockRequestForm(forms.ModelForm):
             "intro": forms.Textarea(
                 attrs={
                     "rows": 4,
-                    "placeholder": "不用写简历。聊聊你最近亲手做过的小东西、顺手的 AI 工具，或一个想找真人讨论的问题。",
+                    "maxlength": 200,
+                    "placeholder": "不用贴简历。聊聊你最近亲手做过的小东西、顺手的 AI 工具，或一个想找真人讨论的问题。",
                 }
             ),
         }
+
+    def clean_intro(self):
+        value = (self.cleaned_data.get("intro") or "").strip()
+        if len(value) < 15:
+            raise forms.ValidationError(
+                f"请至少写满 15 个字，简单介绍一下你最近在折腾什么吧（当前 {len(value)} 字）。"
+            )
+        if len(value) > 200:
+            raise forms.ValidationError(f"请精简到 200 个字以内（当前 {len(value)} 字）。")
+        return value
 
 
 class InviteRegisterForm(UserCreationForm):
@@ -98,40 +109,16 @@ class InviteRegisterForm(UserCreationForm):
         label="邀请码",
         widget=forms.TextInput(attrs={"placeholder": "例如 BDG-XXXX-XXXX"}),
     )
-    avatar_config = forms.CharField(
-        required=False,
-        widget=forms.HiddenInput(),
-    )
-    working_on = forms.CharField(
-        max_length=30,
+    email = forms.EmailField(
         required=True,
-        label="最近在折腾（必填，4–30 字）",
-        widget=forms.TextInput(attrs={"maxlength": 30, "placeholder": "例如：用 AI 做一个极简记账工具"}),
-        error_messages={
-            "required": "请用一句话写下你最近在折腾什么（4–30 字）。",
-            "max_length": "请精简到 30 个字以内。",
-        },
-    )
-    website_url = forms.URLField(
-        required=False,
-        label="个人主页（选填）",
-        widget=forms.URLInput(attrs={"placeholder": "GitHub、个人博客、X 或作品主页，例如 https://..."}),
+        label="邮箱（用于找回密码）",
+        widget=forms.EmailInput(attrs={"placeholder": "用于找回密码"}),
+        error_messages={"required": "请填写常用邮箱，用于找回密码。"},
     )
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ("username", "email", "avatar_config", "working_on", "website_url")
-
-    def clean_avatar_config(self):
-        raw = self.cleaned_data.get("avatar_config")
-        username = (self.cleaned_data.get("username") or "").strip()
-        return normalize_avatar_config(raw, seed=username)
-
-    def clean_working_on(self):
-        value = (self.cleaned_data.get("working_on") or "").strip()
-        if len(value) < 4:
-            raise forms.ValidationError("请至少写满 4 个字，让大家知道你最近在折腾什么。")
-        return value
+        fields = ("username", "email")
 
     def clean_invite_code(self):
         raw_code = self.cleaned_data["invite_code"].strip().upper()

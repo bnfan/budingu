@@ -1,50 +1,107 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{{ member.username }} 发布的帖子 · 布丁谷{% endblock %}
+{% block title %}{% if is_own_profile %}我的发帖{% else %}{{ member.username }} 发布的帖子{% endif %} · 布丁谷{% endblock %}
 
 {% block page_layout %}
-<div class="profile-center" style="max-width:760px;">
-  <div class="card">
-    <div class="card-head">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <img class="px-avatar" src="{{ member.avatar_url }}" alt="">
-        <strong style="font-size:15px;">{{ member.username }} 发布的帖子</strong>
+{% if is_own_profile %}
+  <div class="layout">
+    <section class="main-col">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <strong style="font-size:15.5px;">我的发帖</strong>
+            <span class="help" style="margin-left:6px;">你公开发布过的全部帖子</span>
+          </div>
+          <a class="btn btn-ghost btn-sm" href="{% url 'home' %}">回到首页</a>
+        </div>
+
+        {% if page_obj.object_list %}
+          <ul class="post-list">
+            {% for post in page_obj %}
+              <li class="post-row">
+                <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}">
+                  <img src="{{ post.author.avatar_url }}" alt="{{ post.author.username }}">
+                </a>
+
+                <div class="post-main">
+                  <div class="post-title-line">
+                    <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
+                    {% if post.url %}<span class="post-domain">({{ post.domain }})</span>{% endif %}
+                  </div>
+                  <div class="post-meta">
+                    <a href="{% url 'profile' post.author.username %}">{{ post.author.username }}</a>
+                    <span class="meta-dot">·</span>
+                    <span>{{ post.created_at|timesince }}前</span>
+                    <span class="meta-dot">·</span>
+                    <a href="{% url 'post_detail' post.pk %}#comments">{% if post.visible_comment_count %}{{ post.visible_comment_count }} 条回应{% else %}讨论{% endif %}</a>
+                  </div>
+                </div>
+
+                {% include "partials/feed_tea_btn.html" with post=post %}
+              </li>
+            {% endfor %}
+          </ul>
+
+          <nav class="pager">
+            <div>{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">&larr; 上一页</a>{% endif %}</div>
+            <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
+            <div>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">下一页 &rarr;</a>{% endif %}</div>
+          </nav>
+        {% else %}
+          <div class="card-pad">
+            <p class="help" style="margin:0;">你还没有公开发布过帖子。</p>
+          </div>
+        {% endif %}
       </div>
-      <a class="btn btn-ghost btn-sm" href="{% url 'profile' member.username %}">&larr; 返回资料卡</a>
-    </div>
-
-    {% if page_obj.object_list %}
-      <ul class="post-list">
-        {% for post in page_obj %}
-          <li class="post-row">
-            <div class="post-main">
-              <div class="post-title-line">
-                <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
-                {% if post.url %}<span class="post-domain">({{ post.domain }})</span>{% endif %}
-              </div>
-              <div class="post-meta">
-                <span>{{ post.created_at|date:"Y-m-d" }}</span>
-                <span class="meta-dot">·</span>
-                <a href="{% url 'post_detail' post.pk %}#comments">{% if post.visible_comment_count %}{{ post.visible_comment_count }} 条回应{% else %}讨论{% endif %}</a>
-              </div>
-            </div>
-
-            {% include "partials/feed_tea_btn.html" with post=post %}
-          </li>
-        {% endfor %}
-      </ul>
-
-      <nav class="pager">
-        <div>{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">&larr; 上一页</a>{% endif %}</div>
-        <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
-        <div>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">下一页 &rarr;</a>{% endif %}</div>
-      </nav>
-    {% else %}
-      <div class="card-pad">
-        <p class="help" style="margin:0;">暂无公开发布的帖子。</p>
-      </div>
-    {% endif %}
+    </section>
+    <aside class="side-col">
+      {% include "partials/sidebar.html" %}
+    </aside>
   </div>
-</div>
+{% else %}
+  <div class="profile-center" style="max-width:760px;">
+    <div class="card">
+      <div class="card-head">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img class="px-avatar" src="{{ member.avatar_url }}" alt="">
+          <strong style="font-size:15px;">{{ member.username }} 发布的帖子</strong>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="{% url 'profile' member.username %}">&larr; 返回资料卡</a>
+      </div>
+
+      {% if page_obj.object_list %}
+        <ul class="post-list">
+          {% for post in page_obj %}
+            <li class="post-row">
+              <div class="post-main">
+                <div class="post-title-line">
+                  <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
+                  {% if post.url %}<span class="post-domain">({{ post.domain }})</span>{% endif %}
+                </div>
+                <div class="post-meta">
+                  <span>{{ post.created_at|date:"Y-m-d" }}</span>
+                  <span class="meta-dot">·</span>
+                  <a href="{% url 'post_detail' post.pk %}#comments">{% if post.visible_comment_count %}{{ post.visible_comment_count }} 条回应{% else %}讨论{% endif %}</a>
+                </div>
+              </div>
+
+              {% include "partials/feed_tea_btn.html" with post=post %}
+            </li>
+          {% endfor %}
+        </ul>
+
+        <nav class="pager">
+          <div>{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">&larr; 上一页</a>{% endif %}</div>
+          <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
+          <div>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">下一页 &rarr;</a>{% endif %}</div>
+        </nav>
+      {% else %}
+        <div class="card-pad">
+          <p class="help" style="margin:0;">暂无公开发布的帖子。</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
 {% endblock %}

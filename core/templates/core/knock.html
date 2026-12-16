@@ -4,9 +4,9 @@
 
 {% block content %}
 <div class="box">
-  <h2 style="margin-top:0;">敲门申请</h2>
+  <h2 style="margin-top:0;">敲门入谷</h2>
   <p class="help" style="margin-bottom: 16px;">
-    没有老成员邀请码也没关系。用三句以内聊聊你在折腾什么（也可以附上个人公开信息），审核通过后会向你的邮箱发放邀请码。
+    没有邀请码也没关系。用三句以内聊聊你在折腾什么（最好附上个人公开信息链接），守谷人（管理员）会认真阅读你的个人介绍和信息，通过后会向你的邮箱发放邀请码。
   </p>
 
   {% if not knock_open %}
@@ -17,27 +17,31 @@
   {% else %}
     {% if submitted %}
       <div style="padding: 12px; background: var(--green-bg); border: 1px solid var(--green-border); border-radius: 5px; margin-bottom: 14px;">
-        已收到你的敲门申请！请留意邮箱，收到邀请码后可前往 <a href="{% url 'register' %}"><u>邀请码注册</u></a>。
+        已收到你的敲门入谷申请！请留意邮箱，收到邀请码后可前往 <a href="{% url 'register' %}"><u>邀请码注册</u></a>。
       </div>
     {% endif %}
 
     <form method="post">
       {% csrf_token %}
+      <div class="hp-field" aria-hidden="true">
+        <label for="id_website_hp">Leave this field empty</label>
+        <input type="text" id="id_website_hp" name="website_hp" value="" tabindex="-1" autocomplete="off">
+      </div>
       {{ form.non_field_errors }}
       <div class="form-row">
-        <label for="{{ form.email.id_for_label }}">联系邮箱</label>
+        <label for="{{ form.email.id_for_label }}">联系邮箱（必填）</label>
         {{ form.email }}
         {{ form.email.errors }}
+      </div>
+      <div class="form-row">
+        <label for="{{ form.intro.id_for_label }}">三句以内自我介绍（必填，15–200 字）</label>
+        {{ form.intro }}
+        {{ form.intro.errors }}
       </div>
       <div class="form-row">
         <label for="{{ form.profile_url.id_for_label }}">个人公开信息（可选）</label>
         {{ form.profile_url }}
         {{ form.profile_url.errors }}
-      </div>
-      <div class="form-row">
-        <label for="{{ form.intro.id_for_label }}">三句以内自我介绍（必填）</label>
-        {{ form.intro }}
-        {{ form.intro.errors }}
       </div>
       <button type="submit" class="btn">轻敲谷门</button>
     </form>
