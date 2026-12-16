@@ -123,7 +123,7 @@ LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
 # Community rhythm, trust ladder (L0-L3), sandbox & invite economy settings
-NEW_MEMBER_SILENT_HOURS = int(os.environ.get("NEW_MEMBER_SILENT_HOURS", "24"))
+NEW_MEMBER_SILENT_HOURS = int(os.environ.get("NEW_MEMBER_SILENT_HOURS", "0"))
 SANDBOX_RETENTION_HOURS = int(os.environ.get("SANDBOX_RETENTION_HOURS", "24"))
 MAPLE_SEASON = os.environ.get("MAPLE_SEASON", "").strip().lower()
 POST_MIN_BODY_CHARS = int(os.environ.get("POST_MIN_BODY_CHARS", "30"))

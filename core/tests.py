@@ -439,7 +439,7 @@ class CoreModelAndFlowTests(TestCase):
         long_prof = self.client.post(reverse("profile_edit"), {"working_on": "折" * 31})
         self.assertContains(long_prof, "30 个字以内")
         self.assertEqual(charlie.invited_by_id, self.alice.pk)
-        self.assertEqual(charlie.member_type_label, "布丁新客")
+        self.assertEqual(charlie.member_type_label, "布丁小农")
         fresh_invite.refresh_from_db()
         self.assertFalse(fresh_invite.is_valid)
         self.assertEqual(fresh_invite.used_by_id, charlie.pk)
@@ -564,6 +564,12 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(resp, "(热茶数 + 1) ÷ (发布小时数 + 2)")
         self.assertContains(resp, "种一棵树最好的机会是十年前，其次是现在。")
         self.assertContains(resp, "谢谢你看到这里。欢迎来布丁谷，种下一棵树！")
+        self.assertContains(resp, "冷启动期暂不设静默期")
+        self.assertNotContains(resp, "L0 布丁新客")
+
+        with override_settings(NEW_MEMBER_SILENT_HOURS=24):
+            resp_silent = self.client.get(reverse("about"))
+            self.assertContains(resp_silent, "L0 布丁新客")
 
     def test_invite_tree_and_member_numbers(self):
         resp = self.client.get(reverse("invite_tree"))
@@ -595,6 +601,7 @@ class CoreModelAndFlowTests(TestCase):
         comments_resp = self.client.get(reverse("profile_comments", args=[self.alice.username]))
         self.assertEqual(comments_resp.status_code, 200)
 
+    @override_settings(NEW_MEMBER_SILENT_HOURS=24)
     def test_new_member_silent_period_and_sandbox_lifecycle(self):
         newbie = User.objects.create_user(
             username="newbie",
@@ -1087,20 +1094,21 @@ class CoreModelAndFlowTests(TestCase):
             self.assertContains(resp, "登录后给这条回复送一杯热茶")
             self.assertNotContains(resp, "仅你自己可见")
 
-        # 2. L0 user in silent period: sees muted static teacup without count, POST forbidden
+        # 2. L0 user in silent period (when NEW_MEMBER_SILENT_HOURS=24): muted static teacup without count, POST forbidden
         newbie = User.objects.create_user(
             username="l0_reader",
             password="strong-password-123",
             date_joined=timezone.now(),
         )
         self.client.force_login(newbie)
-        resp_l0 = self.client.get(reverse("recent_comments"))
-        self.assertContains(resp_l0, "布丁新客 24 小时静默期内暂不能送热茶")
-        self.assertNotContains(resp_l0, f'hx-post="{reverse("toggle_comment_thank", args=[comment.pk])}"')
-        self.assertEqual(
-            self.client.post(reverse("toggle_comment_thank", args=[comment.pk]), HTTP_HX_REQUEST="true").status_code,
-            403,
-        )
+        with override_settings(NEW_MEMBER_SILENT_HOURS=24):
+            resp_l0 = self.client.get(reverse("recent_comments"))
+            self.assertContains(resp_l0, "布丁新客 24 小时静默期内暂不能送热茶")
+            self.assertNotContains(resp_l0, f'hx-post="{reverse("toggle_comment_thank", args=[comment.pk])}"')
+            self.assertEqual(
+                self.client.post(reverse("toggle_comment_thank", args=[comment.pk]), HTTP_HX_REQUEST="true").status_code,
+                403,
+            )
 
         # 3. Logged-in non-author (alice): sees HTMX teacup button on /comments/ and /p/<pk>/, NO numeric count
         self.client.force_login(self.alice)
