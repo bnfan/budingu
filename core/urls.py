@@ -32,9 +32,11 @@ urlpatterns = [
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     # Profile & invites
     path("u/<str:username>/", views.profile, name="profile"),
+    path("u/<str:username>/avatar.svg", views.user_avatar, name="user_avatar"),
     path("u/<str:username>/posts/", views.profile_posts, name="profile_posts"),
     path("u/<str:username>/comments/", views.profile_comments, name="profile_comments"),
     path("settings/profile/", views.profile_edit, name="profile_edit"),
+    path("settings/avatar/", views.profile_avatar_update, name="profile_avatar_update"),
     path("invites/", views.invites, name="invites"),
     path("invites/<int:pk>/revoke/", views.revoke_invite, name="invite_revoke"),
     path("tree/", views.invite_tree, name="invite_tree"),

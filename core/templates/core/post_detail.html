@@ -17,7 +17,7 @@
 
     <div class="post-meta">
       <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}">
-        <img src="{% static post.author.pixel_icon_path %}" alt="{{ post.author.username }}">
+        <img src="{{ post.author.avatar_url }}" alt="{{ post.author.username }}">
       </a>
       <a href="{% url 'profile' post.author.username %}"><strong>{{ post.author.username }}</strong></a>
       {% if post.author.working_on %}

@@ -67,7 +67,7 @@
             title="{% if unread_notifications_count %}你有 {{ unread_notifications_count }} 条新回应提醒{% else %}我的回应提醒{% endif %}"
           >提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
           <a href="{% url 'profile' user.username %}" style="display:inline-flex;align-items:center;gap:5px;font-size:13.5px;">
-            <img class="px-icon" src="{% static user.pixel_icon_path %}" alt="">
+            <img class="px-avatar" src="{{ user.avatar_url }}" alt="">
             <span>{{ user.username }}</span>
           </a>
           {% if user.is_staff %}

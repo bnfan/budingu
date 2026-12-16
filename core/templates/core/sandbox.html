@@ -66,7 +66,7 @@
         <li class="sandbox-note">
           <div class="media-row">
             <a class="author-token feed-avatar" href="{% url 'profile' note.author.username %}" title="{{ note.author.username }}">
-              <img src="{% static note.author.pixel_icon_path %}" alt="{{ note.author.username }}">
+              <img src="{{ note.author.avatar_url }}" alt="{{ note.author.username }}">
             </a>
 
             <div class="media-body">

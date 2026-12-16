@@ -5,20 +5,13 @@
 
 {% block content %}
 <div class="box">
-  <h2 style="margin-top:0;">编辑个人信物与近况</h2>
+  <h2 style="margin-top:0;">编辑个人资料</h2>
   <form method="post">
     {% csrf_token %}
     <div class="form-row">
-      <label for="{{ form.pixel_icon.id_for_label }}">16×16 像素信物</label>
-      {{ form.pixel_icon }}
-      <div class="icon-picker">
-        {% for key, label in pixel_icons %}
-          <span class="icon-chip">
-            <img class="px-icon" src="{% static 'icons/'|add:key|add:'.svg' %}" alt="{{ label }}">
-            {{ label }}
-          </span>
-        {% endfor %}
-      </div>
+      <label>我的头像</label>
+      {{ form.avatar_config }}
+      {% include "partials/avatar_editor.html" with avatar_instant_save=True %}
     </div>
     <div class="form-row">
       <label for="{{ form.working_on.id_for_label }}">最近在折腾（必填，4–30 字）</label>

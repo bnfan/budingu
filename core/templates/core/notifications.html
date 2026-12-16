@@ -19,7 +19,7 @@
         <li class="sandbox-note {% if comment.is_unread %}notify-unread{% endif %}">
           <div class="media-row">
             <a class="author-token feed-avatar" href="{% url 'profile' comment.author.username %}" title="{{ comment.author.username }}">
-              <img src="{% static comment.author.pixel_icon_path %}" alt="{{ comment.author.username }}">
+              <img src="{{ comment.author.avatar_url }}" alt="{{ comment.author.username }}">
             </a>
 
             <div class="media-body">

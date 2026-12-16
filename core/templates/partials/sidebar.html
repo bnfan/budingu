@@ -5,7 +5,7 @@
   {% if user.is_authenticated %}
     <div class="side-user-head">
       <a href="{% url 'profile' user.username %}" class="author-token">
-        <img src="{% static user.pixel_icon_path %}" alt="{{ user.username }}">
+        <img src="{{ user.avatar_url }}" alt="{{ user.username }}">
       </a>
       <div style="min-width:0;">
         <div style="font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;">
@@ -125,7 +125,7 @@
     <div class="member-chips">
       {% for m in sidebar_recent_members %}
         <a class="member-chip" href="{% url 'profile' m.username %}">
-          <img class="px-icon" src="{% static m.pixel_icon_path %}" alt="">
+          <img class="px-avatar" src="{{ m.avatar_url }}" alt="">
           <span>{{ m.username }}</span>
         </a>
       {% endfor %}

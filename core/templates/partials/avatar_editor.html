@@ -1,0 +1,298 @@
+<div class="avatar-studio" id="avatar-studio">
+  <div class="avatar-summary">
+    <div class="avatar-stage" id="avatar-stage-lg" aria-label="我的像素头像预览"></div>
+    <div class="avatar-summary-actions">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        id="avatar-toggle-btn"
+        aria-expanded="false"
+        aria-controls="avatar-panel"
+      >定制我的头像</button>
+      <span id="avatar-save-status" class="help" style="margin:0;color:var(--green);" hidden></span>
+    </div>
+  </div>
+
+  <div class="avatar-panel" id="avatar-panel" hidden>
+    <div class="avatar-panel-head">
+      <div class="avatar-mini-row">
+        <div class="avatar-draft-box" id="avatar-stage-draft" title="搭配效果预览 (64×64)"></div>
+        <div class="avatar-mini-box" id="avatar-stage-sm" title="列表实际大小预览 (32×32)"></div>
+        <span class="help" style="margin:0;">搭配预览</span>
+      </div>
+      <div class="avatar-panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="avatar-random-btn">🎲 随机捏一个</button>
+        <button type="button" class="btn btn-sm" id="avatar-apply-btn">确定使用这个</button>
+      </div>
+    </div>
+
+    <div class="avatar-controls" id="avatar-controls">
+      <div class="avatar-group" data-key="bg">
+        <div class="avatar-group-label">底色</div>
+        <div class="avatar-swatch-row"></div>
+      </div>
+      <div class="avatar-group" data-key="skin">
+        <div class="avatar-group-label">肤色 / 造型</div>
+        <div class="avatar-swatch-row"></div>
+      </div>
+      <div class="avatar-group" data-key="hair">
+        <div class="avatar-group-label">发型</div>
+        <div class="avatar-pill-row"></div>
+      </div>
+      <div class="avatar-group" data-key="hair_color">
+        <div class="avatar-group-label">发色</div>
+        <div class="avatar-swatch-row"></div>
+      </div>
+      <div class="avatar-group" data-key="eyes">
+        <div class="avatar-group-label">眼睛 / 眼镜</div>
+        <div class="avatar-pill-row"></div>
+      </div>
+      <div class="avatar-group" data-key="mouth">
+        <div class="avatar-group-label">嘴型 / 胡须</div>
+        <div class="avatar-pill-row"></div>
+      </div>
+      <div class="avatar-group" data-key="shirt">
+        <div class="avatar-group-label">衣服</div>
+        <div class="avatar-swatch-row"></div>
+      </div>
+      <div class="avatar-group" data-key="accessory">
+        <div class="avatar-group-label">头饰 / 配饰</div>
+        <div class="avatar-pill-row"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ avatar_spec|json_script:"avatar-spec-data" }}
+{{ avatar_initial|json_script:"avatar-initial-data" }}
+
+<script>
+(function () {
+  var specEl = document.getElementById("avatar-spec-data");
+  var initEl = document.getElementById("avatar-initial-data");
+  var inputEl = document.getElementById("{{ form.avatar_config.id_for_label }}");
+  if (!specEl || !initEl || !inputEl) return;
+
+  var SPEC = JSON.parse(specEl.textContent);
+  var committed = JSON.parse(initEl.textContent);
+  var draft = Object.assign({}, committed);
+  var stageLg = document.getElementById("avatar-stage-lg");
+  var stageDraft = document.getElementById("avatar-stage-draft");
+  var stageSm = document.getElementById("avatar-stage-sm");
+  var controlsRoot = document.getElementById("avatar-controls");
+
+  function byId(list, id) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return list[0];
+  }
+
+  function buildSvg(cfg) {
+    var bg = byId(SPEC.bg, cfg.bg);
+    var skin = byId(SPEC.skin, cfg.skin);
+    var hair = byId(SPEC.hair, cfg.hair);
+    var hairColor = byId(SPEC.hair_color, cfg.hair_color);
+    var eyes = byId(SPEC.eyes, cfg.eyes);
+    var mouth = byId(SPEC.mouth, cfg.mouth);
+    var shirt = byId(SPEC.shirt, cfg.shirt);
+    var acc = byId(SPEC.accessory, cfg.accessory);
+
+    var palette = {
+      outline: SPEC.outline,
+      skin: skin.skin,
+      skin_dark: skin.skin_dark,
+      skin_blush: skin.skin_blush,
+      hair: hairColor.hair,
+      hair_light: hairColor.hair_light,
+      hair_dark: hairColor.hair_dark,
+      shirt: shirt.shirt,
+      shirt_dark: shirt.shirt_dark,
+      shirt_collar: shirt.shirt_collar
+    };
+
+    var rects = [[0, 0, 16, 16, bg.color]]
+      .concat(hair.back)
+      .concat(SPEC.shirt_rects)
+      .concat(SPEC.head_rects[skin.kind])
+      .concat(eyes.rects)
+      .concat(mouth.rects)
+      .concat(hair.front)
+      .concat(acc.rects);
+
+    var parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">'];
+    for (var i = 0; i < rects.length; i++) {
+      var r = rects[i];
+      var fill = palette[r[4]] || r[4];
+      parts.push('<rect x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" fill="' + fill + '"/>');
+    }
+    parts.push("</svg>");
+    return parts.join("");
+  }
+
+  function syncCommitted() {
+    stageLg.innerHTML = buildSvg(committed);
+    inputEl.value = JSON.stringify(committed);
+  }
+
+  function syncDraft() {
+    var svg = buildSvg(draft);
+    if (stageDraft) stageDraft.innerHTML = svg;
+    stageSm.innerHTML = svg;
+    var buttons = controlsRoot.querySelectorAll("[data-key][data-val]");
+    for (var i = 0; i < buttons.length; i++) {
+      var btn = buttons[i];
+      var active = draft[btn.dataset.key] === btn.dataset.val;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+  }
+
+  function swatchColor(key, item) {
+    if (key === "bg") return item.color;
+    if (key === "skin") return item.swatch;
+    if (key === "hair_color") return item.hair;
+    if (key === "shirt") return item.shirt;
+    return "#ccc";
+  }
+
+  var groups = controlsRoot.querySelectorAll(".avatar-group");
+  for (var g = 0; g < groups.length; g++) {
+    var group = groups[g];
+    var key = group.dataset.key;
+    var items = SPEC[key] || [];
+    var swatchRow = group.querySelector(".avatar-swatch-row");
+    var pillRow = group.querySelector(".avatar-pill-row");
+
+    for (var j = 0; j < items.length; j++) {
+      var item = items[j];
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.key = key;
+      btn.dataset.val = item.id;
+      if (swatchRow) {
+        btn.className = "avatar-swatch";
+        btn.title = item.label;
+        btn.innerHTML = '<span class="avatar-swatch-dot" style="background:' + swatchColor(key, item) + ';"></span><span>' + item.label + "</span>";
+        swatchRow.appendChild(btn);
+      } else if (pillRow) {
+        btn.className = "avatar-pill";
+        btn.textContent = item.label;
+        pillRow.appendChild(btn);
+      }
+    }
+  }
+
+  controlsRoot.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-key][data-val]");
+    if (!btn) return;
+    draft[btn.dataset.key] = btn.dataset.val;
+    if (btn.dataset.key === "skin" && (btn.dataset.val === "cat" || btn.dataset.val === "robot")) {
+      draft.hair = "bald";
+    }
+    syncDraft();
+  });
+
+  var toggleBtn = document.getElementById("avatar-toggle-btn");
+  var panelEl = document.getElementById("avatar-panel");
+  function setPanelOpen(open) {
+    if (!toggleBtn || !panelEl) return;
+    panelEl.hidden = !open;
+    toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    toggleBtn.textContent = open ? "收起定制" : "定制我的头像";
+  }
+  if (toggleBtn && panelEl) {
+    toggleBtn.addEventListener("click", function () {
+      var willOpen = panelEl.hidden;
+      if (willOpen) {
+        draft = Object.assign({}, committed);
+        syncDraft();
+      }
+      setPanelOpen(willOpen);
+    });
+  }
+
+  document.getElementById("avatar-random-btn").addEventListener("click", function () {
+    var keys = ["bg", "skin", "hair", "hair_color", "eyes", "mouth", "shirt", "accessory"];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var opts = SPEC[k];
+      draft[k] = opts[Math.floor(Math.random() * opts.length)].id;
+    }
+    if (draft.skin === "cat" || draft.skin === "robot") {
+      draft.hair = "bald";
+    }
+    syncDraft();
+  });
+
+  var applyBtn = document.getElementById("avatar-apply-btn");
+  var statusEl = document.getElementById("avatar-save-status");
+  var instantSaveUrl = "{% if avatar_instant_save %}{% url 'profile_avatar_update' %}{% endif %}";
+  var currentAvatarPrefix = "{% if avatar_instant_save %}{% url 'user_avatar' user.username %}{% endif %}";
+
+  function showStatus(text, isError) {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.style.color = isError ? "var(--red)" : "var(--green)";
+    statusEl.hidden = false;
+  }
+
+  function updatePageAvatars(newUrl) {
+    if (!currentAvatarPrefix || !newUrl) return;
+    var imgs = document.querySelectorAll("img[src]");
+    for (var i = 0; i < imgs.length; i++) {
+      var src = imgs[i].getAttribute("src") || "";
+      if (src.indexOf(currentAvatarPrefix) === 0) {
+        imgs[i].setAttribute("src", newUrl);
+      }
+    }
+  }
+
+  if (applyBtn) {
+    applyBtn.addEventListener("click", function () {
+      var nextCfg = Object.assign({}, draft);
+      if (!instantSaveUrl) {
+        committed = nextCfg;
+        syncCommitted();
+        setPanelOpen(false);
+        return;
+      }
+
+      var csrfInput = inputEl.form ? inputEl.form.querySelector('input[name="csrfmiddlewaretoken"]') : null;
+      var body = new URLSearchParams();
+      body.set("avatar_config", JSON.stringify(nextCfg));
+      if (csrfInput) body.set("csrfmiddlewaretoken", csrfInput.value);
+
+      applyBtn.disabled = true;
+      applyBtn.textContent = "保存中…";
+      fetch(instantSaveUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        credentials: "same-origin",
+        body: body.toString()
+      })
+        .then(function (resp) {
+          if (!resp.ok) throw new Error("save_failed");
+          return resp.json();
+        })
+        .then(function (data) {
+          committed = data.avatar_config || nextCfg;
+          syncCommitted();
+          updatePageAvatars(data.avatar_url);
+          setPanelOpen(false);
+          showStatus("头像已更新并全站生效", false);
+        })
+        .catch(function () {
+          showStatus("保存失败，请稍后重试", true);
+        })
+        .finally(function () {
+          applyBtn.disabled = false;
+          applyBtn.textContent = "确定使用这个";
+        });
+    });
+  }
+
+  syncCommitted();
+  syncDraft();
+})();
+</script>

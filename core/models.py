@@ -7,20 +7,11 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
+from django.urls import reverse
 from django.utils import timezone
 
+from .avatar import avatar_config_hash, normalize_avatar_config
 from .markdown_utils import render_markdown
-
-PIXEL_ICON_CHOICES = [
-    ("sprout", "嫩芽"),
-    ("coffee", "咖啡"),
-    ("terminal", "终端"),
-    ("cat", "像素猫"),
-    ("lantern", "灯笼"),
-    ("spark", "火花"),
-    ("book", "小书"),
-    ("cloud", "云朵"),
-]
 
 
 def generate_invite_code() -> str:
@@ -67,11 +58,10 @@ class User(AbstractUser):
     last_invite_refill_at = models.DateTimeField(null=True, blank=True, verbose_name="上次保底补码时间")
     invite_revoked = models.BooleanField(default=False, verbose_name="已永久收回邀请权")
     invite_strikes = models.PositiveIntegerField(default=0, verbose_name="受邀人违规累计次数")
-    pixel_icon = models.CharField(
-        max_length=32,
-        choices=PIXEL_ICON_CHOICES,
-        default="sprout",
-        verbose_name="像素信物",
+    avatar_config = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name="16×16 像素头像配置",
     )
     working_on = models.CharField(
         max_length=30,
@@ -96,11 +86,23 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         if self._state.adding and self.is_superuser and self.invite_quota == 0:
             self.invite_quota = getattr(settings, "FOUNDER_DEFAULT_INVITE_QUOTA", 100)
+        if not self.avatar_config:
+            self.avatar_config = normalize_avatar_config(None, seed=self.username or "budingu")
+        else:
+            self.avatar_config = normalize_avatar_config(self.avatar_config, seed=self.username or "budingu")
         super().save(*args, **kwargs)
 
     @property
-    def pixel_icon_path(self) -> str:
-        return f"icons/{self.pixel_icon}.svg"
+    def normalized_avatar_config(self) -> dict[str, str]:
+        return normalize_avatar_config(self.avatar_config, seed=self.username or "budingu")
+
+    @property
+    def avatar_hash(self) -> str:
+        return avatar_config_hash(self.normalized_avatar_config)
+
+    @property
+    def avatar_url(self) -> str:
+        return f"{reverse('user_avatar', args=[self.username])}?v={self.avatar_hash}"
 
     @property
     def member_number(self) -> int:

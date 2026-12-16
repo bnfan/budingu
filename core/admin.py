@@ -12,7 +12,6 @@ from .models import Comment, CommentThank, InviteCode, KnockRequest, Post, PostF
 class UserAdmin(BaseUserAdmin):
     list_display = (
         "username",
-        "pixel_icon",
         "invited_by",
         "invite_quota",
         "invite_unlocked",
@@ -21,7 +20,7 @@ class UserAdmin(BaseUserAdmin):
         "is_active",
         "date_joined",
     )
-    list_filter = ("is_staff", "is_active", "invite_unlocked", "invite_revoked", "pixel_icon")
+    list_filter = ("is_staff", "is_active", "invite_unlocked", "invite_revoked")
     search_fields = ("username", "email", "working_on", "github_url")
     raw_id_fields = ("invited_by",)
     actions = ["ban_with_soft_accountability", "revoke_invites", "unfreeze_invites"]
@@ -39,7 +38,7 @@ class UserAdmin(BaseUserAdmin):
                     "invite_frozen_until",
                     "last_invite_refill_at",
                     "invite_revoked",
-                    "pixel_icon",
+                    "avatar_config",
                     "working_on",
                     "github_url",
                     "blog_url",

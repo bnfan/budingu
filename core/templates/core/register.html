@@ -39,17 +39,10 @@
       {{ form.password2.errors }}
     </div>
     <div class="form-row">
-      <label for="{{ form.pixel_icon.id_for_label }}">16×16 像素信物</label>
-      {{ form.pixel_icon }}
-      <div class="icon-picker">
-        {% for key, label in pixel_icons %}
-          <span class="icon-chip">
-            <img class="px-icon" src="{% static 'icons/'|add:key|add:'.svg' %}" alt="{{ label }}">
-            {{ label }}
-          </span>
-        {% endfor %}
-      </div>
-      {{ form.pixel_icon.errors }}
+      <label>我的头像</label>
+      {{ form.avatar_config }}
+      {% include "partials/avatar_editor.html" %}
+      {{ form.avatar_config.errors }}
     </div>
     <div class="form-row">
       <label for="{{ form.working_on.id_for_label }}">最近在折腾（必填，4–30 字）</label>

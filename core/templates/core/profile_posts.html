@@ -8,7 +8,7 @@
   <div class="card">
     <div class="card-head">
       <div style="display:flex;align-items:center;gap:8px;">
-        <img class="px-icon" src="{% static member.pixel_icon_path %}" alt="">
+        <img class="px-avatar" src="{{ member.avatar_url }}" alt="">
         <strong style="font-size:15px;">{{ member.username }} 发布的帖子</strong>
       </div>
       <a class="btn btn-ghost btn-sm" href="{% url 'profile' member.username %}">&larr; 返回资料卡</a>

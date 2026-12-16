@@ -1,4 +1,5 @@
 from datetime import timedelta
+import json
 
 from django.conf import settings
 from django.contrib import messages
@@ -7,11 +8,17 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, Max, Prefetch, Q
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from .avatar import (
+    DEFAULT_AVATAR_CONFIG,
+    get_avatar_editor_spec,
+    normalize_avatar_config,
+    render_avatar_svg,
+)
 from .forms import (
     CommentForm,
     InviteRegisterForm,
@@ -26,7 +33,6 @@ from .models import (
     CommentThank,
     InviteCode,
     KnockRequest,
-    PIXEL_ICON_CHOICES,
     Post,
     PostFlag,
     Reaction,
@@ -681,13 +687,34 @@ def register(request):
                     messages.success(request, f"欢迎入谷，{user.username}！")
                     return redirect("home")
     else:
+        initial["avatar_config"] = json.dumps(DEFAULT_AVATAR_CONFIG, ensure_ascii=False)
         form = InviteRegisterForm(initial=initial)
 
+    avatar_initial = normalize_avatar_config(
+        request.POST.get("avatar_config") if request.method == "POST" else DEFAULT_AVATAR_CONFIG
+    )
     return render(
         request,
         "core/register.html",
-        {"form": form, "pixel_icons": PIXEL_ICON_CHOICES},
+        {
+            "form": form,
+            "avatar_spec": get_avatar_editor_spec(),
+            "avatar_initial": avatar_initial,
+        },
     )
+
+
+def user_avatar(request, username: str):
+    """Serve a member's crisp 16x16 Stardew-style pixel SVG avatar with immutable versioned caching."""
+    member = get_object_or_404(User, username=username)
+    svg = render_avatar_svg(member.avatar_config, seed=member.username)
+    response = HttpResponse(svg, content_type="image/svg+xml; charset=utf-8")
+    response["X-Content-Type-Options"] = "nosniff"
+    if request.GET.get("v") == member.avatar_hash:
+        response["Cache-Control"] = "public, max-age=31536000, immutable"
+    else:
+        response["Cache-Control"] = "public, max-age=3600"
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -768,14 +795,39 @@ def profile_edit(request):
             return redirect("profile", username=request.user.username)
     else:
         form = ProfileEditForm(instance=request.user, can_showcase=can_showcase)
+    avatar_initial = (
+        normalize_avatar_config(request.POST.get("avatar_config"), seed=request.user.username)
+        if request.method == "POST"
+        else request.user.normalized_avatar_config
+    )
     return render(
         request,
         "core/profile_edit.html",
         {
             "form": form,
-            "pixel_icons": PIXEL_ICON_CHOICES,
+            "avatar_spec": get_avatar_editor_spec(),
+            "avatar_initial": avatar_initial,
             "can_showcase": can_showcase,
         },
+    )
+
+
+@login_required
+@require_POST
+def profile_avatar_update(request):
+    """Immediately persist a logged-in member's customized 16x16 pixel avatar."""
+    cfg = normalize_avatar_config(
+        request.POST.get("avatar_config"),
+        seed=request.user.username,
+    )
+    request.user.avatar_config = cfg
+    request.user.save(update_fields=["avatar_config"])
+    return JsonResponse(
+        {
+            "ok": True,
+            "avatar_url": request.user.avatar_url,
+            "avatar_config": request.user.normalized_avatar_config,
+        }
     )
 
 
@@ -971,7 +1023,7 @@ def notifications(request):
 def invite_tree(request):
     """布丁谷公开家族树 (/tree/)：以 #1 谷民为根的完整邀请脉络（违规封禁节点标灰公示）。"""
     members = list(
-        User.objects.exclude(username="radar")
+        User.objects.exclude(username="system_radar")
         .order_by("id")
     )
     by_id = {u.pk: u for u in members}

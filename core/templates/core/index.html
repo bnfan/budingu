@@ -37,7 +37,7 @@
       {% for post in page_obj %}
         <li class="post-row">
           <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}">
-            <img src="{% static post.author.pixel_icon_path %}" alt="{{ post.author.username }}">
+            <img src="{{ post.author.avatar_url }}" alt="{{ post.author.username }}">
           </a>
 
           <div class="post-main">

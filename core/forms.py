@@ -1,8 +1,11 @@
+import json
+
 from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 
-from .models import Comment, InviteCode, KnockRequest, PIXEL_ICON_CHOICES, Post, SandboxNote, User
+from .avatar import normalize_avatar_config
+from .models import Comment, InviteCode, KnockRequest, Post, SandboxNote, User
 
 
 class PostForm(forms.ModelForm):
@@ -96,10 +99,9 @@ class InviteRegisterForm(UserCreationForm):
         label="邀请码",
         widget=forms.TextInput(attrs={"placeholder": "例如 BDG-XXXX-XXXX"}),
     )
-    pixel_icon = forms.ChoiceField(
-        choices=PIXEL_ICON_CHOICES,
-        label="选择一颗 16×16 像素信物",
-        initial="sprout",
+    avatar_config = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(),
     )
     working_on = forms.CharField(
         max_length=30,
@@ -119,7 +121,12 @@ class InviteRegisterForm(UserCreationForm):
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ("username", "email", "pixel_icon", "working_on", "github_url")
+        fields = ("username", "email", "avatar_config", "working_on", "github_url")
+
+    def clean_avatar_config(self):
+        raw = self.cleaned_data.get("avatar_config")
+        username = (self.cleaned_data.get("username") or "").strip()
+        return normalize_avatar_config(raw, seed=username)
 
     def clean_working_on(self):
         value = (self.cleaned_data.get("working_on") or "").strip()
@@ -140,6 +147,10 @@ class InviteRegisterForm(UserCreationForm):
 
 
 class ProfileEditForm(forms.ModelForm):
+    avatar_config = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(),
+    )
     working_on = forms.CharField(
         max_length=30,
         required=True,
@@ -154,7 +165,7 @@ class ProfileEditForm(forms.ModelForm):
     class Meta:
         model = User
         fields = [
-            "pixel_icon",
+            "avatar_config",
             "working_on",
             "github_url",
             "blog_url",
@@ -173,9 +184,19 @@ class ProfileEditForm(forms.ModelForm):
     def __init__(self, *args, can_showcase: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
         self.can_showcase = can_showcase
+        if self.instance and self.instance.pk:
+            self.initial["avatar_config"] = json.dumps(
+                self.instance.normalized_avatar_config,
+                ensure_ascii=False,
+            )
         if not can_showcase:
             for field_name in ("showcase_name", "showcase_tagline", "showcase_url"):
                 self.fields.pop(field_name, None)
+
+    def clean_avatar_config(self):
+        raw = self.cleaned_data.get("avatar_config")
+        seed = self.instance.username if self.instance and self.instance.pk else ""
+        return normalize_avatar_config(raw, seed=seed)
 
     def clean_working_on(self):
         value = (self.cleaned_data.get("working_on") or "").strip()

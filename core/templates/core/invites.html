@@ -130,7 +130,7 @@
             <div class="post-meta">
               {% if inv.used_by %}
                 <a href="{% url 'profile' inv.used_by.username %}" style="display:inline-flex;align-items:center;gap:5px;color:var(--ink);font-weight:600;text-decoration:underline;">
-                  <img class="px-icon" src="{% static inv.used_by.pixel_icon_path %}" alt="">
+                  <img class="px-avatar" src="{{ inv.used_by.avatar_url }}" alt="">
                   <span>{{ inv.used_by.username }}</span>
                 </a>
                 <span class="post-tag" style="font-size:11px;padding:0 5px;">{{ inv.used_by.member_type_label }}</span>

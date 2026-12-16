@@ -8,8 +8,8 @@
   <article class="card">
     <div class="card-head">
       <div style="display:flex;align-items:center;gap:10px;">
-        <span class="author-token" style="width:32px;height:32px;margin:0;">
-          <img src="{% static member.pixel_icon_path %}" alt="{{ member.username }}" style="width:20px;height:20px;">
+        <span class="author-token" style="width:40px;height:40px;margin:0;">
+          <img src="{{ member.avatar_url }}" alt="{{ member.username }}">
         </span>
         <strong style="font-size:16.5px;">{{ member.username }}</strong>
       </div>

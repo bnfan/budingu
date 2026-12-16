@@ -41,7 +41,6 @@ class CoreModelAndFlowTests(TestCase):
             password="strong-password-123",
             is_staff=True,
             is_superuser=True,
-            pixel_icon="lantern",
             invite_quota=5,
         )
         veteran_joined = timezone.now() - timedelta(days=35)
@@ -50,7 +49,6 @@ class CoreModelAndFlowTests(TestCase):
             email="alice@example.com",
             password="strong-password-123",
             invited_by=self.staff,
-            pixel_icon="coffee",
             working_on="写一个极简静态博客",
             date_joined=veteran_joined,
             invite_quota=1,
@@ -61,7 +59,6 @@ class CoreModelAndFlowTests(TestCase):
             email="bob@example.com",
             password="strong-password-123",
             invited_by=self.alice,
-            pixel_icon="terminal",
             date_joined=veteran_joined,
         )
 
@@ -341,7 +338,6 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "charlie@example.com",
                 "password1": "VeryStrongPass!2026",
                 "password2": "VeryStrongPass!2026",
-                "pixel_icon": "cat",
                 "working_on": "hi",
             },
         )
@@ -355,7 +351,6 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "charlie@example.com",
                 "password1": "VeryStrongPass!2026",
                 "password2": "VeryStrongPass!2026",
-                "pixel_icon": "cat",
                 "working_on": "折" * 31,
             },
         )
@@ -372,7 +367,7 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "charlie@example.com",
                 "password1": "VeryStrongPass!2026",
                 "password2": "VeryStrongPass!2026",
-                "pixel_icon": "cat",
+                "avatar_config": '{"bg":"sky","skin":"cat","hair":"bald","hair_color":"ink","eyes":"happy","mouth":"cat","shirt":"forest","accessory":"maple_clip"}',
                 "working_on": "折腾 HTMX",
             },
         )
@@ -432,7 +427,6 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "knocker_dev@example.com",
                 "password1": "VeryStrongPass!2026",
                 "password2": "VeryStrongPass!2026",
-                "pixel_icon": "terminal",
                 "working_on": "做独立 AI 工具",
             },
         )
@@ -452,9 +446,13 @@ class CoreModelAndFlowTests(TestCase):
     def test_fetch_radar_seed_demo_is_idempotent(self):
         call_command("fetch_radar", seed_demo=True)
         self.assertEqual(Post.objects.filter(is_draft=True).count(), 3)
+        self.assertTrue(User.objects.filter(username="system_radar").exists())
         # Running again does not duplicate
         call_command("fetch_radar", seed_demo=True)
         self.assertEqual(Post.objects.filter(is_draft=True).count(), 3)
+        # system_radar is hidden from public invite tree
+        tree_resp = self.client.get(reverse("invite_tree"))
+        self.assertNotContains(tree_resp, "system_radar")
 
     def test_about_page(self):
         resp = self.client.get(reverse("about"))
@@ -696,7 +694,6 @@ class CoreModelAndFlowTests(TestCase):
         self.client.post(
             reverse("profile_edit"),
             {
-                "pixel_icon": "sprout",
                 "working_on": "trying",
                 "showcase_name": "ShouldBeIgnored",
                 "showcase_url": "https://example.com",
@@ -748,7 +745,6 @@ class CoreModelAndFlowTests(TestCase):
         self.client.post(
             reverse("profile_edit"),
             {
-                "pixel_icon": "sprout",
                 "working_on": "Building AI CLI",
                 "showcase_name": "BudCLI",
                 "showcase_tagline": "极简本地 AI 命令行工具",
@@ -1216,3 +1212,54 @@ class CoreModelAndFlowTests(TestCase):
         # 5. Staff can still edit aged post if needed
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(reverse("post_edit", args=[post.pk])).status_code, 200)
+
+    def test_custom_16x16_pixel_avatar_svg_and_editor(self):
+        # 1. Every user gets a valid 16x16 SVG avatar endpoint with immutable versioned cache
+        url = self.alice.avatar_url
+        self.assertIn(f"/u/{self.alice.username}/avatar.svg?v=", url)
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("image/svg+xml", resp["Content-Type"])
+        self.assertIn("immutable", resp["Cache-Control"])
+        self.assertContains(resp, 'viewBox="0 0 16 16"')
+        self.assertContains(resp, 'shape-rendering="crispEdges"')
+
+        # 2. Profile edit page renders interactive Stardew-style avatar studio
+        self.client.force_login(self.alice)
+        edit_page = self.client.get(reverse("profile_edit"))
+        self.assertEqual(edit_page.status_code, 200)
+        self.assertContains(edit_page, "avatar-studio")
+        self.assertContains(edit_page, "随机捏一个")
+
+        # 3. Updating avatar_config updates hash and strips/falls back any malicious/invalid values
+        old_hash = self.alice.avatar_hash
+        self.client.post(
+            reverse("profile_edit"),
+            {
+                "avatar_config": '{"bg":"night","skin":"robot","hair":"hoodie","hair_color":"maple","eyes":"sunglasses","mouth":"grin","shirt":"amber","accessory":"straw_hat","xss":"<script>alert(1)</script>"}',
+                "working_on": "捏一个像素小机器人",
+            },
+        )
+        self.alice.refresh_from_db()
+        self.assertNotEqual(self.alice.avatar_hash, old_hash)
+        self.assertEqual(self.alice.avatar_config["skin"], "robot")
+        self.assertEqual(self.alice.avatar_config["accessory"], "straw_hat")
+        self.assertNotIn("xss", self.alice.avatar_config)
+
+        svg_resp = self.client.get(self.alice.avatar_url)
+        self.assertNotContains(svg_resp, "<script>")
+        self.assertContains(svg_resp, "#283044")  # night background color
+
+        # 4. Instant avatar save endpoint persists immediately and returns fresh versioned URL
+        instant_resp = self.client.post(
+            reverse("profile_avatar_update"),
+            {
+                "avatar_config": '{"bg":"sage","skin":"cat","hair":"bald","hair_color":"ink","eyes":"happy","mouth":"cat","shirt":"forest","accessory":"maple_clip"}',
+            },
+        )
+        self.assertEqual(instant_resp.status_code, 200)
+        payload = instant_resp.json()
+        self.assertTrue(payload["ok"])
+        self.alice.refresh_from_db()
+        self.assertEqual(self.alice.avatar_config["skin"], "cat")
+        self.assertEqual(payload["avatar_url"], self.alice.avatar_url)

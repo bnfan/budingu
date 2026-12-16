@@ -110,7 +110,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, default=8, help="最多入库草稿数（默认 8）")
         parser.add_argument("--min-score", type=int, default=120, help="HN 最低分数阈值（默认 120）")
-        parser.add_argument("--author", type=str, default="radar", help="草稿归属用户名（默认 radar）")
+        parser.add_argument("--author", type=str, default="system_radar", help="草稿归属用户名（默认 system_radar）")
         parser.add_argument("--dry-run", action="store_true", help="只打印候选条目，不写入数据库")
         parser.add_argument(
             "--seed-demo",
@@ -122,7 +122,16 @@ class Command(BaseCommand):
         user, created = User.objects.get_or_create(
             username=username,
             defaults={
-                "pixel_icon": "spark",
+                "avatar_config": {
+                    "bg": "night",
+                    "skin": "robot",
+                    "hair": "bald",
+                    "hair_color": "silver",
+                    "eyes": "sparkle",
+                    "mouth": "calm",
+                    "shirt": "navy",
+                    "accessory": "none",
+                },
                 "working_on": "每天早起巡检全网降价与开源信号",
                 "invite_quota": 0,
             },

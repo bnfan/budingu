@@ -42,7 +42,7 @@ def site_sidebar(request):
     """Lightweight global context for NodeSeek-style right sidebar & seasonal logo."""
     hide_threshold = getattr(settings, "FLAG_HIDE_THRESHOLD", 3)
     stats = {
-        "members": User.objects.filter(is_active=True).exclude(username="radar").count(),
+        "members": User.objects.filter(is_active=True).exclude(username="system_radar").count(),
         "posts": Post.objects.filter(is_draft=False)
         .filter(Q(flag_exempt=True) | Q(flags_count__lt=hide_threshold))
         .count(),
@@ -50,7 +50,7 @@ def site_sidebar(request):
     }
     recent_members = (
         User.objects.filter(is_active=True)
-        .exclude(username="radar")
+        .exclude(username="system_radar")
         .order_by("-date_joined")[:6]
     )
     sandbox_count = SandboxNote.objects.filter(
