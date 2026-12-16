@@ -1,8 +1,10 @@
 {% load static %}
 <li class="tree-node">
   <div class="tree-row" {% if not node.user.is_active %}style="opacity:0.55;"{% endif %}>
+    <a href="{% url 'profile' node.user.username %}" class="author-token feed-avatar" title="{{ node.user.username }}">
+      <img src="{{ node.user.avatar_url }}" alt="{{ node.user.username }}">
+    </a>
     <a href="{% url 'profile' node.user.username %}" class="tree-member">
-      <img class="px-avatar" src="{{ node.user.avatar_url }}" alt="">
       <strong {% if not node.user.is_active %}style="text-decoration:line-through;color:var(--muted);"{% endif %}>{{ node.user.username }}</strong>
     </a>
     {% if not node.user.is_active %}

@@ -878,7 +878,7 @@ textarea { resize: vertical; }
   padding: 0;
 }
 .tree-children {
-  margin-left: 14px;
+  margin-left: 24px;
   padding-left: 16px;
   border-left: 1px dashed var(--sep);
 }
@@ -887,8 +887,8 @@ textarea { resize: vertical; }
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
-  padding: 5px 8px;
+  gap: 9px;
+  padding: 6px 8px;
   border-radius: 5px;
 }
 .tree-row:hover { background: var(--surface-hover); }
