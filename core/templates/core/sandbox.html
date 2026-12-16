@@ -82,13 +82,13 @@
                 </div>
 
                 <div style="display:flex;align-items:center;gap:8px;">
-                  {% include "partials/sandbox_thank_btn.html" with note=note %}
                   {% if user.is_authenticated and user.id == note.author_id or user.is_staff %}
                     <form class="inline-form" method="post" action="{% url 'sandbox_delete' note.pk %}">
                       {% csrf_token %}
                       <button type="submit" class="link-btn" style="font-size:12px;">[擦除]</button>
                     </form>
                   {% endif %}
+                  {% include "partials/sandbox_thank_btn.html" with note=note %}
                 </div>
               </div>
 

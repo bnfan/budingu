@@ -1,5 +1,5 @@
 {% load static %}
-<span id="comment-thank-{{ comment.pk }}">
+<span id="comment-thank-{{ comment.pk }}" class="comment-tea-slot">
   {% if user.is_authenticated %}
     {% if user.id == comment.author_id %}
       <span

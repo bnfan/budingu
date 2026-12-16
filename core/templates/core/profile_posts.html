@@ -18,8 +18,6 @@
       <ul class="post-list">
         {% for post in page_obj %}
           <li class="post-row">
-            {% include "partials/feed_tea_btn.html" with post=post %}
-
             <div class="post-main">
               <div class="post-title-line">
                 <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
@@ -31,6 +29,8 @@
                 <a href="{% url 'post_detail' post.pk %}#comments">{% if post.visible_comment_count %}{{ post.visible_comment_count }} 条回应{% else %}讨论{% endif %}</a>
               </div>
             </div>
+
+            {% include "partials/feed_tea_btn.html" with post=post %}
           </li>
         {% endfor %}
       </ul>

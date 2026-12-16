@@ -323,8 +323,8 @@ a:hover { color: var(--maple); }
 
 .feed-tea-col {
   width: 50px;
-  padding-right: 11px;
-  border-right: 1px solid var(--border-soft);
+  padding-left: 11px;
+  border-left: 1px solid var(--border-soft);
   flex-shrink: 0;
   display: flex;
   justify-content: center;
@@ -617,6 +617,10 @@ a:hover { color: var(--maple); }
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 6px;
+}
+.comment-meta .comment-tea-slot {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 .comment-folded { font-size: 13px; color: var(--muted); font-style: italic; }
 .helpful-stamp {

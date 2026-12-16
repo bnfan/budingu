@@ -36,8 +36,6 @@
     <ul class="post-list">
       {% for post in page_obj %}
         <li class="post-row">
-          {% include "partials/feed_tea_btn.html" with post=post %}
-
           <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}">
             <img src="{% static post.author.pixel_icon_path %}" alt="{{ post.author.username }}">
           </a>
@@ -58,6 +56,8 @@
               <a href="{% url 'post_detail' post.pk %}#comments">{% if post.visible_comment_count %}{{ post.visible_comment_count }} 条回应{% else %}讨论{% endif %}</a>
             </div>
           </div>
+
+          {% include "partials/feed_tea_btn.html" with post=post %}
         </li>
       {% endfor %}
     </ul>

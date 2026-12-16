@@ -30,7 +30,6 @@
           {% endif %}
           <span>{{ comment.created_at|timesince }}前</span>
 
-          {% include "partials/comment_thank_btn.html" with comment=comment %}
           {% include "partials/helpful_badge.html" with comment=comment post=post %}
 
           {% if user.is_authenticated and not user.is_in_silent_period %}
@@ -52,6 +51,8 @@
               hx-swap="outerHTML"
             >[静默折叠]</button>
           {% endif %}
+
+          {% include "partials/comment_thank_btn.html" with comment=comment %}
         </div>
 
         <div class="md-body">{{ comment.body_html }}</div>
