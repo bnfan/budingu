@@ -238,8 +238,7 @@ class CoreModelAndFlowTests(TestCase):
             reverse("knock"),
             {
                 "email": "new.dev@gmail.com",
-                "handle": "charlie",
-                "profile_url": "https://github.com/charlie",
+                "profile_url": "小红书：@charlie",
                 "intro": "在做本地优先的 SQLite 笔记工具，希望能跟大家交流。",
             },
             REMOTE_ADDR="10.0.0.1",
@@ -251,8 +250,7 @@ class CoreModelAndFlowTests(TestCase):
             reverse("knock"),
             {
                 "email": "newdev+spam@gmail.com",
-                "handle": "charlie2",
-                "profile_url": "https://github.com/charlie",
+                "profile_url": "",
                 "intro": "别名绕过测试。",
             },
             REMOTE_ADDR="10.0.0.2",

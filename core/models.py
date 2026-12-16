@@ -644,7 +644,6 @@ class KnockRequest(models.Model):
         db_index=True,
         verbose_name="提交 IP",
     )
-    handle = models.CharField(max_length=32, blank=True, verbose_name="期望 ID")
     profile_url = models.CharField(max_length=255, blank=True, verbose_name="个人公开信息")
     intro = models.TextField(max_length=400, verbose_name="三句以内自我介绍")
     status = models.CharField(
@@ -679,8 +678,7 @@ class KnockRequest(models.Model):
         verbose_name_plural = "敲门申请"
 
     def __str__(self) -> str:
-        label = self.handle or self.email
-        return f"{label} [{self.get_status_display()}]"
+        return f"{self.email} [{self.get_status_display()}]"
 
     def save(self, *args, **kwargs):
         self.normalized_email = normalize_email_address(self.email)

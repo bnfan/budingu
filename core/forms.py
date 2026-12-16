@@ -79,15 +79,14 @@ class CommentForm(forms.ModelForm):
 class KnockRequestForm(forms.ModelForm):
     class Meta:
         model = KnockRequest
-        fields = ["email", "handle", "profile_url", "intro"]
+        fields = ["email", "profile_url", "intro"]
         widgets = {
             "email": forms.EmailInput(attrs={"placeholder": "用于接收邀请码"}),
-            "handle": forms.TextInput(attrs={"placeholder": "可选，例如 linus"}),
             "profile_url": forms.TextInput(attrs={"placeholder": "GitHub 链接、X 链接、小红书账号等"}),
             "intro": forms.Textarea(
                 attrs={
                     "rows": 4,
-                    "placeholder": "写一个你最近亲手折腾过的小东西、踩过的坑，或认真读过的一本书/文章。",
+                    "placeholder": "不用写简历。聊聊你最近亲手做过的小东西、顺手的 AI 工具，或一个想找真人讨论的问题。",
                 }
             ),
         }

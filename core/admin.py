@@ -106,14 +106,13 @@ class InviteCodeAdmin(admin.ModelAdmin):
 class KnockRequestAdmin(admin.ModelAdmin):
     list_display = (
         "email",
-        "handle",
         "profile_url",
         "status",
         "invite_code",
         "created_at",
     )
     list_filter = ("status", "created_at")
-    search_fields = ("email", "handle", "profile_url", "intro")
+    search_fields = ("email", "profile_url", "intro")
     readonly_fields = ("invite_code", "reviewed_by", "reviewed_at", "created_at")
     actions = ["approve_and_issue_invite", "reject_knocks"]
 
@@ -127,7 +126,7 @@ class KnockRequestAdmin(admin.ModelAdmin):
             invite = InviteCode.objects.create(
                 created_by=request.user,
                 expires_at=expires_at,
-                note=f"敲门通过: {knock.handle or knock.email}",
+                note=f"敲门通过: {knock.email}",
             )
             knock.status = KnockRequest.STATUS_APPROVED
             knock.invite_code = invite
