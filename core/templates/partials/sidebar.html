@@ -46,7 +46,7 @@
     {% endif %}
 
     <div class="side-links">
-      <a href="{% url 'notifications' %}" class="nav-notify {% if unread_notifications_count %}has-unread{% endif %}">提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
+      <a href="{% url 'notifications' %}" class="nav-notify {% if unread_notifications_count %}has-unread{% endif %}">我的提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
       <a href="{% url 'profile_edit' %}">编辑资料</a>
       <a href="{% url 'invites' %}">发放邀请码</a>
       {% if user.is_staff %}

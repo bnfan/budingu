@@ -19,8 +19,8 @@ from .models import (
 class PostForm(forms.ModelForm):
     human_confirm = forms.BooleanField(
         required=True,
-        label="我确认这篇内容基于我的亲身实践或真实思考，不是直接粘贴的 AI 生成文",
-        error_messages={"required": "发帖前请确认这是你亲身实践或真实思考写下的内容。"},
+        label="我确认这篇帖子不是直接粘贴的 AI 生成文",
+        error_messages={"required": "发帖前请确认这篇帖子不是直接粘贴的 AI 生成文。"},
     )
 
     class Meta:

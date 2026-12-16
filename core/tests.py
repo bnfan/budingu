@@ -1195,7 +1195,7 @@ class CoreModelAndFlowTests(TestCase):
         self.client.force_login(self.alice)
         home_resp = self.client.get(reverse("home"))
         self.assertContains(home_resp, "nav-notify has-unread")
-        self.assertContains(home_resp, "提醒 (2)")
+        self.assertContains(home_resp, "我的提醒 (2)")
 
         # Visiting /notifications/ displays both unread items and immediately marks them read
         notif_resp = self.client.get(reverse("notifications"))
