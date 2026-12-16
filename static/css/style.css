@@ -596,6 +596,12 @@ a:hover { color: var(--maple); }
   background: var(--bg);
   color: var(--ink-secondary);
 }
+.md-body blockquote.about-tree-quote {
+  border-left-color: #166534;
+}
+:root[data-theme="dark"] .md-body blockquote.about-tree-quote {
+  border-left-color: #2f855a;
+}
 .md-body a { color: var(--blue); text-decoration: underline; }
 
 /* Comments (max 2 levels) */
