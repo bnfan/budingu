@@ -563,7 +563,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(resp, "首页排序算法")
         self.assertContains(resp, "(热茶数 + 1) ÷ (发布小时数 + 2)")
         self.assertContains(resp, "种一棵树最好的机会是十年前，其次是现在。")
-        self.assertContains(resp, "谢谢你看到这里。欢迎来布丁谷，种下一棵树！")
+        self.assertContains(resp, "谢谢你看到这里。欢迎来到布丁谷，一起交流种树心得。")
         self.assertContains(resp, "冷启动期暂不设静默期")
         self.assertNotContains(resp, "L0 布丁新客")
 
