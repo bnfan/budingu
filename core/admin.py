@@ -1,8 +1,10 @@
 from datetime import timedelta
 
+from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.db import transaction
 from django.utils import timezone
 
 from .mail_utils import send_knock_invite_email
@@ -103,28 +105,151 @@ class InviteCodeAdmin(admin.ModelAdmin):
         )
 
 
+class KnockRequestAdminForm(forms.ModelForm):
+    welcome_message = forms.CharField(
+        required=True,
+        max_length=500,
+        label="自定义欢迎语",
+        help_text="必填，不能为空；会放在邀请邮件「你好，」下方。默认：欢迎入住布丁谷",
+        error_messages={"required": "自定义欢迎语不能为空。"},
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "cols": 72,
+                "placeholder": "欢迎入住布丁谷",
+            }
+        ),
+    )
+
+    class Meta:
+        model = KnockRequest
+        fields = "__all__"
+
+    def clean_welcome_message(self):
+        value = (self.cleaned_data.get("welcome_message") or "").strip()
+        if not value:
+            raise forms.ValidationError("自定义欢迎语不能为空。")
+        return value
+
+
 @admin.register(KnockRequest)
 class KnockRequestAdmin(admin.ModelAdmin):
+    form = KnockRequestAdminForm
     list_display = (
         "email",
         "profile_url",
+        "short_welcome_message",
         "status",
         "invite_code",
         "created_at",
     )
     list_filter = ("status", "created_at")
-    search_fields = ("email", "profile_url", "intro")
+    search_fields = ("email", "profile_url", "intro", "welcome_message")
     readonly_fields = ("invite_code", "reviewed_by", "reviewed_at", "created_at")
+    fieldsets = (
+        (
+            "敲门申请信息",
+            {
+                "fields": ("email", "profile_url", "intro", "submit_ip", "created_at"),
+            },
+        ),
+        (
+            "审核与邀请邮件",
+            {
+                "fields": ("welcome_message", "status", "invite_code", "reviewed_by", "reviewed_at"),
+            },
+        ),
+    )
     actions = ["approve_and_issue_invite", "resend_invite_email", "reject_knocks"]
+
+    @admin.display(description="自定义欢迎语")
+    def short_welcome_message(self, obj: KnockRequest) -> str:
+        text = (obj.welcome_message or "").strip()
+        return text if len(text) <= 24 else f"{text[:24]}…"
+
+    def save_model(self, request, obj, form, change):
+        approve_clicked = "_approve_and_send" in request.POST
+        resend_clicked = "_resend_invite" in request.POST
+        should_issue = (
+            (approve_clicked or obj.status == KnockRequest.STATUS_APPROVED)
+            and obj.invite_code_id is None
+        )
+
+        issued_invite = None
+        knock_hours = getattr(settings, "KNOCK_INVITE_EXPIRE_HOURS", 72)
+
+        if should_issue:
+            with transaction.atomic():
+                already_issued = (
+                    change
+                    and KnockRequest.objects.filter(pk=obj.pk, invite_code__isnull=False).exists()
+                )
+                if not already_issued:
+                    now = timezone.now()
+                    issued_invite = InviteCode.objects.create(
+                        created_by=request.user,
+                        expires_at=now + timedelta(hours=knock_hours),
+                        note=f"敲门通过: {obj.email}",
+                    )
+                    obj.status = KnockRequest.STATUS_APPROVED
+                    obj.invite_code = issued_invite
+                    obj.reviewed_by = request.user
+                    obj.reviewed_at = now
+                super().save_model(request, obj, form, change)
+        else:
+            if obj.status == KnockRequest.STATUS_REJECTED and obj.reviewed_at is None:
+                obj.reviewed_by = request.user
+                obj.reviewed_at = timezone.now()
+            super().save_model(request, obj, form, change)
+
+        if issued_invite is not None:
+            ok, note = send_knock_invite_email(obj, issued_invite)
+            if ok:
+                self.message_user(
+                    request,
+                    f"已通过审核并发送邀请邮件（{knock_hours} 小时有效）：{obj.email} -> {issued_invite.code}（{note}）",
+                    level=messages.SUCCESS,
+                )
+            else:
+                self.message_user(
+                    request,
+                    f"已通过并生成邀请码 {issued_invite.code}，但邮件发送失败：{note}（可点击重发邀请邮件或手动发送）",
+                    level=messages.ERROR,
+                )
+        elif resend_clicked:
+            if obj.status == KnockRequest.STATUS_APPROVED and obj.invite_code and obj.invite_code.is_valid:
+                ok, note = send_knock_invite_email(obj, obj.invite_code)
+                if ok:
+                    self.message_user(
+                        request,
+                        f"已使用最新自定义欢迎语重发邀请邮件：{obj.email} -> {obj.invite_code.code}（{note}）",
+                        level=messages.SUCCESS,
+                    )
+                else:
+                    self.message_user(
+                        request,
+                        f"重发邀请邮件失败：{obj.email}（{note}）",
+                        level=messages.ERROR,
+                    )
+            else:
+                self.message_user(
+                    request,
+                    "仅「已通过且邀请码仍有效」的申请可重发邀请邮件。",
+                    level=messages.WARNING,
+                )
 
     @admin.action(description="通过审核并一键发码 + 自动发送邀请邮件（72 小时有效）")
     def approve_and_issue_invite(self, request, queryset):
         issued = []
         failed = []
+        skipped_empty = []
         now = timezone.now()
         knock_hours = getattr(settings, "KNOCK_INVITE_EXPIRE_HOURS", 72)
         expires_at = now + timedelta(hours=knock_hours)
         for knock in queryset.filter(status=KnockRequest.STATUS_PENDING):
+            if not (knock.welcome_message or "").strip():
+                skipped_empty.append(knock.email)
+                continue
             invite = InviteCode.objects.create(
                 created_by=request.user,
                 expires_at=expires_at,
@@ -154,7 +279,13 @@ class KnockRequestAdmin(admin.ModelAdmin):
                 "邀请码已生成但以下邮件发送失败（可稍后选中「重发邀请邮件」或手动发送）：" + " | ".join(failed),
                 level=messages.ERROR,
             )
-        if not issued and not failed:
+        if skipped_empty:
+            self.message_user(
+                request,
+                "以下申请因「自定义欢迎语」为空而被跳过，请点进详情页填写后再通过：" + "、".join(skipped_empty),
+                level=messages.ERROR,
+            )
+        if not issued and not failed and not skipped_empty:
             self.message_user(request, "所选记录中没有待审核申请。", level=messages.WARNING)
 
     @admin.action(description="重发邀请邮件（仅已通过且邀请码仍有效）")

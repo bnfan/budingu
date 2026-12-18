@@ -1600,6 +1600,7 @@ class CoreModelAndFlowTests(TestCase):
             profile_url="https://github.com/welcomefriend",
             intro="业余折腾 AI 编程工具，想和真正在做产品的朋友交流体验。",
         )
+        self.assertEqual(knock.welcome_message, "欢迎入住布丁谷")
         rf = RequestFactory()
         admin_req = rf.post("/admin/")
         admin_req.user = self.staff
@@ -1616,11 +1617,118 @@ class CoreModelAndFlowTests(TestCase):
         invite_mail = mail.outbox[0]
         self.assertEqual(invite_mail.to, ["welcome_friend@example.com"])
         self.assertIn("欢迎来到布丁谷", invite_mail.subject)
-        self.assertIn(f"https://budingu.com/register/?code={knock.invite_code.code}", invite_mail.body)
+        expected_default_body = (
+            "你好，\n\n"
+            "欢迎入住布丁谷\n\n"
+            "点击下方链接即可直接注册入谷（已自动填入邀请码）：\n"
+            f"https://budingu.com/register/?code={knock.invite_code.code}\n\n"
+            f"邀请码：{knock.invite_code.code}\n"
+            "有效期：72 小时内有效（若超时未注册可再次联系）。\n\n"
+            "记得去定制一颗属于自己的 16×16 像素头像 :)\n\n"
+            "—— bud · 布丁谷\n"
+        )
+        self.assertEqual(invite_mail.body, expected_default_body)
 
         # Resend admin action sends again for valid unused approved knocks
         k_admin.resend_invite_email(admin_req, KnockRequest.objects.filter(pk=knock.pk))
         self.assertEqual(len(mail.outbox), 2)
+
+        # 2b. Admin change page: custom welcome_message is required and sent via one-click _approve_and_send
+        mail.outbox.clear()
+        custom_knock = KnockRequest.objects.create(
+            email="custom_msg@example.com",
+            profile_url="https://github.com/custommsg",
+            intro="正在用 AI 做一款效率小工具，想和同行切磋实战心得。",
+        )
+        self.client.force_login(self.staff)
+        change_url = reverse("admin:core_knockrequest_change", args=[custom_knock.pk])
+        get_change = self.client.get(change_url)
+        self.assertEqual(get_change.status_code, 200)
+        self.assertContains(get_change, "欢迎入住布丁谷")
+        self.assertContains(get_change, 'name="_approve_and_send"')
+
+        # Whitespace-only welcome_message is rejected without approving or sending email
+        empty_resp = self.client.post(
+            change_url,
+            {
+                "email": custom_knock.email,
+                "profile_url": custom_knock.profile_url,
+                "intro": custom_knock.intro,
+                "submit_ip": "",
+                "welcome_message": "   \n  ",
+                "status": KnockRequest.STATUS_PENDING,
+                "_approve_and_send": "通过审核并发送邀请邮件（72 小时有效）",
+            },
+        )
+        self.assertEqual(empty_resp.status_code, 200)
+        self.assertContains(empty_resp, "自定义欢迎语不能为空。")
+        custom_knock.refresh_from_db()
+        self.assertEqual(custom_knock.status, KnockRequest.STATUS_PENDING)
+        self.assertIsNone(custom_knock.invite_code)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # Custom welcome_message + _approve_and_send approves, issues 72h code, and sends custom email
+        custom_line = "看到你在折腾 AI 小工具，茶已经泡好了，欢迎来谷里聊聊实战坑。"
+        with override_settings(SITE_BASE_URL="https://budingu.com"):
+            ok_change = self.client.post(
+                change_url,
+                {
+                    "email": custom_knock.email,
+                    "profile_url": custom_knock.profile_url,
+                    "intro": custom_knock.intro,
+                    "submit_ip": "",
+                    "welcome_message": custom_line,
+                    "status": KnockRequest.STATUS_PENDING,
+                    "_approve_and_send": "通过审核并发送邀请邮件（72 小时有效）",
+                },
+            )
+        self.assertEqual(ok_change.status_code, 302)
+        custom_knock.refresh_from_db()
+        self.assertEqual(custom_knock.status, KnockRequest.STATUS_APPROVED)
+        self.assertEqual(custom_knock.welcome_message, custom_line)
+        self.assertIsNotNone(custom_knock.invite_code)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(f"你好，\n\n{custom_line}\n\n点击下方链接", mail.outbox[0].body)
+
+        # After approval, change view shows _resend_invite and resends with updated message without minting a 2nd code
+        first_invite_id = custom_knock.invite_code_id
+        after_get = self.client.get(change_url)
+        self.assertContains(after_get, 'name="_resend_invite"')
+        self.assertNotContains(after_get, 'name="_approve_and_send"')
+        updated_line = "补充一句：进谷后先逛逛首页，有想法直接发帖聊。"
+        with override_settings(SITE_BASE_URL="https://budingu.com"):
+            resend_resp = self.client.post(
+                change_url,
+                {
+                    "email": custom_knock.email,
+                    "profile_url": custom_knock.profile_url,
+                    "intro": custom_knock.intro,
+                    "submit_ip": "",
+                    "welcome_message": updated_line,
+                    "status": KnockRequest.STATUS_APPROVED,
+                    "_resend_invite": "保存自定义欢迎语并重发邀请邮件",
+                },
+            )
+        self.assertEqual(resend_resp.status_code, 302)
+        custom_knock.refresh_from_db()
+        self.assertEqual(custom_knock.invite_code_id, first_invite_id)
+        self.assertEqual(custom_knock.welcome_message, updated_line)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn(f"你好，\n\n{updated_line}\n\n点击下方链接", mail.outbox[1].body)
+
+        # Defense-in-depth: list action skips rows whose welcome_message is empty in DB
+        mail.outbox.clear()
+        blank_knock = KnockRequest.objects.create(
+            email="blank_db@example.com",
+            intro="用于验证后台批量操作拦截空欢迎语的测试记录。",
+        )
+        KnockRequest.objects.filter(pk=blank_knock.pk).update(welcome_message="   ")
+        k_admin.approve_and_issue_invite(admin_req, KnockRequest.objects.filter(pk=blank_knock.pk))
+        blank_knock.refresh_from_db()
+        self.assertEqual(blank_knock.status, KnockRequest.STATUS_PENDING)
+        self.assertIsNone(blank_knock.invite_code)
+        self.assertEqual(len(mail.outbox), 0)
+        self.client.logout()
 
         # 3. Login page links to password reset, and end-to-end password reset flow works
         login_resp = self.client.get(reverse("login"))

@@ -640,6 +640,9 @@ class InviteCode(models.Model):
         return True
 
 
+DEFAULT_KNOCK_WELCOME_MESSAGE = "欢迎入住布丁谷"
+
+
 class KnockRequest(models.Model):
     STATUS_PENDING = "pending"
     STATUS_APPROVED = "approved"
@@ -666,6 +669,12 @@ class KnockRequest(models.Model):
     )
     profile_url = models.CharField(max_length=255, blank=True, verbose_name="个人公开信息")
     intro = models.TextField(max_length=200, verbose_name="三句以内自我介绍")
+    welcome_message = models.TextField(
+        max_length=500,
+        default=DEFAULT_KNOCK_WELCOME_MESSAGE,
+        verbose_name="自定义欢迎语",
+        help_text="发送邀请邮件时的个性化开场白（必填，不能为空；默认：欢迎入住布丁谷）。",
+    )
     status = models.CharField(
         max_length=16,
         choices=STATUS_CHOICES,
@@ -700,8 +709,15 @@ class KnockRequest(models.Model):
     def __str__(self) -> str:
         return f"{self.email} [{self.get_status_display()}]"
 
+    def clean(self):
+        super().clean()
+        if not (self.welcome_message or "").strip():
+            raise ValidationError({"welcome_message": "自定义欢迎语不能为空。"})
+
     def save(self, *args, **kwargs):
         self.normalized_email = normalize_email_address(self.email)
+        if self.welcome_message is not None:
+            self.welcome_message = self.welcome_message.strip()
         super().save(*args, **kwargs)
 
 

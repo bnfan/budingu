@@ -1,0 +1,30 @@
+{% extends "admin/change_form.html" %}
+
+{% block submit_buttons_bottom %}
+{% if original and original.status == "pending" %}
+<div class="submit-row" style="justify-content: flex-start; gap: 12px; align-items: center;">
+    <input
+        type="submit"
+        value="通过审核并发送邀请邮件（72 小时有效）"
+        name="_approve_and_send"
+        style="background: #2f7d4b; color: #fff; font-weight: 600;"
+    >
+    <span class="help" style="margin: 0; font-size: 12px;">
+        保存上方「自定义欢迎语」，自动生成 72 小时有效邀请码并立即发送邀请邮件。
+    </span>
+</div>
+{% elif original and original.status == "approved" and original.invite_code and original.invite_code.is_valid %}
+<div class="submit-row" style="justify-content: flex-start; gap: 12px; align-items: center;">
+    <input
+        type="submit"
+        value="保存自定义欢迎语并重发邀请邮件"
+        name="_resend_invite"
+        style="background: #2f7d4b; color: #fff; font-weight: 600;"
+    >
+    <span class="help" style="margin: 0; font-size: 12px;">
+        修改上方「自定义欢迎语」后，使用当前有效邀请码（{{ original.invite_code.code }}）重新发送邀请邮件。
+    </span>
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}
