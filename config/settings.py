@@ -160,6 +160,20 @@ KNOCK_OPEN = os.environ.get("KNOCK_OPEN", "1") == "1"
 TRUST_CLOUDFLARE_HEADERS = os.environ.get("TRUST_CLOUDFLARE_HEADERS", "0" if DEBUG else "1") == "1"
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
+
+# Transactional email via Resend HTTPS API (falls back to console in local dev)
+SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "https://budingu.com").rstrip("/")
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "布丁谷 <bud@budingu.com>").strip()
+EMAIL_REPLY_TO = os.environ.get("EMAIL_REPLY_TO", "").strip()
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10"))
+EMAIL_BACKEND = (
+    "core.email_backend.ResendEmailBackend"
+    if RESEND_API_KEY
+    else "django.core.mail.backends.console.EmailBackend"
+)
+
 FLAG_PENALTY_THRESHOLD = int(os.environ.get("FLAG_PENALTY_THRESHOLD", "2"))
 FLAG_HIDE_THRESHOLD = int(os.environ.get("FLAG_HIDE_THRESHOLD", "3"))
 

@@ -1542,3 +1542,117 @@ class CoreModelAndFlowTests(TestCase):
             mock_verify.assert_called_once_with("valid-token", "203.0.113.42")
         saved = KnockRequest.objects.get(email="turnstile_ok@example.com")
         self.assertEqual(saved.submit_ip, "203.0.113.42")
+
+    def test_resend_email_backend_knock_invite_and_password_reset(self):
+        import io
+        import json as _json
+        import re
+        from django.contrib.admin.sites import AdminSite
+        from django.core import mail
+        from django.test import RequestFactory
+        from .admin import KnockRequestAdmin
+        from .email_backend import ResendEmailBackend
+
+        # 1. ResendEmailBackend posts clean JSON with Bearer auth & reply_to via stdlib urllib
+        captured = {}
+
+        class _FakeResp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def _fake_urlopen(req, timeout=10):
+            captured["url"] = req.full_url
+            captured["auth"] = req.get_header("Authorization")
+            captured["ua"] = req.get_header("User-agent")
+            captured["payload"] = _json.loads(req.data.decode("utf-8"))
+            return _FakeResp(b'{"id":"re_msg_123"}')
+
+        with override_settings(
+            RESEND_API_KEY="re_test_secret_123",
+            DEFAULT_FROM_EMAIL="布丁谷 <bud@budingu.com>",
+            EMAIL_REPLY_TO="owner@example.com",
+        ):
+            backend = ResendEmailBackend()
+            msg = mail.EmailMessage(
+                subject="测试主题",
+                body="测试正文",
+                to=["reader@example.com"],
+            )
+            with patch("core.email_backend.urllib.request.urlopen", side_effect=_fake_urlopen):
+                sent = backend.send_messages([msg])
+
+        self.assertEqual(sent, 1)
+        self.assertEqual(captured["url"], "https://api.resend.com/emails")
+        self.assertEqual(captured["auth"], "Bearer re_test_secret_123")
+        self.assertIn("budingu-mail", captured["ua"])
+        self.assertEqual(captured["payload"]["from"], "布丁谷 <bud@budingu.com>")
+        self.assertEqual(captured["payload"]["to"], ["reader@example.com"])
+        self.assertEqual(captured["payload"]["reply_to"], ["owner@example.com"])
+        self.assertEqual(captured["payload"]["text"], "测试正文")
+
+        # 2. Admin approving a KnockRequest automatically sends welcome email with 72h register link
+        mail.outbox.clear()
+        knock = KnockRequest.objects.create(
+            email="welcome_friend@example.com",
+            profile_url="https://github.com/welcomefriend",
+            intro="业余折腾 AI 编程工具，想和真正在做产品的朋友交流体验。",
+        )
+        rf = RequestFactory()
+        admin_req = rf.post("/admin/")
+        admin_req.user = self.staff
+        k_admin = KnockRequestAdmin(KnockRequest, AdminSite())
+        k_admin.message_user = lambda *a, **kw: None
+
+        with override_settings(SITE_BASE_URL="https://budingu.com"):
+            k_admin.approve_and_issue_invite(admin_req, KnockRequest.objects.filter(pk=knock.pk))
+
+        knock.refresh_from_db()
+        self.assertEqual(knock.status, KnockRequest.STATUS_APPROVED)
+        self.assertIsNotNone(knock.invite_code)
+        self.assertEqual(len(mail.outbox), 1)
+        invite_mail = mail.outbox[0]
+        self.assertEqual(invite_mail.to, ["welcome_friend@example.com"])
+        self.assertIn("欢迎来到布丁谷", invite_mail.subject)
+        self.assertIn(f"https://budingu.com/register/?code={knock.invite_code.code}", invite_mail.body)
+
+        # Resend admin action sends again for valid unused approved knocks
+        k_admin.resend_invite_email(admin_req, KnockRequest.objects.filter(pk=knock.pk))
+        self.assertEqual(len(mail.outbox), 2)
+
+        # 3. Login page links to password reset, and end-to-end password reset flow works
+        login_resp = self.client.get(reverse("login"))
+        self.assertContains(login_resp, reverse("password_reset"))
+
+        mail.outbox.clear()
+        reset_resp = self.client.post(reverse("password_reset"), {"email": self.alice.email})
+        self.assertRedirects(reset_resp, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        reset_mail = mail.outbox[0]
+        self.assertEqual(reset_mail.to, [self.alice.email])
+        self.assertIn("重置你的登录密码", reset_mail.subject)
+
+        match = re.search(r"https?://[^/\s]+(/password-reset/[^\s]+)", reset_mail.body)
+        self.assertIsNotNone(match)
+        confirm_url = match.group(1)
+
+        # Follow reset link (Django redirects to set-password token view) and submit new password
+        confirm_get = self.client.get(confirm_url, follow=True)
+        self.assertEqual(confirm_get.status_code, 200)
+        self.assertContains(confirm_get, "设置新密码")
+        final_confirm_url = confirm_get.request["PATH_INFO"]
+        confirm_post = self.client.post(
+            final_confirm_url,
+            {
+                "new_password1": "NewBudinguPass!2026",
+                "new_password2": "NewBudinguPass!2026",
+            },
+        )
+        self.assertRedirects(confirm_post, reverse("password_reset_complete"))
+
+        # Verify alice can log in with her newly reset password
+        self.assertTrue(
+            self.client.login(username=self.alice.username, password="NewBudinguPass!2026")
+        )

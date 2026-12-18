@@ -5,6 +5,7 @@ from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils import timezone
 
+from .mail_utils import send_knock_invite_email
 from .models import Comment, CommentThank, InviteCode, KnockRequest, Post, PostFlag, Reaction, SandboxNote, User
 
 
@@ -114,11 +115,12 @@ class KnockRequestAdmin(admin.ModelAdmin):
     list_filter = ("status", "created_at")
     search_fields = ("email", "profile_url", "intro")
     readonly_fields = ("invite_code", "reviewed_by", "reviewed_at", "created_at")
-    actions = ["approve_and_issue_invite", "reject_knocks"]
+    actions = ["approve_and_issue_invite", "resend_invite_email", "reject_knocks"]
 
-    @admin.action(description="通过审核并一键发码（72 小时有效）")
+    @admin.action(description="通过审核并一键发码 + 自动发送邀请邮件（72 小时有效）")
     def approve_and_issue_invite(self, request, queryset):
         issued = []
+        failed = []
         now = timezone.now()
         knock_hours = getattr(settings, "KNOCK_INVITE_EXPIRE_HOURS", 72)
         expires_at = now + timedelta(hours=knock_hours)
@@ -133,7 +135,12 @@ class KnockRequestAdmin(admin.ModelAdmin):
             knock.reviewed_by = request.user
             knock.reviewed_at = now
             knock.save(update_fields=["status", "invite_code", "reviewed_by", "reviewed_at"])
-            issued.append(f"{knock.email} -> {invite.code}")
+
+            ok, note = send_knock_invite_email(knock, invite)
+            if ok:
+                issued.append(f"{knock.email} -> {invite.code}（{note}）")
+            else:
+                failed.append(f"{knock.email} -> {invite.code}（邮件发送失败：{note}）")
 
         if issued:
             self.message_user(
@@ -141,8 +148,49 @@ class KnockRequestAdmin(admin.ModelAdmin):
                 f"已通过并生成邀请码（{knock_hours} 小时有效）：" + " | ".join(issued),
                 level=messages.SUCCESS,
             )
-        else:
+        if failed:
+            self.message_user(
+                request,
+                "邀请码已生成但以下邮件发送失败（可稍后选中「重发邀请邮件」或手动发送）：" + " | ".join(failed),
+                level=messages.ERROR,
+            )
+        if not issued and not failed:
             self.message_user(request, "所选记录中没有待审核申请。", level=messages.WARNING)
+
+    @admin.action(description="重发邀请邮件（仅已通过且邀请码仍有效）")
+    def resend_invite_email(self, request, queryset):
+        resent = []
+        failed = []
+        for knock in queryset.filter(
+            status=KnockRequest.STATUS_APPROVED, invite_code__isnull=False
+        ).select_related("invite_code"):
+            invite = knock.invite_code
+            if not invite.is_valid:
+                continue
+            ok, note = send_knock_invite_email(knock, invite)
+            if ok:
+                resent.append(f"{knock.email} -> {invite.code}（{note}）")
+            else:
+                failed.append(f"{knock.email}（{note}）")
+
+        if resent:
+            self.message_user(
+                request,
+                "已重发邀请邮件：" + " | ".join(resent),
+                level=messages.SUCCESS,
+            )
+        if failed:
+            self.message_user(
+                request,
+                "以下邀请邮件重发失败：" + " | ".join(failed),
+                level=messages.ERROR,
+            )
+        if not resent and not failed:
+            self.message_user(
+                request,
+                "所选记录中没有「已通过且邀请码仍有效」的申请。",
+                level=messages.WARNING,
+            )
 
     @admin.action(description="标记为已婉拒")
     def reject_knocks(self, request, queryset):

@@ -18,7 +18,10 @@
       {{ form.password }}
       {{ form.password.errors }}
     </div>
-    <button type="submit" class="btn">登录</button>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <button type="submit" class="btn">登录</button>
+      <a href="{% url 'password_reset' %}" style="font-size:13px;color:var(--muted);">忘记密码？</a>
+    </div>
   </form>
   <p class="help" style="margin-top: 14px;">
     新朋友？<a href="{% url 'knock' %}" style="color:var(--maple);"><u>敲门入谷</u></a> 或 <a href="{% url 'register' %}" style="color:var(--maple);"><u>使用邀请码注册</u></a>。
