@@ -13,3 +13,6 @@ dependencies = [
     "nh3>=0.2.20,<1.0",
     "gunicorn>=23.0,<24.0",
 ]
+
+[tool.setuptools.packages.find]
+include = ["config*", "core*"]

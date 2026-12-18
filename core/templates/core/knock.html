@@ -23,6 +23,7 @@
 
     <form method="post">
       {% csrf_token %}
+      <input type="hidden" name="knock_ts" value="{{ knock_ts }}">
       <div class="hp-field" aria-hidden="true">
         <label for="id_website_hp">Leave this field empty</label>
         <input type="text" id="id_website_hp" name="website_hp" value="" tabindex="-1" autocomplete="off">
@@ -43,8 +44,16 @@
         {{ form.profile_url }}
         {{ form.profile_url.errors }}
       </div>
+      {% if turnstile_site_key %}
+        <div class="form-row">
+          <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="auto"></div>
+        </div>
+      {% endif %}
       <button type="submit" class="btn">轻敲谷门</button>
     </form>
+    {% if turnstile_site_key %}
+      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    {% endif %}
   {% endif %}
 </div>
 {% endblock %}

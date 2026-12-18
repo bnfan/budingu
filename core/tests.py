@@ -1,4 +1,6 @@
 from datetime import timedelta
+import time
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.db import connection
@@ -8,6 +10,7 @@ from django.utils import timezone
 
 from .markdown_utils import render_markdown
 from .models import Comment, CommentThank, InviteCode, KnockRequest, Post, Reaction, SandboxNote, User
+from .views import _make_knock_ts_token
 
 
 class SQLiteAndMarkdownTests(TestCase):
@@ -233,18 +236,48 @@ class CoreModelAndFlowTests(TestCase):
         self.assertTrue(c1.is_folded)
 
     def test_knock_and_invite_registration_flow(self):
+        aged_ts = _make_knock_ts_token(int(time.time()) - 10)
+        fresh_ts = _make_knock_ts_token(int(time.time()))
+
         # Bot filling invisible honeypot field is silently discarded without saving
         bot_resp = self.client.post(
             reverse("knock"),
             {
                 "email": "bot@spam.example",
                 "profile_url": "https://spam.example",
-                "intro": "Buy cheap links now",
+                "intro": "Buy cheap links now, at least fifteen chars long.",
                 "website_hp": "https://spam.example",
+                "knock_ts": aged_ts,
             },
             REMOTE_ADDR="10.0.0.99",
         )
         self.assertEqual(bot_resp.status_code, 200)
+        self.assertEqual(KnockRequest.objects.count(), 0)
+
+        # Missing/tampered timestamp token or same-second bot submission is rejected
+        no_ts_resp = self.client.post(
+            reverse("knock"),
+            {
+                "email": "fastbot@spam.example",
+                "profile_url": "",
+                "intro": "这是一条超过十五个字的机器人直发测试申请内容。",
+            },
+            REMOTE_ADDR="10.0.0.98",
+        )
+        self.assertContains(no_ts_resp, "表单已过期")
+        self.assertEqual(KnockRequest.objects.count(), 0)
+
+        too_fast_resp = self.client.post(
+            reverse("knock"),
+            {
+                "email": "fastbot@spam.example",
+                "profile_url": "",
+                "intro": "这是一条超过十五个字的同秒提交测试申请内容。",
+                "knock_ts": fresh_ts,
+            },
+            REMOTE_ADDR="10.0.0.98",
+        )
+        self.assertContains(too_fast_resp, "提交过快")
         self.assertEqual(KnockRequest.objects.count(), 0)
 
         # Intro length validation: < 15 chars or > 200 chars rejected
@@ -254,6 +287,7 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "short@example.com",
                 "profile_url": "",
                 "intro": "求一个邀请码",
+                "knock_ts": aged_ts,
             },
             REMOTE_ADDR="10.0.0.5",
         )
@@ -264,6 +298,7 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "long@example.com",
                 "profile_url": "",
                 "intro": "折" * 201,
+                "knock_ts": aged_ts,
             },
             REMOTE_ADDR="10.0.0.5",
         )
@@ -277,6 +312,7 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "alice+extra@example.com",
                 "profile_url": "",
                 "intro": "这是一条来自已注册邮箱别名的敲门入谷测试申请。",
+                "knock_ts": aged_ts,
             },
             REMOTE_ADDR="10.0.0.8",
         )
@@ -290,6 +326,7 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "new.dev@gmail.com",
                 "profile_url": "小红书：@charlie",
                 "intro": "在做本地优先的 SQLite 笔记工具，希望能跟大家交流。",
+                "knock_ts": aged_ts,
             },
             REMOTE_ADDR="10.0.0.1",
         )
@@ -303,6 +340,7 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "newdev+retry@gmail.com",
                 "profile_url": "",
                 "intro": "补充一份更详细的个人项目介绍，希望再次申请敲门入谷。",
+                "knock_ts": aged_ts,
             },
             REMOTE_ADDR="10.0.0.2",
         )
@@ -316,6 +354,7 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "newdev+spam@gmail.com",
                 "profile_url": "",
                 "intro": "这是一条超过十五个字的邮箱别名绕过测试自我介绍。",
+                "knock_ts": aged_ts,
             },
             REMOTE_ADDR="10.0.0.3",
         )
@@ -329,6 +368,7 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "second@example.com",
                 "profile_url": "https://github.com/second",
                 "intro": "这是来自同一网络的第二个认真敲门入谷自我介绍。",
+                "knock_ts": aged_ts,
             },
             REMOTE_ADDR="10.0.0.1",
         )
@@ -339,6 +379,7 @@ class CoreModelAndFlowTests(TestCase):
                 "email": "third@example.com",
                 "profile_url": "https://github.com/third",
                 "intro": "这是来自同一网络的第三次测试敲门入谷自我介绍。",
+                "knock_ts": aged_ts,
             },
             REMOTE_ADDR="10.0.0.1",
         )
@@ -1433,3 +1474,71 @@ class CoreModelAndFlowTests(TestCase):
             self.assertEqual(resp.status_code, 200)
             self.assertContains(resp, "返回资料卡")
             self.assertNotContains(resp, 'class="side-col"')
+
+    @override_settings(
+        TURNSTILE_SITE_KEY="test-site-key",
+        TURNSTILE_SECRET_KEY="test-secret-key",
+        TRUST_CLOUDFLARE_HEADERS=True,
+    )
+    def test_knock_turnstile_and_cloudflare_real_ip(self):
+        # GET /knock/ renders Cloudflare Turnstile widget & script when keys are configured
+        get_resp = self.client.get(reverse("knock"))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertContains(get_resp, 'class="cf-turnstile"')
+        self.assertContains(get_resp, 'data-sitekey="test-site-key"')
+        self.assertContains(get_resp, "challenges.cloudflare.com/turnstile/v0/api.js")
+
+        aged_ts = _make_knock_ts_token(int(time.time()) - 10)
+
+        # Missing Turnstile response token is rejected without saving
+        missing_token_resp = self.client.post(
+            reverse("knock"),
+            {
+                "email": "turnstile_fail@example.com",
+                "profile_url": "",
+                "intro": "这是一条超过十五个字的真人申请内容，但未通过人机验证。",
+                "knock_ts": aged_ts,
+            },
+            HTTP_CF_CONNECTING_IP="203.0.113.42",
+            HTTP_X_FORWARDED_FOR="172.71.151.157",
+        )
+        self.assertContains(missing_token_resp, "人机验证未通过")
+        self.assertEqual(KnockRequest.objects.count(), 0)
+
+        # Mocked Cloudflare siteverify returning success=False is rejected
+        with patch("core.views._verify_turnstile_token", return_value=False) as mock_verify:
+            fail_resp = self.client.post(
+                reverse("knock"),
+                {
+                    "email": "turnstile_fail@example.com",
+                    "profile_url": "",
+                    "intro": "这是一条超过十五个字的真人申请内容，测试校验失败分支。",
+                    "knock_ts": aged_ts,
+                    "cf-turnstile-response": "bad-token",
+                },
+                HTTP_CF_CONNECTING_IP="203.0.113.42",
+                HTTP_X_FORWARDED_FOR="172.71.151.157",
+            )
+            self.assertContains(fail_resp, "人机验证未通过")
+            mock_verify.assert_called_once_with("bad-token", "203.0.113.42")
+        self.assertEqual(KnockRequest.objects.count(), 0)
+
+        # Mocked Cloudflare siteverify returning success=True saves with real CF-Connecting-IP (not edge IP)
+        with patch("core.views._verify_turnstile_token", return_value=True) as mock_verify:
+            ok_resp = self.client.post(
+                reverse("knock"),
+                {
+                    "email": "turnstile_ok@example.com",
+                    "profile_url": "https://github.com/realhuman",
+                    "intro": "这是一条超过十五个字的真人申请内容，已经顺利通过验证。",
+                    "knock_ts": aged_ts,
+                    "cf-turnstile-response": "valid-token",
+                },
+                HTTP_CF_CONNECTING_IP="203.0.113.42",
+                HTTP_X_FORWARDED_FOR="172.71.151.157",
+            )
+            self.assertEqual(ok_resp.status_code, 200)
+            self.assertContains(ok_resp, "已收到你的敲门入谷申请")
+            mock_verify.assert_called_once_with("valid-token", "203.0.113.42")
+        saved = KnockRequest.objects.get(email="turnstile_ok@example.com")
+        self.assertEqual(saved.submit_ip, "203.0.113.42")

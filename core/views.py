@@ -1,10 +1,18 @@
 from datetime import timedelta
+import ipaddress
+import json
+import logging
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db import transaction
 from django.db.models import Count, F, Max, Prefetch, Q
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
@@ -42,11 +50,79 @@ from .models import (
 )
 
 
+logger = logging.getLogger(__name__)
+_KNOCK_TS_SIGNER = TimestampSigner(salt="budingu-knock-ts")
+_KNOCK_TS_MAX_AGE = 7200  # 2 hours
+
+
+def _parse_valid_ip(raw: str) -> str | None:
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return None
+    try:
+        return str(ipaddress.ip_address(cleaned))
+    except ValueError:
+        return None
+
+
 def _get_client_ip(request) -> str | None:
+    if getattr(settings, "TRUST_CLOUDFLARE_HEADERS", False):
+        cf_ip = _parse_valid_ip(request.META.get("HTTP_CF_CONNECTING_IP") or "")
+        if cf_ip:
+            return cf_ip
     xff = (request.META.get("HTTP_X_FORWARDED_FOR") or "").strip()
     if xff:
-        return xff.split(",")[0].strip() or None
-    return (request.META.get("REMOTE_ADDR") or "").strip() or None
+        first_ip = _parse_valid_ip(xff.split(",")[0])
+        if first_ip:
+            return first_ip
+    return _parse_valid_ip(request.META.get("REMOTE_ADDR") or "")
+
+
+def _make_knock_ts_token(now_ts: int | None = None) -> str:
+    return _KNOCK_TS_SIGNER.sign(str(int(time.time() if now_ts is None else now_ts)))
+
+
+def _verify_knock_ts_token(token: str, min_seconds: int) -> tuple[bool, str]:
+    """Validate signed knock form timestamp and enforce minimum human fill time."""
+    if min_seconds <= 0:
+        return True, ""
+    if not (token or "").strip():
+        return False, "invalid"
+    try:
+        issued_at = int(_KNOCK_TS_SIGNER.unsign(token.strip(), max_age=_KNOCK_TS_MAX_AGE))
+    except (BadSignature, SignatureExpired, ValueError):
+        return False, "invalid"
+    elapsed = time.time() - issued_at
+    if elapsed < min_seconds:
+        return False, "too_fast"
+    return True, ""
+
+
+def _verify_turnstile_token(token: str, remote_ip: str | None = None) -> bool:
+    """Verify Cloudflare Turnstile token via stdlib urllib (zero extra dependencies)."""
+    site_key = getattr(settings, "TURNSTILE_SITE_KEY", "").strip()
+    secret_key = getattr(settings, "TURNSTILE_SECRET_KEY", "").strip()
+    if not (site_key and secret_key):
+        return True
+    cleaned = (token or "").strip()
+    if not cleaned:
+        return False
+    payload = {"secret": secret_key, "response": cleaned}
+    if remote_ip:
+        payload["remoteip"] = remote_ip
+    req = urllib.request.Request(
+        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        data=urllib.parse.urlencode(payload).encode("utf-8"),
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        return bool(data.get("success"))
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+        logger.warning("Turnstile verification request failed: %s", exc)
+        return False
 
 
 def _comment_rate_limit_error(user) -> str | None:
@@ -582,7 +658,14 @@ def knock_request(request):
     cooldown_days = getattr(settings, "KNOCK_COOLDOWN_DAYS", 30)
     email_cooldown_limit = getattr(settings, "KNOCK_EMAIL_COOLDOWN_LIMIT", 2)
     ip_daily_limit = getattr(settings, "KNOCK_IP_DAILY_LIMIT", 2)
+    min_submit_seconds = getattr(settings, "KNOCK_MIN_SUBMIT_SECONDS", 4)
+    turnstile_site_key = getattr(settings, "TURNSTILE_SITE_KEY", "").strip()
+    turnstile_secret_key = getattr(settings, "TURNSTILE_SECRET_KEY", "").strip()
+    turnstile_enabled = bool(turnstile_site_key and turnstile_secret_key)
+
     submitted = False
+    knock_ts = _make_knock_ts_token()
+
     if request.method == "POST":
         if not knock_open:
             messages.error(request, "当前敲门入谷通道暂时关闭，仅开放老谷民邀请入谷。")
@@ -592,48 +675,75 @@ def knock_request(request):
             submitted = True
             form = KnockRequestForm()
         else:
+            posted_ts = (request.POST.get("knock_ts") or "").strip()
+            ts_ok, ts_reason = _verify_knock_ts_token(posted_ts, min_submit_seconds)
+            if ts_reason != "invalid" and posted_ts:
+                # Preserve valid original timestamp across form errors so humans aren't penalized on retry.
+                knock_ts = posted_ts
+
             form = KnockRequestForm(request.POST)
             if form.is_valid():
-                email = form.cleaned_data["email"].strip()
-                norm_email = normalize_email_address(email)
                 client_ip = _get_client_ip(request)
-                now = timezone.now()
-                since = now - timedelta(days=cooldown_days)
-                if email_is_registered(email):
-                    form.add_error(
-                        "email",
-                        "该邮箱已注册过布丁谷账号，请直接登录。",
-                    )
-                elif (
-                    KnockRequest.objects.filter(
-                        Q(normalized_email=norm_email) | Q(email__iexact=email),
-                        created_at__gte=since,
-                    ).count()
-                    >= email_cooldown_limit
-                ):
-                    form.add_error(
-                        "email",
-                        f"该邮箱在最近 {cooldown_days} 天内已达到提交上限（{email_cooldown_limit} 次），请勿重复提交，耐心等待审核。",
-                    )
-                elif (
-                    client_ip
-                    and KnockRequest.objects.filter(
-                        submit_ip=client_ip,
-                        created_at__gte=now - timedelta(hours=24),
-                    ).count()
-                    >= ip_daily_limit
+                if not ts_ok:
+                    if ts_reason == "too_fast":
+                        form.add_error(
+                            None,
+                            "提交过快，请认真填写自我介绍后再轻敲谷门。",
+                        )
+                    else:
+                        knock_ts = _make_knock_ts_token()
+                        form.add_error(
+                            None,
+                            "页面表单已过期，请稍候片刻后重新点击提交。",
+                        )
+                elif turnstile_enabled and not _verify_turnstile_token(
+                    request.POST.get("cf-turnstile-response", ""), client_ip
                 ):
                     form.add_error(
                         None,
-                        "当前网络在 24 小时内提交申请次数过多，请明天再试。",
+                        "人机验证未通过，请完成下方验证后再提交。",
                     )
                 else:
-                    knock = form.save(commit=False)
-                    knock.normalized_email = norm_email
-                    knock.submit_ip = client_ip
-                    knock.save()
-                    submitted = True
-                    form = KnockRequestForm()
+                    email = form.cleaned_data["email"].strip()
+                    norm_email = normalize_email_address(email)
+                    now = timezone.now()
+                    since = now - timedelta(days=cooldown_days)
+                    if email_is_registered(email):
+                        form.add_error(
+                            "email",
+                            "该邮箱已注册过布丁谷账号，请直接登录。",
+                        )
+                    elif (
+                        KnockRequest.objects.filter(
+                            Q(normalized_email=norm_email) | Q(email__iexact=email),
+                            created_at__gte=since,
+                        ).count()
+                        >= email_cooldown_limit
+                    ):
+                        form.add_error(
+                            "email",
+                            f"该邮箱在最近 {cooldown_days} 天内已达到提交上限（{email_cooldown_limit} 次），请勿重复提交，耐心等待审核。",
+                        )
+                    elif (
+                        client_ip
+                        and KnockRequest.objects.filter(
+                            submit_ip=client_ip,
+                            created_at__gte=now - timedelta(hours=24),
+                        ).count()
+                        >= ip_daily_limit
+                    ):
+                        form.add_error(
+                            None,
+                            "当前网络在 24 小时内提交申请次数过多，请明天再试。",
+                        )
+                    else:
+                        knock = form.save(commit=False)
+                        knock.normalized_email = norm_email
+                        knock.submit_ip = client_ip
+                        knock.save()
+                        submitted = True
+                        form = KnockRequestForm()
+                        knock_ts = _make_knock_ts_token()
     else:
         form = KnockRequestForm()
     return render(
@@ -644,6 +754,8 @@ def knock_request(request):
             "submitted": submitted,
             "knock_open": knock_open,
             "cooldown_days": cooldown_days,
+            "knock_ts": knock_ts,
+            "turnstile_site_key": turnstile_site_key if turnstile_enabled else "",
         },
     )
 
