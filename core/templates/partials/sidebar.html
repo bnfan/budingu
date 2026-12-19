@@ -45,7 +45,7 @@
       <a class="btn btn-block" href="{% url 'post_create' %}">+ 发布新帖</a>
     {% endif %}
 
-    <div class="side-links">
+    <div class="side-links side-links-grid">
       <a href="{% url 'notifications' %}" class="nav-notify {% if unread_notifications_count %}has-unread{% endif %}">我的提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
       {% if sidebar_user_active_tree %}
         <a href="{% url 'tree_detail' sidebar_user_active_tree.pk %}">我的树</a>
