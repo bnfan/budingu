@@ -1,9 +1,22 @@
+import hashlib
+
 from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
 from .models import Comment, Post, ProjectTree, Reaction, SandboxNote, User
 from .trees import TREE_ICON_VERSION
+
+
+def _compute_css_version() -> str:
+    css_path = settings.BASE_DIR / "static" / "css" / "style.css"
+    try:
+        return hashlib.sha256(css_path.read_bytes()).hexdigest()[:10]
+    except OSError:
+        return "1"
+
+
+_CSS_VERSION = _compute_css_version()
 
 SEASON_META = {
     "spring": ("icons/maple-tree-spring.svg", "春夏绿枫"),
@@ -94,5 +107,6 @@ def site_sidebar(request):
         "maple_logo_path": logo_path,
         "maple_season_label": season_label,
         "tree_icon_version": TREE_ICON_VERSION,
+        "css_version": _compute_css_version() if settings.DEBUG else _CSS_VERSION,
         "silent_hours": getattr(settings, "NEW_MEMBER_SILENT_HOURS", 24),
     }
