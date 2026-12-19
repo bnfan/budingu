@@ -46,6 +46,17 @@
     </div>
   </div>
 
+  {% if post.tree %}
+    <div class="ref-link-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="help" style="margin:0;">谷林项目树：</span>
+      <a href="{% url 'tree_detail' post.tree.pk %}" style="display:inline-flex;align-items:center;gap:5px;font-weight:600;">
+        <img class="px-tree-img" src="{{ post.tree.icon_url }}" alt="" style="width:18px;height:18px;">
+        <span>{{ post.tree.name }}</span>
+      </a>
+      <span class="tree-stage-badge stage-{{ post.tree.stage }}">{{ post.tree.get_stage_display }}</span>
+    </div>
+  {% endif %}
+
   {% if post.url %}
     <div class="ref-link-bar">
       <span class="help" style="margin:0;">作品 / 参考链接：</span>

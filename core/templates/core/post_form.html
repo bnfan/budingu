@@ -47,6 +47,13 @@
         {{ form.url }}
         {{ form.url.errors }}
       </div>
+      {% if form.tree %}
+        <div class="form-row">
+          <label for="{{ form.tree.id_for_label }}">关联到我的树（选填，发布后自动记入该树的成长年轮）</label>
+          {{ form.tree }}
+          {{ form.tree.errors }}
+        </div>
+      {% endif %}
       {% if not is_edit %}
         <div class="form-row">
           <div class="sandbox-banner" style="padding:10px 12px;">

@@ -129,6 +129,8 @@ MAPLE_SEASON = os.environ.get("MAPLE_SEASON", "").strip().lower()
 POST_MIN_BODY_CHARS = int(os.environ.get("POST_MIN_BODY_CHARS", "30"))
 POST_DAILY_LIMIT = int(os.environ.get("POST_DAILY_LIMIT", "1"))
 EDIT_WINDOW_MINUTES = int(os.environ.get("EDIT_WINDOW_MINUTES", "15"))
+TREE_MIN_ARCHIVE_DAYS = int(os.environ.get("TREE_MIN_ARCHIVE_DAYS", "7"))
+TREE_WATER_DAILY_LIMIT = int(os.environ.get("TREE_WATER_DAILY_LIMIT", "10"))
 
 L2_SETTLED_DAYS = int(os.environ.get("L2_SETTLED_DAYS", "15"))
 L2_UNIQUE_THANKERS = int(os.environ.get("L2_UNIQUE_THANKERS", "5"))

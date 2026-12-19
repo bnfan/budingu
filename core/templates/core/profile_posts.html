@@ -27,6 +27,12 @@
                 <div class="post-main">
                   <div class="post-title-line">
                     <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
+                    {% if post.tree %}
+                      <a class="post-tree-chip" href="{% url 'tree_detail' post.tree.pk %}">
+                        <img class="px-tree-img" src="{{ post.tree.icon_url }}" alt="">
+                        <span>{{ post.tree.name }}</span>
+                      </a>
+                    {% endif %}
                     {% if post.url %}<span class="post-domain">({{ post.domain }})</span>{% endif %}
                   </div>
                   <div class="post-meta">

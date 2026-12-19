@@ -1,0 +1,65 @@
+{% load static %}
+<span id="tree-water-{{ tree.pk }}" class="tree-water-wrap {% if mode == 'card' %}is-card{% endif %}">
+  {% if tree.is_archived %}
+    <span class="tree-water-btn is-static" title="枯木已归档，生前累计收获 {{ tree.water_count }} 次浇水">
+      <img class="px-icon" src="{% static 'icons/water-drop.svg' %}" alt="浇水">
+      <span class="tree-water-num">{{ tree.water_count }}</span>
+    </span>
+  {% elif user.is_authenticated %}
+    {% if user.id == tree.owner_id %}
+      <span class="tree-water-btn is-static" title="自己的项目树（累计收获 {{ tree.water_count }} 次浇水）">
+        <img class="px-icon" src="{% static 'icons/water-drop.svg' %}" alt="浇水">
+        {% if mode != 'card' %}<span>收获浇水</span>{% endif %}
+        <span class="tree-water-num">{{ tree.water_count }}</span>
+      </span>
+    {% elif not user.can_give_thanks %}
+      <span class="tree-water-btn is-static" style="opacity:0.55;" title="布丁新客静默期内暂不能浇水">
+        <img class="px-icon" src="{% static 'icons/water-drop.svg' %}" alt="浇水">
+        <span class="tree-water-num">{{ tree.water_count }}</span>
+      </span>
+    {% elif tree.watered_today %}
+      <span
+        class="tree-water-btn is-watered"
+        aria-pressed="true"
+        title="今天已为「{{ tree.name }}」浇过水，明天可以再来（今日已浇 {{ water_daily_used }} / {{ water_daily_limit }} 棵）"
+      >
+        <img class="px-icon" src="{% static 'icons/water-drop-lit.svg' %}" alt="今日已浇水">
+        {% if mode != 'card' %}<span>今日已浇水</span>{% endif %}
+        <span class="tree-water-num">{{ tree.water_count }}</span>
+      </span>
+    {% elif water_daily_used >= water_daily_limit %}
+      <span
+        class="tree-water-btn is-static is-limit"
+        title="今日已给 {{ water_daily_limit }} 棵树浇过水，明天再来谷林逛逛吧"
+      >
+        <img class="px-icon" src="{% static 'icons/water-drop.svg' %}" alt="今日额度已用完">
+        {% if mode != 'card' %}<span>今日已浇满</span>{% endif %}
+        <span class="tree-water-num">{{ tree.water_count }}</span>
+      </span>
+    {% else %}
+      <button
+        type="button"
+        class="tree-water-btn"
+        hx-post="{% url 'tree_water' tree.pk %}"
+        hx-vals='{"mode": "{{ mode|default:"detail" }}"}'
+        hx-target="#tree-water-{{ tree.pk }}"
+        hx-swap="outerHTML"
+        aria-pressed="false"
+        title="给「{{ tree.name }}」浇一瓢水（每人每天每树 1 次，今日已浇 {{ water_daily_used }} / {{ water_daily_limit }} 棵）"
+      >
+        <img class="px-icon" src="{% static 'icons/water-drop.svg' %}" alt="浇水">
+        {% if mode != 'card' %}<span>浇水</span>{% endif %}
+        <span class="tree-water-num">{{ tree.water_count }}</span>
+      </button>
+    {% endif %}
+  {% else %}
+    <a class="tree-water-btn" href="{% url 'login' %}?next={{ request.path }}" title="登录后给这棵树浇一瓢水">
+      <img class="px-icon" src="{% static 'icons/water-drop.svg' %}" alt="浇水">
+      {% if mode != 'card' %}<span>浇水</span>{% endif %}
+      <span class="tree-water-num">{{ tree.water_count }}</span>
+    </a>
+  {% endif %}
+  {% if water_notice %}
+    <span class="tree-water-notice">{{ water_notice }}</span>
+  {% endif %}
+</span>

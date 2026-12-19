@@ -8,7 +8,21 @@ from django.db import transaction
 from django.utils import timezone
 
 from .mail_utils import send_knock_invite_email
-from .models import Comment, CommentThank, InviteCode, KnockRequest, Post, PostFlag, Reaction, SandboxNote, User
+from .models import (
+    Comment,
+    CommentThank,
+    InviteCode,
+    KnockRequest,
+    Post,
+    PostFlag,
+    ProjectTree,
+    Reaction,
+    SandboxNote,
+    TreeLog,
+    TreeNote,
+    TreeWater,
+    User,
+)
 
 
 @admin.register(User)
@@ -348,7 +362,7 @@ class PostAdmin(admin.ModelAdmin):
     list_filter = ("is_draft", "flag_exempt", "created_at")
     list_editable = ("is_draft", "flag_exempt")
     search_fields = ("title", "url", "body_md", "author__username")
-    raw_id_fields = ("author",)
+    raw_id_fields = ("author", "tree")
     actions = ["publish_drafts", "exempt_from_auto_filter"]
 
     def save_model(self, request, obj, form, change):
@@ -427,3 +441,57 @@ class SandboxNoteAdmin(admin.ModelAdmin):
     def purge_expired_notes(self, request, queryset):
         deleted = SandboxNote.purge_expired()
         self.message_user(request, f"已清理 {deleted} 条过期沙盒留言。", level=messages.SUCCESS)
+
+
+class TreeLogInline(admin.TabularInline):
+    model = TreeLog
+    extra = 0
+    readonly_fields = ("created_at",)
+
+
+@admin.register(ProjectTree)
+class ProjectTreeAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "owner",
+        "species",
+        "stage",
+        "water_count",
+        "started_on",
+        "archived_on",
+        "stage_updated_at",
+    )
+    list_filter = ("stage", "species", "created_at")
+    search_fields = ("name", "tagline", "epitaph", "url", "owner__username")
+    raw_id_fields = ("owner",)
+    readonly_fields = ("created_at",)
+    inlines = [TreeLogInline]
+
+
+@admin.register(TreeLog)
+class TreeLogAdmin(admin.ModelAdmin):
+    list_display = ("tree", "from_stage", "to_stage", "note", "created_at")
+    list_filter = ("to_stage", "created_at")
+    search_fields = ("tree__name", "note")
+    raw_id_fields = ("tree",)
+
+
+@admin.register(TreeWater)
+class TreeWaterAdmin(admin.ModelAdmin):
+    list_display = ("tree", "user", "watered_on", "created_at")
+    list_filter = ("watered_on",)
+    search_fields = ("tree__name", "user__username")
+    raw_id_fields = ("tree", "user")
+
+
+@admin.register(TreeNote)
+class TreeNoteAdmin(admin.ModelAdmin):
+    list_display = ("short_body", "tree", "author", "is_folded", "created_at")
+    list_filter = ("is_folded", "created_at")
+    list_editable = ("is_folded",)
+    search_fields = ("body_md", "tree__name", "author__username")
+    raw_id_fields = ("tree", "author")
+
+    @admin.display(description="树下留言")
+    def short_body(self, obj: TreeNote) -> str:
+        return obj.body_md[:50]

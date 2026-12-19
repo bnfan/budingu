@@ -59,6 +59,51 @@
           </div>
         {% endif %}
 
+        {% if active_tree or archived_trees %}
+          <div class="hn-profile-row">
+            <dt>谷林项目树</dt>
+            <dd style="display:flex;flex-direction:column;gap:8px;">
+              {% if active_tree %}
+                <a class="profile-tree-card" href="{% url 'tree_detail' active_tree.pk %}">
+                  <img class="px-tree-img" src="{{ active_tree.icon_url }}" alt="{{ active_tree.get_species_display }}">
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <strong>{{ active_tree.name }}</strong>
+                      <span class="tree-stage-badge stage-{{ active_tree.stage }}">{{ active_tree.get_stage_display }}</span>
+                    </div>
+                    <div class="help" style="margin:2px 0 0;">{{ active_tree.tagline }}</div>
+                  </div>
+                </a>
+              {% endif %}
+              {% if archived_trees %}
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  {% for t in archived_trees %}
+                    <a class="profile-tree-card" style="opacity:0.82;" href="{% url 'tree_detail' t.pk %}">
+                      <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
+                      <div style="min-width:0;flex:1;">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <span>{{ t.name }}</span>
+                          <span class="tree-stage-badge stage-withered">{{ t.get_stage_display }}</span>
+                        </div>
+                        {% if t.epitaph %}
+                          <div class="help" style="margin:2px 0 0;">“{{ t.epitaph }}”</div>
+                        {% endif %}
+                      </div>
+                    </a>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </dd>
+          </div>
+        {% elif user == member %}
+          <div class="hn-profile-row">
+            <dt>谷林项目树</dt>
+            <dd>
+              <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">去谷林种下你的第一棵项目树 &rarr;</a>
+            </dd>
+          </div>
+        {% endif %}
+
         {% if member.can_showcase_project and member.showcase_name %}
           <div class="hn-profile-row">
             <dt>我的作品</dt>

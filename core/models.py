@@ -12,6 +12,18 @@ from django.utils import timezone
 
 from .avatar import avatar_config_hash, normalize_avatar_config
 from .markdown_utils import render_markdown
+from .trees import (
+    TREE_ICON_VERSION,
+    TREE_SPECIES_CHOICES,
+    TREE_STAGE_CHOICES,
+    TREE_STAGE_FRUIT,
+    TREE_STAGE_GROWN,
+    TREE_STAGE_SAPLING,
+    TREE_STAGE_SEED,
+    TREE_STAGE_SPROUT,
+    TREE_STAGE_WITHERED,
+    TREE_STAGES,
+)
 
 
 def generate_invite_code() -> str:
@@ -582,11 +594,22 @@ class User(AbstractUser):
             .order_by("-created_at")
         )
 
+    def tree_note_notifications_queryset(self):
+        """Visible feedback notes left by other residents under this user's trees."""
+        return (
+            TreeNote.objects.filter(is_folded=False, tree__owner_id=self.pk)
+            .exclude(author_id=self.pk)
+            .select_related("author", "tree")
+            .order_by("-created_at")
+        )
+
     def unread_notifications_count(self) -> int:
-        qs = self.reply_notifications_queryset()
+        reply_qs = self.reply_notifications_queryset()
+        tree_qs = self.tree_note_notifications_queryset()
         if self.notifications_read_at:
-            qs = qs.filter(created_at__gt=self.notifications_read_at)
-        return qs.count()
+            reply_qs = reply_qs.filter(created_at__gt=self.notifications_read_at)
+            tree_qs = tree_qs.filter(created_at__gt=self.notifications_read_at)
+        return reply_qs.count() + tree_qs.count()
 
 
 class InviteCode(models.Model):
@@ -721,12 +744,326 @@ class KnockRequest(models.Model):
         super().save(*args, **kwargs)
 
 
+class ProjectTree(models.Model):
+    STAGE_SEED = TREE_STAGE_SEED
+    STAGE_SPROUT = TREE_STAGE_SPROUT
+    STAGE_SAPLING = TREE_STAGE_SAPLING
+    STAGE_GROWN = TREE_STAGE_GROWN
+    STAGE_FRUIT = TREE_STAGE_FRUIT
+    STAGE_WITHERED = TREE_STAGE_WITHERED
+
+    STAGE_CHOICES = TREE_STAGE_CHOICES
+    SPECIES_CHOICES = TREE_SPECIES_CHOICES
+
+    owner = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="project_trees",
+        verbose_name="树主",
+    )
+    name = models.CharField(max_length=20, verbose_name="项目名称")
+    tagline = models.CharField(max_length=60, verbose_name="一句话简介")
+    url = models.URLField(blank=True, verbose_name="项目 / 仓库链接")
+    species = models.CharField(
+        max_length=16,
+        choices=SPECIES_CHOICES,
+        default="maple",
+        verbose_name="树种",
+    )
+    stage = models.CharField(
+        max_length=16,
+        choices=STAGE_CHOICES,
+        default=STAGE_SEED,
+        db_index=True,
+        verbose_name="生命阶段",
+    )
+    started_on = models.DateField(
+        default=timezone.localdate,
+        verbose_name="播种 · 启动日期",
+    )
+    archived_on = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name="枯木 · 归档日期",
+    )
+    epitaph = models.TextField(
+        max_length=200,
+        blank=True,
+        verbose_name="枯木寄语 / 复盘",
+    )
+    water_count = models.PositiveIntegerField(default=0, verbose_name="累计浇水数")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="记录创建时间")
+    stage_updated_at = models.DateTimeField(default=timezone.now, db_index=True, verbose_name="最近生长时间")
+    archived_at = models.DateTimeField(null=True, blank=True, verbose_name="归档操作时间")
+
+    class Meta:
+        ordering = ["-stage_updated_at", "-created_at"]
+        verbose_name = "谷林项目树"
+        verbose_name_plural = "谷林项目树"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner"],
+                condition=~Q(stage=TREE_STAGE_WITHERED),
+                name="unique_active_tree_per_owner",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.get_stage_display()}) · {self.owner.username}"
+
+    def get_absolute_url(self) -> str:
+        return reverse("tree_detail", args=[self.pk])
+
+    @property
+    def is_archived(self) -> bool:
+        return self.stage == self.STAGE_WITHERED
+
+    @property
+    def is_active(self) -> bool:
+        return not self.is_archived
+
+    @property
+    def icon_url(self) -> str:
+        return f"{reverse('tree_icon_svg', args=[self.species, self.stage])}?v={TREE_ICON_VERSION}"
+
+    @property
+    def domain(self) -> str:
+        if not self.url:
+            return ""
+        host = urlparse(self.url).netloc.lower()
+        return host[4:] if host.startswith("www.") else host
+
+    @property
+    def min_archive_days(self) -> int:
+        return max(0, int(getattr(settings, "TREE_MIN_ARCHIVE_DAYS", 7)))
+
+    @property
+    def archive_unlock_date(self):
+        return self.started_on + timedelta(days=self.min_archive_days)
+
+    @property
+    def can_archive(self) -> bool:
+        if self.is_archived:
+            return False
+        return timezone.localdate() >= self.archive_unlock_date
+
+    @property
+    def archive_remaining_days(self) -> int:
+        return max(0, (self.archive_unlock_date - timezone.localdate()).days)
+
+    @property
+    def archive_remaining_text(self) -> str:
+        days = self.archive_remaining_days
+        if days <= 0:
+            return "已可归档"
+        return f"{days} 天"
+
+    @property
+    def age_label(self) -> str:
+        if self.is_archived:
+            end_date = self.archived_on or (
+                timezone.localdate(self.archived_at) if self.archived_at else timezone.localdate()
+            )
+            days = max(1, (end_date - self.started_on).days)
+            return f"存续 {days} 天"
+        days = max(0, (timezone.localdate() - self.started_on).days)
+        return f"已生长第 {days + 1} 天"
+
+    @property
+    def stage_index(self) -> int:
+        order = [item["id"] for item in TREE_STAGES]
+        try:
+            return order.index(self.stage)
+        except ValueError:
+            return 0
+
+    def clean(self):
+        super().clean()
+        if not (self.name or "").strip():
+            raise ValidationError({"name": "请填写项目名称。"})
+        if not (self.tagline or "").strip():
+            raise ValidationError({"tagline": "请用一句话介绍你的项目。"})
+        today = timezone.localdate()
+        if self.started_on and self.started_on > today:
+            raise ValidationError({"started_on": "播种 · 启动日期不能晚于今天。"})
+        if self.archived_on:
+            if self.archived_on > today:
+                raise ValidationError({"archived_on": "枯木 · 归档日期不能晚于今天。"})
+            if self.started_on and (self.archived_on - self.started_on).days < self.min_archive_days:
+                earliest = self.started_on + timedelta(days=self.min_archive_days)
+                raise ValidationError(
+                    {
+                        "archived_on": (
+                            f"枯木 · 归档日期必须大于等于播种 · 启动日期至少 {self.min_archive_days} 天"
+                            f"（最早 {earliest:%Y-%m-%d}）。"
+                        )
+                    }
+                )
+        if self.owner_id and self.stage != self.STAGE_WITHERED:
+            conflict = ProjectTree.objects.filter(owner_id=self.owner_id).exclude(
+                stage=self.STAGE_WITHERED
+            )
+            if self.pk:
+                conflict = conflict.exclude(pk=self.pk)
+            if conflict.exists():
+                raise ValidationError("你当前已经有一棵正在生长的树，归档为枯木后才能种下新树。")
+
+    def save(self, *args, **kwargs):
+        self.name = (self.name or "").strip()
+        self.tagline = (self.tagline or "").strip()
+        self.epitaph = (self.epitaph or "").strip()
+        if self.stage == self.STAGE_WITHERED:
+            if self.archived_at is None:
+                self.archived_at = timezone.now()
+            if self.archived_on is None:
+                self.archived_on = timezone.localdate()
+        super().save(*args, **kwargs)
+
+
+class TreeLog(models.Model):
+    tree = models.ForeignKey(
+        ProjectTree,
+        on_delete=models.CASCADE,
+        related_name="logs",
+        verbose_name="所属项目树",
+    )
+    from_stage = models.CharField(
+        max_length=16,
+        choices=ProjectTree.STAGE_CHOICES,
+        blank=True,
+        verbose_name="变更前阶段",
+    )
+    to_stage = models.CharField(
+        max_length=16,
+        choices=ProjectTree.STAGE_CHOICES,
+        verbose_name="变更后阶段",
+    )
+    note = models.CharField(max_length=140, blank=True, verbose_name="里程碑说明")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="记录时间")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "树轮记录"
+        verbose_name_plural = "树轮记录"
+
+    def __str__(self) -> str:
+        if self.from_stage:
+            return f"{self.tree.name}: {self.get_from_stage_display()} -> {self.get_to_stage_display()}"
+        return f"{self.tree.name}: 种下（{self.get_to_stage_display()}）"
+
+
+class TreeWater(models.Model):
+    """Daily watering feedback on an active ProjectTree (max 1/tree/day & max 10 trees/day per user)."""
+
+    tree = models.ForeignKey(
+        ProjectTree,
+        on_delete=models.CASCADE,
+        related_name="waters",
+        verbose_name="项目树",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="tree_waters",
+        verbose_name="浇水谷民",
+    )
+    watered_on = models.DateField(
+        default=timezone.localdate,
+        db_index=True,
+        verbose_name="浇水日期",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="浇水时间")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "谷林浇水"
+        verbose_name_plural = "谷林浇水"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tree", "user", "watered_on"],
+                name="unique_tree_water_per_user_day",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user.username} watered {self.tree.name} on {self.watered_on}"
+
+    @classmethod
+    def water(cls, user: User, tree: ProjectTree) -> tuple[str, int]:
+        """Water an active tree once per calendar day within the user's daily quota.
+
+        Returns (status, daily_used_count), where status is one of:
+        'ok', 'already', 'limit', 'self', 'archived', 'silent'.
+        """
+        today = timezone.localdate()
+        daily_limit = max(1, int(getattr(settings, "TREE_WATER_DAILY_LIMIT", 10)))
+
+        if tree.owner_id == user.pk:
+            return "self", cls.objects.filter(user=user, watered_on=today).count()
+        if tree.is_archived:
+            return "archived", cls.objects.filter(user=user, watered_on=today).count()
+        if not user.can_give_thanks:
+            return "silent", cls.objects.filter(user=user, watered_on=today).count()
+
+        with transaction.atomic():
+            if cls.objects.filter(tree=tree, user=user, watered_on=today).exists():
+                used = cls.objects.filter(user=user, watered_on=today).count()
+                return "already", used
+            used = cls.objects.filter(user=user, watered_on=today).count()
+            if used >= daily_limit:
+                return "limit", used
+            cls.objects.create(tree=tree, user=user, watered_on=today)
+            ProjectTree.objects.filter(pk=tree.pk).update(water_count=F("water_count") + 1)
+            tree.refresh_from_db(fields=["water_count"])
+            return "ok", used + 1
+
+
+class TreeNote(models.Model):
+    """Lightweight single-level feedback note left by residents beneath a project tree."""
+
+    tree = models.ForeignKey(
+        ProjectTree,
+        on_delete=models.CASCADE,
+        related_name="notes",
+        verbose_name="所属项目树",
+    )
+    author = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="tree_notes",
+        verbose_name="留言谷民",
+    )
+    body_md = models.TextField(max_length=300, verbose_name="树下留言 (Markdown)")
+    is_folded = models.BooleanField(default=False, db_index=True, verbose_name="已折叠")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="留言时间")
+
+    class Meta:
+        ordering = ["created_at"]
+        verbose_name = "树下留言"
+        verbose_name_plural = "树下留言"
+
+    def __str__(self) -> str:
+        return f"{self.author.username} @ {self.tree.name}: {self.body_md[:30]}"
+
+    @property
+    def body_html(self) -> str:
+        return render_markdown(self.body_md)
+
+
 class Post(models.Model):
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         related_name="posts",
         verbose_name="作者",
+    )
+    tree = models.ForeignKey(
+        ProjectTree,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="posts",
+        verbose_name="关联谷林项目树",
     )
     title = models.CharField(max_length=160, verbose_name="标题")
     url = models.URLField(blank=True, verbose_name="作品 / 参考链接")

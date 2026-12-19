@@ -2,7 +2,8 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import Comment, Post, Reaction, SandboxNote, User
+from .models import Comment, Post, ProjectTree, Reaction, SandboxNote, User
+from .trees import TREE_ICON_VERSION
 
 SEASON_META = {
     "spring": ("icons/maple-tree-spring.svg", "春夏绿枫"),
@@ -56,9 +57,11 @@ def site_sidebar(request):
     sandbox_count = SandboxNote.objects.filter(
         created_at__gte=SandboxNote.active_cutoff()
     ).count()
+    forest_count = ProjectTree.objects.count()
 
     user_counts = None
     unread_notifications_count = 0
+    user_active_tree = None
     if request.user.is_authenticated:
         user_counts = {
             "posts": Post.objects.filter(author=request.user, is_draft=False).count(),
@@ -70,6 +73,11 @@ def site_sidebar(request):
             ).count(),
         }
         unread_notifications_count = request.user.unread_notifications_count()
+        user_active_tree = (
+            ProjectTree.objects.filter(owner=request.user)
+            .exclude(stage=ProjectTree.STAGE_WITHERED)
+            .first()
+        )
 
     season, logo_path, season_label = resolve_maple_season(request)
 
@@ -77,11 +85,14 @@ def site_sidebar(request):
         "sidebar_stats": stats,
         "sidebar_recent_members": recent_members,
         "sidebar_sandbox_count": sandbox_count,
+        "sidebar_forest_count": forest_count,
         "sidebar_user_counts": user_counts,
+        "sidebar_user_active_tree": user_active_tree,
         "unread_notifications_count": unread_notifications_count,
         "search_query": request.GET.get("q", "").strip(),
         "maple_season": season,
         "maple_logo_path": logo_path,
         "maple_season_label": season_label,
+        "tree_icon_version": TREE_ICON_VERSION,
         "silent_hours": getattr(settings, "NEW_MEMBER_SILENT_HOURS", 24),
     }

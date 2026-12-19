@@ -1110,8 +1110,580 @@ textarea { resize: vertical; }
   flex-shrink: 0;
 }
 
+/* Valley Forest (谷林) */
+.px-tree-img {
+  image-rendering: pixelated;
+  display: block;
+}
+.forest-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface-hover);
+}
+.forest-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.forest-tab:hover {
+  border-color: var(--maple-border);
+  color: var(--ink);
+}
+.forest-tab.active {
+  border-color: var(--maple);
+  background: var(--maple-bg);
+  color: var(--maple);
+  font-weight: 600;
+}
+.forest-tab-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  opacity: 0.78;
+}
+.forest-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px;
+}
+.forest-card {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.forest-card:hover {
+  border-color: var(--maple-border);
+  background: var(--surface-hover);
+}
+.forest-card.is-withered {
+  opacity: 0.86;
+  background: var(--banner-bg);
+}
+.forest-icon-frame {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 6px;
+}
+.forest-icon-frame img {
+  width: 44px;
+  height: 44px;
+}
+.forest-icon-frame.stage-fruit,
+.tree-hero-icon.stage-fruit {
+  background: var(--amber-bg);
+  border-color: var(--amber-border);
+}
+.forest-icon-frame.stage-grown,
+.tree-hero-icon.stage-grown {
+  background: var(--green-bg);
+  border-color: var(--green-border);
+}
+.forest-card-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.forest-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.forest-tree-name {
+  font-weight: 700;
+  font-size: 14.5px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+.forest-tagline {
+  margin: 5px 0 8px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.forest-epitaph-preview {
+  margin: -2px 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.forest-card-meta {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.forest-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-secondary);
+}
+.tree-stage-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+.tree-stage-badge.stage-seed {
+  color: var(--green);
+  background: var(--green-bg);
+  border-color: var(--green-border);
+}
+.tree-stage-badge.stage-sprout,
+.tree-stage-badge.stage-sapling {
+  color: var(--green);
+  background: var(--green-bg);
+  border-color: var(--green-border);
+}
+.tree-stage-badge.stage-grown {
+  color: var(--blue);
+  background: var(--blue-bg);
+  border-color: var(--blue-border);
+}
+.tree-stage-badge.stage-fruit {
+  color: var(--amber);
+  background: var(--amber-bg);
+  border-color: var(--amber-border);
+}
+.tree-stage-badge.stage-withered {
+  color: var(--muted);
+  background: var(--banner-bg);
+  border-color: var(--banner-border);
+}
+
+/* Inline tree chip on posts */
+.post-tree-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 4px;
+  margin-left: 6px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  vertical-align: middle;
+  line-height: 1.4;
+}
+.post-tree-chip:hover {
+  border-color: var(--maple-border);
+  color: var(--maple);
+}
+.post-tree-chip img {
+  width: 14px;
+  height: 14px;
+}
+
+/* Species picker & lifecycle preview */
+.species-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.species-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 6px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.species-option:hover {
+  border-color: var(--maple-border);
+  color: var(--ink);
+}
+.species-option.active {
+  border-color: var(--maple);
+  background: var(--maple-bg);
+  color: var(--maple);
+  font-weight: 600;
+}
+.species-option img {
+  width: 36px;
+  height: 36px;
+}
+.tree-lifecycle-preview {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 7px;
+  border: 1px dashed var(--border);
+  background: var(--bg);
+}
+.tree-preview-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.tree-preview-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 11.5px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  text-align: center;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.tree-preview-cell.is-selectable {
+  cursor: pointer;
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--ink-secondary);
+}
+.tree-preview-cell.is-selectable:hover {
+  border-color: var(--maple-border);
+  color: var(--ink);
+}
+.tree-preview-cell.is-locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.tree-preview-cell img {
+  width: 32px;
+  height: 32px;
+}
+.tree-preview-cell.is-current {
+  border-color: var(--maple);
+  background: var(--maple-bg);
+  color: var(--maple);
+  font-weight: 600;
+}
+
+/* Tree Detail Page */
+.tree-hero {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.tree-hero-icon {
+  width: 76px;
+  height: 76px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 8px;
+}
+.tree-hero-icon img {
+  width: 58px;
+  height: 58px;
+}
+.tree-hero-main {
+  min-width: 0;
+  flex: 1;
+}
+.tree-stepper {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+}
+.tree-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border-soft);
+  background: var(--bg);
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: center;
+  opacity: 0.58;
+}
+.tree-step img {
+  width: 24px;
+  height: 24px;
+}
+.tree-step.is-passed {
+  opacity: 0.85;
+  color: var(--ink-secondary);
+}
+.tree-step.is-current {
+  opacity: 1;
+  border-color: var(--maple);
+  background: var(--maple-bg);
+  color: var(--maple);
+  font-weight: 600;
+}
+.tree-step.is-current.stage-withered {
+  border-color: var(--banner-border);
+  background: var(--banner-bg);
+  color: var(--ink-secondary);
+}
+.tree-epitaph-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--sep);
+  border-radius: 0 6px 6px 0;
+  background: var(--banner-bg);
+}
+.tree-owner-bar {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tree-owner-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tree-archive-lock {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px dashed var(--border);
+  padding: 4px 10px;
+  border-radius: 5px;
+}
+.tree-panel {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.tree-panel summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.tree-panel-archive summary {
+  color: var(--muted);
+}
+.tree-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.btn-wither {
+  background: #6b615b;
+  border-color: #6b615b;
+  color: #fff;
+}
+.btn-wither:hover {
+  background: #554c47;
+  border-color: #554c47;
+  color: #fff;
+}
+.tree-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tree-log-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface-hover);
+}
+.tree-log-row:last-child {
+  border-bottom: none;
+}
+.tree-log-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.tree-log-body {
+  min-width: 0;
+  flex: 1;
+}
+.tree-log-title {
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+.tree-log-note {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.profile-tree-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.profile-tree-card img {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+/* Valley Forest Watering & Resident Feedback */
+.tree-water-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.tree-water-wrap.is-card {
+  margin-left: auto;
+}
+.tree-water-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.tree-water-wrap.is-card .tree-water-btn {
+  padding: 2px 7px;
+  font-size: 12px;
+}
+.tree-water-btn:hover {
+  border-color: var(--blue-border);
+  background: var(--blue-bg);
+  color: var(--blue);
+}
+.tree-water-btn.is-watered {
+  border-color: var(--blue-border);
+  background: var(--blue-bg);
+  color: var(--blue);
+  font-weight: 600;
+  cursor: default;
+}
+.tree-water-btn.is-static {
+  cursor: default;
+  background: var(--bg);
+  color: var(--muted);
+}
+.tree-water-btn.is-static:hover {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--muted);
+}
+.tree-water-btn.is-limit {
+  opacity: 0.65;
+}
+.tree-water-num {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.tree-water-notice {
+  font-size: 11.5px;
+  color: var(--amber);
+}
+.tree-waterers-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+}
+.tree-waterers-avatars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tree-waterers-avatars a {
+  display: inline-flex;
+}
+.btn-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--muted);
+}
+.btn-link:hover {
+  color: var(--red);
+}
+
 /* Responsive: collapse right sidebar below main content on mobile/tablet */
 @media (max-width: 880px) {
   .layout { grid-template-columns: 1fr; }
   .nav-search { display: none; }
+}
+@media (max-width: 640px) {
+  .forest-grid { grid-template-columns: 1fr; }
+  .species-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tree-preview-strip,
+  .tree-stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

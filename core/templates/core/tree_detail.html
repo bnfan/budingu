@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ tree.name }} · 谷林 · 布丁谷{% endblock %}
+
+{% block content %}
+<article class="card card-pad">
+  <div class="tree-hero">
+    <div class="tree-hero-icon stage-{{ tree.stage }}">
+      <img class="px-tree-img" src="{{ tree.icon_url }}" alt="{{ tree.get_species_display }}（{{ tree.get_stage_display }}）">
+    </div>
+
+    <div class="tree-hero-main">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h1 style="margin:0;font-size:21px;line-height:1.3;">{{ tree.name }}</h1>
+          <span class="tree-stage-badge stage-{{ tree.stage }}">{{ tree.get_stage_display }}</span>
+          <span class="post-tag">{{ tree.get_species_display }}</span>
+        </div>
+        {% include "partials/tree_water_btn.html" with tree=tree mode="detail" %}
+      </div>
+
+      <p style="margin:8px 0 10px;font-size:14.5px;color:var(--ink-secondary);">{{ tree.tagline }}</p>
+
+      <div class="post-meta" style="flex-wrap:wrap;">
+        <a class="forest-owner" href="{% url 'profile' tree.owner.username %}">
+          <img class="px-avatar" src="{{ tree.owner.avatar_url }}" alt="">
+          <strong>{{ tree.owner.username }}</strong>
+        </a>
+        <span class="meta-dot">·</span>
+        <span>播种于 {{ tree.started_on|date:"Y-m-d" }}</span>
+        <span class="meta-dot">·</span>
+        <span>{{ tree.age_label }}</span>
+        {% if tree.url %}
+          <span class="meta-dot">·</span>
+          <a href="{{ tree.url }}" target="_blank" rel="noopener noreferrer" style="color:var(--maple);text-decoration:underline;">{{ tree.domain|default:tree.url }} &#8599;</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- 6-Stage Lifecycle Stepper -->
+  <div class="tree-stepper" aria-label="项目生命周期">
+    {% for st in stages_meta %}
+      <div class="tree-step {% if st.id == tree.stage %}is-current stage-{{ st.id }}{% elif not tree.is_archived and forloop.counter0 < tree.stage_index %}is-passed{% endif %}">
+        <img class="px-tree-img" src="{% url 'tree_icon_svg' tree.species st.id %}?v={{ tree_icon_version }}" alt="">
+        <span>{{ st.label }}</span>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if recent_waterers %}
+    <div class="tree-waterers-bar">
+      <img class="px-icon" src="{% static 'icons/water-drop-lit.svg' %}" alt="">
+      <div class="tree-waterers-avatars">
+        {% for w in recent_waterers %}
+          <a href="{% url 'profile' w.username %}" title="{{ w.username }}">
+            <img class="px-avatar" src="{{ w.avatar_url }}" alt="{{ w.username }}">
+          </a>
+        {% endfor %}
+      </div>
+      <span class="help" style="margin:0;">
+        {% for w in recent_waterers|slice:":3" %}{% if not forloop.first %}、{% endif %}<a href="{% url 'profile' w.username %}">{{ w.username }}</a>{% endfor %}{% if unique_waterers_count > 3 %} 等 {{ unique_waterers_count }} 位谷友{% endif %} 累计浇了 <strong>{{ tree.water_count }}</strong> 次水
+      </span>
+    </div>
+  {% endif %}
+
+  {% if tree.is_archived %}
+    <div class="tree-epitaph-box">
+      <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px;">
+        枯木 · 归档 · {{ tree.archived_on|default:tree.archived_at|date:"Y-m-d" }}
+      </div>
+      {% if tree.epitaph %}
+        <p style="margin:0;line-height:1.7;color:var(--ink);">{{ tree.epitaph }}</p>
+      {% else %}
+        <p style="margin:0;color:var(--muted);">树主没有留下枯木寄语，但这段种树经历已永久留在谷林。</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if is_owner and tree.is_active %}
+    <div class="tree-owner-bar">
+      <div class="tree-owner-actions">
+        <a class="btn btn-sm" href="{% url 'post_create' %}?tree={{ tree.pk }}">+ 为这棵树写篇帖子</a>
+        <a class="btn btn-ghost btn-sm" href="{% url 'tree_edit' tree.pk %}">编辑信息</a>
+        {% if not tree.can_archive %}
+          <span class="tree-archive-lock" title="枯木 · 归档日期须大于等于播种 · 启动日期满 {{ tree.min_archive_days }} 天">
+            归档为枯木（最早 {{ tree.archive_unlock_date|date:"Y-m-d" }} 解锁，还剩 {{ tree.archive_remaining_text }}）
+          </span>
+        {% endif %}
+      </div>
+
+      <details class="tree-panel">
+        <summary>更新生命阶段 / 记一笔年轮</summary>
+        <form method="post" action="{% url 'tree_update_stage' tree.pk %}" style="margin-top:10px;">
+          {% csrf_token %}
+          <div class="tree-inline-form">
+            <div class="form-row" style="margin:0;min-width:180px;">
+              <label for="{{ stage_form.stage.id_for_label }}">生命阶段</label>
+              {{ stage_form.stage }}
+            </div>
+            <div class="form-row" style="margin:0;flex:1;min-width:220px;">
+              <label for="{{ stage_form.note.id_for_label }}">生长笔记（选填，不换阶段也可单独记录进展）</label>
+              {{ stage_form.note }}
+            </div>
+            <button type="submit" class="btn btn-sm" style="align-self:flex-end;">记录年轮</button>
+          </div>
+        </form>
+      </details>
+
+      {% if tree.can_archive %}
+        <details class="tree-panel tree-panel-archive">
+          <summary>将这棵树归档为「枯木 · 归档」</summary>
+          <form method="post" action="{% url 'tree_archive' tree.pk %}" style="margin-top:10px;">
+            {% csrf_token %}
+            <p class="help" style="margin:0 0 10px;">
+              归档后这棵树将永久变为枯木留在谷林（不可恢复），之后你可以立即种下一棵新树。
+            </p>
+            <div class="form-row">
+              <label for="{{ archive_form.archived_on.id_for_label }}">{{ archive_form.archived_on.label }}（须 &ge; {{ tree.archive_unlock_date|date:"Y-m-d" }}）</label>
+              {{ archive_form.archived_on }}
+            </div>
+            <div class="form-row">
+              <label for="{{ archive_form.epitaph.id_for_label }}">{{ archive_form.epitaph.label }}</label>
+              {{ archive_form.epitaph }}
+            </div>
+            <div class="form-row">
+              <label class="check-row" for="{{ archive_form.confirm_archive.id_for_label }}" style="margin:0;">
+                {{ archive_form.confirm_archive }}
+                <span>{{ archive_form.confirm_archive.label }}</span>
+              </label>
+            </div>
+            <button type="submit" class="btn btn-sm btn-wither">确认归档为枯木</button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+  {% elif is_owner and tree.is_archived %}
+    <div class="tree-owner-bar">
+      <div class="tree-owner-actions">
+        <a class="btn btn-ghost btn-sm" href="{% url 'post_create' %}?tree={{ tree.pk }}">+ 为这棵树补一篇复盘帖</a>
+        {% if not sidebar_user_active_tree %}
+          <a class="btn btn-sm" href="{% url 'tree_plant' %}">+ 种下一棵新树</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</article>
+
+<section id="timeline" class="card" style="margin-top:14px;">
+  <div class="card-head">
+    <strong style="font-size:14.5px;">成长年轮</strong>
+    <span class="help" style="margin:0;">共 {{ linked_posts_count }} 篇关联帖子 · {{ timeline|length }} 条记录</span>
+  </div>
+
+  {% if timeline %}
+    <ul class="tree-timeline">
+      {% for item in timeline %}
+        {% if item.kind == 'log' %}
+          <li class="tree-log-row">
+            <img class="px-tree-img tree-log-icon" src="{% url 'tree_icon_svg' tree.species item.log.to_stage %}?v={{ tree_icon_version }}" alt="">
+            <div class="tree-log-body">
+              <div class="tree-log-title">
+                {% if not item.log.from_stage %}
+                  种下项目树，初始阶段 <strong>{{ item.log.get_to_stage_display }}</strong>
+                {% elif item.log.from_stage == item.log.to_stage %}
+                  在 <strong>{{ item.log.get_to_stage_display }}</strong> 记下一笔进展
+                {% else %}
+                  阶段变迁：<span>{{ item.log.get_from_stage_display }}</span> &rarr; <strong>{{ item.log.get_to_stage_display }}</strong>
+                {% endif %}
+                <span class="help" style="margin-left:6px;">{{ item.log.created_at|date:"Y-m-d H:i" }}</span>
+              </div>
+              {% if item.log.note %}
+                <div class="tree-log-note">{{ item.log.note }}</div>
+              {% endif %}
+            </div>
+          </li>
+        {% else %}
+          <li class="post-row">
+            <a class="author-token feed-avatar" href="{% url 'profile' item.post.author.username %}" title="{{ item.post.author.username }}">
+              <img src="{{ item.post.author.avatar_url }}" alt="{{ item.post.author.username }}">
+            </a>
+            <div class="post-main">
+              <div class="post-title-line">
+                <a class="post-title" href="{% url 'post_detail' item.post.pk %}">{{ item.post.title }}</a>
+                {% if item.post.url %}
+                  <span class="post-domain">({{ item.post.domain }})</span>
+                {% endif %}
+              </div>
+              <div class="post-meta">
+                <span>年轮帖</span>
+                <span class="meta-dot">·</span>
+                <span>{{ item.post.created_at|date:"Y-m-d H:i" }}</span>
+                <span class="meta-dot">·</span>
+                <a href="{% url 'post_detail' item.post.pk %}#comments">{% if item.post.visible_comment_count %}{{ item.post.visible_comment_count }} 条回应{% else %}讨论{% endif %}</a>
+              </div>
+            </div>
+            {% include "partials/feed_tea_btn.html" with post=item.post %}
+          </li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="card-pad">
+      <p class="help" style="margin:0;">还没有更多年轮记录。</p>
+    </div>
+  {% endif %}
+</section>
+
+<section id="notes" class="card" style="margin-top:14px;">
+  <div class="card-head">
+    <strong style="font-size:14.5px;">树下留言（{{ tree_notes|length }}）</strong>
+    <span class="help" style="margin:0;">留一句真实试用体验、建议或鼓励</span>
+  </div>
+
+  {% if tree_notes %}
+    <ul class="tree-timeline">
+      {% for note in tree_notes %}
+        <li id="note-{{ note.pk }}" class="sandbox-note">
+          <div class="media-row">
+            <a class="author-token feed-avatar" href="{% url 'profile' note.author.username %}" title="{{ note.author.username }}">
+              <img src="{{ note.author.avatar_url }}" alt="{{ note.author.username }}">
+            </a>
+            <div class="media-body">
+              <div class="comment-meta" style="margin-bottom:4px;">
+                <a href="{% url 'profile' note.author.username %}"><strong>{{ note.author.username }}</strong></a>
+                {% if note.author_id == tree.owner_id %}
+                  <span class="post-tag" style="padding:0 5px;font-size:11px;">树主</span>
+                {% endif %}
+                <span class="meta-dot">·</span>
+                <span>{{ note.created_at|date:"Y-m-d H:i" }}</span>
+                {% if user.is_authenticated %}
+                  {% if user.id == note.author_id or user.is_staff %}
+                    <form class="inline-form" method="post" action="{% url 'tree_note_delete' note.pk %}" style="margin-left:auto;">
+                      {% csrf_token %}
+                      <button type="submit" class="btn-link help" style="margin:0;cursor:pointer;" onclick="return confirm('确定删除这条树下留言吗？');">删除</button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+              </div>
+              <div class="md-body">{{ note.body_html }}</div>
+            </div>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="card-pad">
+      <p class="help" style="margin:0;">树下还很安静，来做第一个留下一句反馈或鼓励的谷友吧。</p>
+    </div>
+  {% endif %}
+
+  <div class="card-pad" style="border-top:1px solid var(--border-soft);">
+    {% if user.is_authenticated and user.is_in_silent_period %}
+      <div class="sandbox-banner" style="margin:0;">
+        你正处于新客静默期内（剩余约 {{ user.silent_remaining_text }}），暂不能在树下留言，请先去
+        <a href="{% url 'sandbox' %}" style="color:var(--maple);font-weight:600;"><u>谷口 · 沙盒</u></a>
+        热身发言。
+      </div>
+    {% elif user.is_authenticated %}
+      <form method="post" action="{% url 'tree_note_create' tree.pk %}">
+        {% csrf_token %}
+        <div class="form-row" style="margin-bottom:10px;">
+          <label for="{{ note_form.body_md.id_for_label }}">在树下留言（最多 300 字，支持 Markdown）</label>
+          {{ note_form.body_md }}
+        </div>
+        <button type="submit" class="btn btn-sm">发布留言</button>
+      </form>
+    {% else %}
+      <p class="help" style="margin:0;">
+        <a href="{% url 'login' %}?next={{ request.path }}" style="color:var(--maple);text-decoration:underline;">登录</a> 后即可给这棵树浇水或在树下留言。
+      </p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

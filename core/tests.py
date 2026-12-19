@@ -3,13 +3,27 @@ import time
 from unittest.mock import patch
 
 from django.core.management import call_command
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .markdown_utils import render_markdown
-from .models import Comment, CommentThank, InviteCode, KnockRequest, Post, Reaction, SandboxNote, User
+from .models import (
+    Comment,
+    CommentThank,
+    InviteCode,
+    KnockRequest,
+    Post,
+    ProjectTree,
+    Reaction,
+    SandboxNote,
+    TreeLog,
+    TreeNote,
+    TreeWater,
+    User,
+)
+from .trees import TREE_SPECIES, TREE_STAGES
 from .views import _make_knock_ts_token
 
 
@@ -1764,3 +1778,381 @@ class CoreModelAndFlowTests(TestCase):
         self.assertTrue(
             self.client.login(username=self.alice.username, password="NewBudinguPass!2026")
         )
+
+    def test_valley_forest_lifecycle_one_tree_and_post_linking(self):
+        # 1. Exactly 5 species (no sakura) x 6 stages render valid 24x24 SVGs; invalid returns 404
+        self.assertEqual(len(TREE_SPECIES), 5)
+        self.assertEqual(len(TREE_STAGES), 6)
+        self.assertNotIn("sakura", [sp["id"] for sp in TREE_SPECIES])
+        for sp in TREE_SPECIES:
+            for st in TREE_STAGES:
+                resp = self.client.get(reverse("tree_icon_svg", args=[sp["id"], st["id"]]))
+                self.assertEqual(resp.status_code, 200)
+                self.assertIn("image/svg+xml", resp["Content-Type"])
+                self.assertIn(b'viewBox="0 0 24 24"', resp.content)
+        self.assertEqual(
+            self.client.get(reverse("tree_icon_svg", args=["sakura", "grown"])).status_code, 404
+        )
+        self.assertEqual(
+            self.client.get(reverse("tree_icon_svg", args=["maple", "unknown"])).status_code, 404
+        )
+
+        # Nav places 谷林 to the right of 沙盒
+        nav_html = self.client.get(reverse("home")).content.decode("utf-8")
+        self.assertLess(nav_html.index(">沙盒<"), nav_html.index(">谷林<"))
+
+        today = timezone.localdate()
+
+        # 2. Planting a tree: cannot plant directly as withered or with future started_on
+        self.client.force_login(self.alice)
+        bad_plant = self.client.post(
+            reverse("tree_plant"),
+            {
+                "name": "DirectDead",
+                "tagline": "测试不能直接种成枯木",
+                "started_on": today.isoformat(),
+                "species": "pine",
+                "stage": ProjectTree.STAGE_WITHERED,
+            },
+        )
+        self.assertEqual(bad_plant.status_code, 200)
+        self.assertEqual(ProjectTree.objects.count(), 0)
+
+        future_plant = self.client.post(
+            reverse("tree_plant"),
+            {
+                "name": "FutureTree",
+                "tagline": "测试启动日期不能晚于今天",
+                "started_on": (today + timedelta(days=1)).isoformat(),
+                "species": "pine",
+                "stage": ProjectTree.STAGE_SEED,
+            },
+        )
+        self.assertEqual(future_plant.status_code, 200)
+        self.assertContains(future_plant, "播种 · 启动日期不能晚于今天")
+        self.assertEqual(ProjectTree.objects.count(), 0)
+
+        plant_resp = self.client.post(
+            reverse("tree_plant"),
+            {
+                "name": "BudNote",
+                "tagline": "给独立开发者用的极简本地 AI 复盘笔记",
+                "url": "https://budnote.dev",
+                "started_on": today.isoformat(),
+                "species": "pine",
+                "stage": ProjectTree.STAGE_SEED,
+                "note": "周末刚买下域名，正式播种！",
+            },
+        )
+        tree1 = ProjectTree.objects.get(owner=self.alice, name="BudNote")
+        self.assertRedirects(plant_resp, reverse("tree_detail", args=[tree1.pk]))
+        self.assertEqual(tree1.stage, ProjectTree.STAGE_SEED)
+        self.assertEqual(tree1.started_on, today)
+        self.assertEqual(tree1.logs.count(), 1)
+        self.assertEqual(tree1.logs.first().note, "周末刚买下域名，正式播种！")
+
+        # 3. Enforces max 1 active tree per user (both view redirect and DB partial unique constraint)
+        second_plant_get = self.client.get(reverse("tree_plant"))
+        self.assertRedirects(second_plant_get, reverse("tree_detail", args=[tree1.pk]))
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ProjectTree.objects.create(
+                    owner=self.alice,
+                    name="DuplicateActiveTree",
+                    tagline="不应该允许第二棵活树",
+                    species="maple",
+                    stage=ProjectTree.STAGE_SPROUT,
+                )
+
+        # 4. Stage progression (树苗 · 内测中 -> 成树 · 上线) and watering notes
+        sapling_resp = self.client.post(
+            reverse("tree_update_stage", args=[tree1.pk]),
+            {
+                "stage": ProjectTree.STAGE_SAPLING,
+                "note": "邀请了 5 位朋友开始内测",
+            },
+        )
+        self.assertRedirects(sapling_resp, reverse("tree_detail", args=[tree1.pk]))
+        tree1.refresh_from_db()
+        self.assertEqual(tree1.get_stage_display(), "树苗 · 内测中")
+
+        stage_resp = self.client.post(
+            reverse("tree_update_stage", args=[tree1.pk]),
+            {
+                "stage": ProjectTree.STAGE_GROWN,
+                "note": "第一版公开上线，欢迎来试用",
+            },
+        )
+        self.assertRedirects(stage_resp, reverse("tree_detail", args=[tree1.pk]))
+        tree1.refresh_from_db()
+        self.assertEqual(tree1.stage, ProjectTree.STAGE_GROWN)
+        self.assertEqual(tree1.get_stage_display(), "成树 · 上线")
+        self.assertEqual(tree1.logs.count(), 3)
+
+        # Non-owner cannot update stage or archive
+        self.client.force_login(self.bob)
+        self.assertEqual(
+            self.client.post(
+                reverse("tree_update_stage", args=[tree1.pk]),
+                {"stage": ProjectTree.STAGE_FRUIT, "note": "越权修改"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("tree_archive", args=[tree1.pk]),
+                {"archived_on": today.isoformat(), "epitaph": "越权归档", "confirm_archive": "on"},
+            ).status_code,
+            403,
+        )
+
+        # 5. Linking a post to the tree via /submit/?tree=<pk> shows up on feed, detail, tree timeline, and profile
+        self.client.force_login(self.alice)
+        preselect_get = self.client.get(f"{reverse('post_create')}?tree={tree1.pk}")
+        self.assertContains(preselect_get, "BudNote（成树 · 上线）")
+        post_resp = self.client.post(
+            reverse("post_create"),
+            {
+                "title": "BudNote 上线第一周踩坑复盘",
+                "body_md": "这是一篇超过三十个字的真实开发复盘帖子，记录了上线第一周遇到的 SQLite 与邮件配置问题。",
+                "url": "https://budnote.dev",
+                "tree": str(tree1.pk),
+                "human_confirm": "on",
+            },
+        )
+        linked_post = Post.objects.get(title="BudNote 上线第一周踩坑复盘")
+        self.assertRedirects(post_resp, reverse("post_detail", args=[linked_post.pk]))
+        self.assertEqual(linked_post.tree_id, tree1.pk)
+
+        home_resp = self.client.get(reverse("home"))
+        self.assertContains(home_resp, "谷林")
+        self.assertContains(home_resp, "BudNote")
+        detail_resp = self.client.get(reverse("tree_detail", args=[tree1.pk]))
+        self.assertContains(detail_resp, "BudNote 上线第一周踩坑复盘")
+        self.assertContains(detail_resp, "成树 · 上线")
+        self.assertContains(detail_resp, "解锁")
+        profile_resp = self.client.get(reverse("profile", args=[self.alice.username]))
+        self.assertContains(profile_resp, "谷林项目树")
+        self.assertContains(profile_resp, "BudNote")
+
+        # 6. Archive blocked when started_on is < 7 days ago
+        self.assertFalse(tree1.can_archive)
+        early_archive = self.client.post(
+            reverse("tree_archive", args=[tree1.pk]),
+            {
+                "archived_on": today.isoformat(),
+                "epitaph": "太早归档应该被拦",
+                "confirm_archive": "on",
+            },
+        )
+        self.assertRedirects(early_archive, reverse("tree_detail", args=[tree1.pk]))
+        tree1.refresh_from_db()
+        self.assertEqual(tree1.stage, ProjectTree.STAGE_GROWN)
+        self.assertIsNone(tree1.archived_on)
+
+        # 7. When started_on is 20 days ago, archived_on must STILL be >= started_on + 7 days and <= today
+        start_20d = today - timedelta(days=20)
+        ProjectTree.objects.filter(pk=tree1.pk).update(started_on=start_20d)
+        tree1.refresh_from_db()
+        self.assertTrue(tree1.can_archive)
+
+        # archived_on only 5 days after started_on -> rejected!
+        self.client.post(
+            reverse("tree_archive", args=[tree1.pk]),
+            {
+                "archived_on": (start_20d + timedelta(days=5)).isoformat(),
+                "epitaph": "间隔不足7天应被拦截",
+                "confirm_archive": "on",
+            },
+        )
+        tree1.refresh_from_db()
+        self.assertEqual(tree1.stage, ProjectTree.STAGE_GROWN)
+        self.assertIsNone(tree1.archived_on)
+
+        # Missing confirm checkbox -> rejected!
+        self.client.post(
+            reverse("tree_archive", args=[tree1.pk]),
+            {"archived_on": today.isoformat(), "epitaph": "未勾选确认"},
+        )
+        tree1.refresh_from_db()
+        self.assertEqual(tree1.stage, ProjectTree.STAGE_GROWN)
+
+        # Valid archived_on (10 days after started_on) + confirm -> succeeds!
+        real_archive_date = start_20d + timedelta(days=10)
+        archive_resp = self.client.post(
+            reverse("tree_archive", args=[tree1.pk]),
+            {
+                "archived_on": real_archive_date.isoformat(),
+                "epitaph": "做了两周发现大家更习惯直接写 Markdown，但学会了本地优先同步。",
+                "confirm_archive": "on",
+            },
+        )
+        self.assertRedirects(archive_resp, reverse("tree_detail", args=[tree1.pk]))
+        tree1.refresh_from_db()
+        self.assertEqual(tree1.stage, ProjectTree.STAGE_WITHERED)
+        self.assertEqual(tree1.get_stage_display(), "枯木 · 归档")
+        self.assertEqual(tree1.archived_on, real_archive_date)
+        self.assertEqual(tree1.age_label, "存续 10 天")
+        self.assertEqual(tree1.epitaph, "做了两周发现大家更习惯直接写 Markdown，但学会了本地优先同步。")
+
+        # Forest filter shows archived tree in 枯木 · 归档
+        withered_list = self.client.get(f"{reverse('forest')}?stage=withered")
+        self.assertContains(withered_list, "BudNote")
+        self.assertContains(withered_list, "枯木 · 归档")
+
+        # Now alice can immediately plant her second tree with a real start date!
+        plant2_resp = self.client.post(
+            reverse("tree_plant"),
+            {
+                "name": "BudSync",
+                "tagline": "轻量跨端 Markdown 同步工具",
+                "started_on": (today - timedelta(days=3)).isoformat(),
+                "species": "palm",
+                "stage": ProjectTree.STAGE_SPROUT,
+            },
+        )
+        tree2 = ProjectTree.objects.get(owner=self.alice, name="BudSync")
+        self.assertRedirects(plant2_resp, reverse("tree_detail", args=[tree2.pk]))
+        self.assertEqual(tree2.stage, ProjectTree.STAGE_SPROUT)
+        self.assertEqual(tree2.started_on, today - timedelta(days=3))
+        self.assertEqual(ProjectTree.objects.filter(owner=self.alice).count(), 2)
+
+    def test_tree_watering_daily_cap_and_tree_note_notifications(self):
+        today = timezone.localdate()
+        alice_tree = ProjectTree.objects.create(
+            owner=self.alice,
+            name="BudWaterDemo",
+            tagline="测试谷林浇水与树下留言反馈机制",
+            species="cactus",
+            stage=ProjectTree.STAGE_SPROUT,
+            started_on=today - timedelta(days=10),
+        )
+
+        # 1. Owner cannot water their own tree (403)
+        self.client.force_login(self.alice)
+        self.assertEqual(
+            self.client.post(reverse("tree_water", args=[alice_tree.pk]), HTTP_HX_REQUEST="true").status_code,
+            403,
+        )
+
+        # 2. Bob waters Alice's active tree once via HTMX -> water_count=1, lit droplet, NO notification to Alice!
+        self.client.force_login(self.bob)
+        w1 = self.client.post(
+            reverse("tree_water", args=[alice_tree.pk]),
+            {"mode": "detail"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(w1.status_code, 200)
+        self.assertContains(w1, "water-drop-lit.svg")
+        self.assertContains(w1, "今日已浇水")
+        alice_tree.refresh_from_db()
+        self.assertEqual(alice_tree.water_count, 1)
+        self.assertEqual(self.alice.unread_notifications_count(), 0)
+
+        # Second water on same tree same day is idempotent (count stays 1)
+        self.client.post(reverse("tree_water", args=[alice_tree.pk]), HTTP_HX_REQUEST="true")
+        alice_tree.refresh_from_db()
+        self.assertEqual(alice_tree.water_count, 1)
+
+        # Tree detail shows bob in recent waterers bar
+        detail_resp = self.client.get(reverse("tree_detail", args=[alice_tree.pk]))
+        self.assertContains(detail_resp, self.bob.username)
+        self.assertContains(detail_resp, "累计浇了")
+
+        # Next calendar day (simulated by backdating previous water to yesterday) -> Bob can water again!
+        TreeWater.objects.filter(tree=alice_tree, user=self.bob).update(
+            watered_on=today - timedelta(days=1)
+        )
+        self.client.post(reverse("tree_water", args=[alice_tree.pk]), HTTP_HX_REQUEST="true")
+        alice_tree.refresh_from_db()
+        self.assertEqual(alice_tree.water_count, 2)
+
+        # 3. Daily cap: max 10 distinct trees watered per user per day (11th tree blocked!)
+        extra_trees = []
+        for idx in range(10):
+            owner = User.objects.create_user(
+                username=f"planter_{idx}",
+                password="strong-password-123",
+                date_joined=timezone.now() - timedelta(days=5),
+            )
+            extra_trees.append(
+                ProjectTree.objects.create(
+                    owner=owner,
+                    name=f"Tree{idx}",
+                    tagline=f"测试第 {idx} 棵项目树",
+                    species="pine",
+                    stage=ProjectTree.STAGE_SEED,
+                )
+            )
+        # Bob already watered alice_tree today (1/10); water 9 more -> reaches 10/10
+        for t in extra_trees[:9]:
+            r = self.client.post(reverse("tree_water", args=[t.pk]), HTTP_HX_REQUEST="true")
+            self.assertEqual(r.status_code, 200)
+            t.refresh_from_db()
+            self.assertEqual(t.water_count, 1)
+
+        # 11th tree today is rejected by the daily cap!
+        eleventh = extra_trees[9]
+        r_limit = self.client.post(reverse("tree_water", args=[eleventh.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(r_limit.status_code, 200)
+        self.assertContains(r_limit, "今日已给 10 棵树浇过水")
+        eleventh.refresh_from_db()
+        self.assertEqual(eleventh.water_count, 0)
+
+        # 4. Archived (枯木 · 归档) tree cannot be watered (403)
+        dead_owner = User.objects.create_user(
+            username="dead_tree_owner",
+            password="strong-password-123",
+            date_joined=timezone.now() - timedelta(days=20),
+        )
+        dead_tree = ProjectTree.objects.create(
+            owner=dead_owner,
+            name="OldArchivedTree",
+            tagline="已经归档的枯木项目",
+            species="maple",
+            stage=ProjectTree.STAGE_WITHERED,
+            started_on=today - timedelta(days=20),
+            archived_on=today - timedelta(days=2),
+        )
+        self.assertEqual(
+            self.client.post(reverse("tree_water", args=[dead_tree.pk]), HTTP_HX_REQUEST="true").status_code,
+            403,
+        )
+
+        # 5. Tree notes: Bob leaves feedback under Alice's tree (and archived tree) -> Alice gets unread notification!
+        note_resp = self.client.post(
+            reverse("tree_note_create", args=[alice_tree.pk]),
+            {"body_md": "刚试了你的小工具，**打开很快**！<script>alert(1)</script>"},
+        )
+        note = TreeNote.objects.get(tree=alice_tree, author=self.bob)
+        self.assertRedirects(note_resp, f"{reverse('tree_detail', args=[alice_tree.pk])}#note-{note.pk}")
+        self.assertEqual(self.alice.unread_notifications_count(), 1)
+
+        # Archived tree also allows feedback notes
+        dead_note_resp = self.client.post(
+            reverse("tree_note_create", args=[dead_tree.pk]),
+            {"body_md": "感谢真诚复盘，学到了很多。"},
+        )
+        self.assertEqual(dead_note_resp.status_code, 302)
+        self.assertEqual(TreeNote.objects.filter(tree=dead_tree).count(), 1)
+
+        # Alice visits /notifications/: sees Bob's tree note (XSS sanitized) and unread count clears to 0
+        self.client.force_login(self.alice)
+        notif_resp = self.client.get(reverse("notifications"))
+        self.assertEqual(notif_resp.status_code, 200)
+        self.assertContains(notif_resp, "在你的项目树下留了言")
+        self.assertContains(notif_resp, "BudWaterDemo")
+        self.assertContains(notif_resp, "<strong>打开很快</strong>")
+        self.assertNotContains(notif_resp, "<script>alert(1)")
+        self.alice.refresh_from_db()
+        self.assertEqual(self.alice.unread_notifications_count(), 0)
+
+        # Alice cannot delete Bob's note (403); Bob can delete his own note
+        self.assertEqual(
+            self.client.post(reverse("tree_note_delete", args=[note.pk])).status_code,
+            403,
+        )
+        self.client.force_login(self.bob)
+        del_resp = self.client.post(reverse("tree_note_delete", args=[note.pk]))
+        self.assertRedirects(del_resp, f"{reverse('tree_detail', args=[alice_tree.pk])}#notes")
+        self.assertFalse(TreeNote.objects.filter(pk=note.pk).exists())

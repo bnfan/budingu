@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}编辑项目树{% else %}种下一棵树{% endif %} · 谷林 · 布丁谷{% endblock %}
+
+{% block content %}
+<div class="box">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <h2 style="margin:0;">{% if is_edit %}编辑「{{ tree.name }}」{% else %}在谷林种下一棵树{% endif %}</h2>
+    <a class="help" href="{% if is_edit %}{% url 'tree_detail' tree.pk %}{% else %}{% url 'forest' %}{% endif %}" style="margin:0;">&larr; 返回{% if is_edit %}树详情{% else %}谷林{% endif %}</a>
+  </div>
+
+  {% if not is_edit %}
+    <div class="sandbox-banner" style="margin-bottom:16px;">
+      <strong>种树规则：</strong>每位谷民同时只能专心种 <strong>1 棵活树</strong>；「枯木 · 归档」日期须大于等于「播种 · 启动」日期 <strong>{{ min_archive_days }} 天</strong>，归档后即可种下新树。
+    </div>
+  {% endif %}
+
+  <form method="post" id="tree-plant-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="form-row">
+      <label for="{{ form.name.id_for_label }}">项目名称（最多 20 字）</label>
+      {{ form.name }}
+      {{ form.name.errors }}
+    </div>
+
+    <div class="form-row">
+      <label for="{{ form.tagline.id_for_label }}">一句话简介（最多 60 字）</label>
+      {{ form.tagline }}
+      {{ form.tagline.errors }}
+    </div>
+
+    <div class="form-row">
+      <label for="{{ form.url.id_for_label }}">项目 / 仓库链接（选填）</label>
+      {{ form.url }}
+      {{ form.url.errors }}
+    </div>
+
+    <div class="form-row">
+      <label for="{{ form.started_on.id_for_label }}">播种 · 启动日期（真实启动日）</label>
+      {{ form.started_on }}
+      {{ form.started_on.errors }}
+      <div class="help">选择这个项目真正开始启动的日期（不可晚于今天）。</div>
+    </div>
+
+    <div class="form-row">
+      <label>选择树种（像素形态会随生命阶段自然生长）</label>
+      <input
+        type="hidden"
+        name="species"
+        id="id_species"
+        value="{{ form.species.value|default:'maple' }}"
+      >
+      <div class="species-picker" id="species-picker">
+        {% for sp in tree_species_list %}
+          <button
+            type="button"
+            class="species-option {% if form.species.value == sp.id or not form.species.value and sp.id == 'maple' %}active{% endif %}"
+            data-species="{{ sp.id }}"
+          >
+            <img
+              class="px-tree-img"
+              src="{% url 'tree_icon_svg' sp.id 'grown' %}?v={{ tree_icon_version }}"
+              alt="{{ sp.label }}"
+            >
+            <span>{{ sp.label }}</span>
+          </button>
+        {% endfor %}
+      </div>
+      {{ form.species.errors }}
+
+      <div class="tree-lifecycle-preview" id="tree-lifecycle-preview">
+        {% if not is_edit %}
+          <input
+            type="hidden"
+            name="stage"
+            id="id_stage"
+            value="{{ form.stage.value|default:'seed' }}"
+          >
+          <div class="help" style="margin:0 0 8px;">
+            点击选择当前生命阶段（按项目真实进度选即可；「枯木 · 归档」仅作终态预览，须满 {{ min_archive_days }} 天后归档）：
+          </div>
+          <div class="tree-preview-strip">
+            <button type="button" class="tree-preview-cell is-selectable" data-stage="seed">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'seed' %}?v={{ tree_icon_version }}" alt="播种 · 启动">
+              <span>播种 · 启动</span>
+            </button>
+            <button type="button" class="tree-preview-cell is-selectable" data-stage="sprout">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'sprout' %}?v={{ tree_icon_version }}" alt="抽芽 · 开发中">
+              <span>抽芽 · 开发中</span>
+            </button>
+            <button type="button" class="tree-preview-cell is-selectable" data-stage="sapling">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'sapling' %}?v={{ tree_icon_version }}" alt="树苗 · 内测中">
+              <span>树苗 · 内测中</span>
+            </button>
+            <button type="button" class="tree-preview-cell is-selectable" data-stage="grown">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'grown' %}?v={{ tree_icon_version }}" alt="成树 · 上线">
+              <span>成树 · 上线</span>
+            </button>
+            <button type="button" class="tree-preview-cell is-selectable" data-stage="fruit">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'fruit' %}?v={{ tree_icon_version }}" alt="结果 · 有盈利">
+              <span>结果 · 有盈利</span>
+            </button>
+            <button type="button" class="tree-preview-cell is-locked" data-stage="withered" disabled title="新种下的树不能直接归档为枯木">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'withered' %}?v={{ tree_icon_version }}" alt="枯木 · 归档">
+              <span>枯木 · 归档</span>
+            </button>
+          </div>
+          {{ form.stage.errors }}
+        {% else %}
+          <div class="help" style="margin:0 0 8px;">所选树种的一生形态预览（变更生命阶段请前往树详情页记录年轮）：</div>
+          <div class="tree-preview-strip">
+            <div class="tree-preview-cell" data-stage="seed">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'seed' %}?v={{ tree_icon_version }}" alt="播种 · 启动">
+              <span>播种 · 启动</span>
+            </div>
+            <div class="tree-preview-cell" data-stage="sprout">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'sprout' %}?v={{ tree_icon_version }}" alt="抽芽 · 开发中">
+              <span>抽芽 · 开发中</span>
+            </div>
+            <div class="tree-preview-cell" data-stage="sapling">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'sapling' %}?v={{ tree_icon_version }}" alt="树苗 · 内测中">
+              <span>树苗 · 内测中</span>
+            </div>
+            <div class="tree-preview-cell" data-stage="grown">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'grown' %}?v={{ tree_icon_version }}" alt="成树 · 上线">
+              <span>成树 · 上线</span>
+            </div>
+            <div class="tree-preview-cell" data-stage="fruit">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'fruit' %}?v={{ tree_icon_version }}" alt="结果 · 有盈利">
+              <span>结果 · 有盈利</span>
+            </div>
+            <div class="tree-preview-cell" data-stage="withered">
+              <img class="px-tree-img" src="{% url 'tree_icon_svg' form.species.value|default:'maple' 'withered' %}?v={{ tree_icon_version }}" alt="枯木 · 归档">
+              <span>枯木 · 归档</span>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if not is_edit %}
+      <div class="form-row">
+        <label for="{{ form.note.id_for_label }}">种树寄语（选填，记入第一圈年轮）</label>
+        {{ form.note }}
+        {{ form.note.errors }}
+      </div>
+    {% endif %}
+
+    <div style="display:flex;align-items:center;gap:10px;">
+      <button type="submit" class="btn">{% if is_edit %}保存修改{% else %}种下这棵树{% endif %}</button>
+      <a class="btn btn-ghost" href="{% if is_edit %}{% url 'tree_detail' tree.pk %}{% else %}{% url 'forest' %}{% endif %}">取消</a>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  var hiddenSpecies = document.getElementById('id_species');
+  var hiddenStage = document.getElementById('id_stage');
+  var picker = document.getElementById('species-picker');
+  var previewBox = document.getElementById('tree-lifecycle-preview');
+  var cells = document.querySelectorAll('#tree-lifecycle-preview .tree-preview-cell');
+  if (!hiddenSpecies || !picker) return;
+
+  function syncPreview(species, stage) {
+    hiddenSpecies.value = species;
+    if (hiddenStage && stage) {
+      hiddenStage.value = stage;
+    }
+    var activeStage = hiddenStage ? (hiddenStage.value || 'seed') : '{% if is_edit %}{{ tree.stage }}{% else %}seed{% endif %}';
+
+    picker.querySelectorAll('.species-option').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.species === species);
+    });
+    cells.forEach(function (cell) {
+      var st = cell.dataset.stage;
+      var img = cell.querySelector('img');
+      if (img) img.src = '/forest/icon/' + species + '/' + st + '.svg?v={{ tree_icon_version }}';
+      cell.classList.toggle('is-current', st === activeStage);
+    });
+  }
+
+  picker.addEventListener('click', function (e) {
+    var btn = e.target.closest('.species-option');
+    if (!btn) return;
+    syncPreview(btn.dataset.species);
+  });
+
+  if (previewBox && hiddenStage) {
+    previewBox.addEventListener('click', function (e) {
+      var btn = e.target.closest('.tree-preview-cell.is-selectable');
+      if (!btn || btn.disabled) return;
+      syncPreview(hiddenSpecies.value || 'maple', btn.dataset.stage);
+    });
+  }
+
+  syncPreview(hiddenSpecies.value || 'maple');
+})();
+</script>
+{% endblock %}

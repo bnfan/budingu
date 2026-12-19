@@ -13,9 +13,9 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Max, Prefetch, Q
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
@@ -32,7 +32,12 @@ from .forms import (
     PostEditForm,
     PostForm,
     ProfileEditForm,
+    ProjectTreeArchiveForm,
+    ProjectTreeEditForm,
+    ProjectTreePlantForm,
+    ProjectTreeStageForm,
     SandboxNoteForm,
+    TreeNoteForm,
 )
 from .models import (
     Comment,
@@ -41,12 +46,23 @@ from .models import (
     KnockRequest,
     Post,
     PostFlag,
+    ProjectTree,
     Reaction,
     SandboxNote,
     SandboxThank,
+    TreeLog,
+    TreeNote,
+    TreeWater,
     User,
     email_is_registered,
     normalize_email_address,
+)
+from .trees import (
+    TREE_SPECIES,
+    TREE_SPECIES_MAP,
+    TREE_STAGE_MAP,
+    TREE_STAGES,
+    render_tree_svg,
 )
 
 
@@ -184,7 +200,7 @@ def _base_post_queryset():
     return (
         Post.objects.filter(is_draft=False)
         .filter(Q(flag_exempt=True) | Q(flags_count__lt=hide_threshold))
-        .select_related("author")
+        .select_related("author", "tree")
         .annotate(visible_comment_count=Count("comments", filter=Q(comments__is_folded=False)))
     )
 
@@ -255,7 +271,7 @@ def bookmarks(request):
 
 
 def post_detail(request, pk: int):
-    qs = Post.objects.select_related("author")
+    qs = Post.objects.select_related("author", "tree")
     if not request.user.is_staff:
         qs = qs.filter(is_draft=False)
     post = get_object_or_404(qs, pk=pk)
@@ -336,17 +352,27 @@ def post_create(request):
                 f"为保持高信噪比，普通成员 24 小时内最多发布 {daily_limit} 篇主帖，请明天再来分享吧。",
             )
             return redirect("post_create")
-        form = PostForm(request.POST)
+        form = PostForm(request.POST, user=request.user)
         if form.is_valid():
             post = form.save(commit=False)
             post.author = request.user
             post.is_draft = False
             post.save()
+            if post.tree_id and post.tree.is_active:
+                ProjectTree.objects.filter(pk=post.tree_id).update(stage_updated_at=timezone.now())
             request.user.try_unlock_invites()
             messages.success(request, "发布成功。")
             return redirect("post_detail", pk=post.pk)
     else:
-        form = PostForm()
+        initial = {}
+        preselect_tree = request.GET.get("tree", "").strip()
+        if preselect_tree.isdigit():
+            matched_tree = ProjectTree.objects.filter(
+                pk=int(preselect_tree), owner=request.user
+            ).first()
+            if matched_tree is not None:
+                initial["tree"] = matched_tree.pk
+        form = PostForm(initial=initial, user=request.user)
     return render(
         request,
         "core/post_form.html",
@@ -380,15 +406,18 @@ def post_edit(request, pk: int):
 
     min_body_chars = getattr(settings, "POST_MIN_BODY_CHARS", 30)
     if request.method == "POST":
-        form = PostEditForm(request.POST, instance=post)
+        form = PostEditForm(request.POST, instance=post, user=post.author)
         if form.is_valid():
             updated = form.save(commit=False)
             updated.edited_at = timezone.now()
-            updated.save(update_fields=["title", "body_md", "url", "edited_at", "updated_at"])
+            fields = ["title", "body_md", "url", "edited_at", "updated_at"]
+            if "tree" in form.fields:
+                fields.append("tree")
+            updated.save(update_fields=fields)
             messages.success(request, "帖子修改已保存。")
             return redirect("post_detail", pk=post.pk)
     else:
-        form = PostEditForm(instance=post)
+        form = PostEditForm(instance=post, user=post.author)
 
     return render(
         request,
@@ -851,6 +880,9 @@ def profile(request, username: str):
     ).count()
     total_thanks = member.total_received_thanks()
     given_thanks = member.total_given_thanks()
+    member_trees = list(member.project_trees.order_by("-stage_updated_at", "-created_at"))
+    active_tree = next((t for t in member_trees if t.is_active), None)
+    archived_trees = [t for t in member_trees if t.is_archived]
     return render(
         request,
         "core/profile.html",
@@ -860,6 +892,8 @@ def profile(request, username: str):
             "comments_count": comments_count,
             "total_thanks": total_thanks,
             "given_thanks": given_thanks,
+            "active_tree": active_tree,
+            "archived_trees": archived_trees,
         },
     )
 
@@ -1117,17 +1151,38 @@ def recent_comments(request):
 
 @login_required
 def notifications(request):
-    """极简回应提醒 (/notifications/)：展示他人对你帖子或评论的回复，打开即标记已读。"""
+    """极简回应提醒 (/notifications/)：展示他人对你帖子、评论或谷林项目树的留言，打开即标记已读。"""
     prev_read_at = request.user.notifications_read_at
-    qs = request.user.reply_notifications_queryset()
-    paginator = Paginator(qs, 30)
+    comment_items = list(request.user.reply_notifications_queryset()[:120])
+    tree_note_items = list(request.user.tree_note_notifications_queryset()[:120])
+
+    merged = []
+    for c in comment_items:
+        merged.append(
+            {
+                "kind": "comment",
+                "created_at": c.created_at,
+                "is_unread": prev_read_at is None or c.created_at > prev_read_at,
+                "is_direct_reply": c.reply_to_user_id == request.user.pk,
+                "comment": c,
+            }
+        )
+    for n in tree_note_items:
+        merged.append(
+            {
+                "kind": "tree_note",
+                "created_at": n.created_at,
+                "is_unread": prev_read_at is None or n.created_at > prev_read_at,
+                "tree_note": n,
+            }
+        )
+    merged.sort(key=lambda item: item["created_at"], reverse=True)
+
+    paginator = Paginator(merged, 30)
     page_obj = paginator.get_page(request.GET.get("page"))
 
-    items = _attach_user_comment_thanks(page_obj.object_list, request.user)
-    for item in items:
-        item.is_unread = prev_read_at is None or item.created_at > prev_read_at
-        item.is_direct_reply = item.reply_to_user_id == request.user.pk
-    page_obj.object_list = items
+    page_comments = [item["comment"] for item in page_obj.object_list if item["kind"] == "comment"]
+    _attach_user_comment_thanks(page_comments, request.user)
 
     now = timezone.now()
     User.objects.filter(pk=request.user.pk).update(notifications_read_at=now)
@@ -1259,6 +1314,485 @@ def sandbox_delete(request, pk: int):
 
 def about(request):
     return render(request, "core/about.html")
+
+
+# ---------------------------------------------------------------------------
+# Valley Forest (谷林): One active project tree per member + full lifecycle
+# ---------------------------------------------------------------------------
+@require_GET
+def tree_icon_svg(request, species: str, stage: str):
+    """Serve a crisp 16x16 pixel SVG icon for a tree species and lifecycle stage."""
+    if species not in TREE_SPECIES_MAP or stage not in TREE_STAGE_MAP:
+        raise Http404("Unknown tree species or stage")
+    svg = render_tree_svg(species, stage)
+    response = HttpResponse(svg, content_type="image/svg+xml; charset=utf-8")
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "no-cache" if settings.DEBUG else "public, max-age=604800"
+    return response
+
+
+def _attach_tree_water_state(trees, user) -> tuple[int, int]:
+    """Annotate each tree with watered_today bool and return (daily_used, daily_limit)."""
+    trees = list(trees)
+    daily_limit = max(1, int(getattr(settings, "TREE_WATER_DAILY_LIMIT", 10)))
+    if not user.is_authenticated:
+        for t in trees:
+            t.watered_today = False
+        return 0, daily_limit
+
+    today = timezone.localdate()
+    today_tree_ids = set(
+        TreeWater.objects.filter(user=user, watered_on=today).values_list("tree_id", flat=True)
+    )
+    for t in trees:
+        t.watered_today = t.pk in today_tree_ids
+    return len(today_tree_ids), daily_limit
+
+
+def _tree_note_rate_limit_error(user) -> str | None:
+    if user.is_staff:
+        return None
+    now = timezone.now()
+    per_min = getattr(settings, "COMMENT_RATE_PER_MINUTE", 2)
+    per_hour = getattr(settings, "COMMENT_RATE_PER_HOUR", 20)
+    recent_min = TreeNote.objects.filter(author=user, created_at__gte=now - timedelta(minutes=1)).count()
+    if recent_min >= per_min:
+        return f"留言太快啦，请稍作沉淀再发（每分钟最多 {per_min} 条）。"
+    recent_hour = TreeNote.objects.filter(author=user, created_at__gte=now - timedelta(hours=1)).count()
+    if recent_hour >= per_hour:
+        return f"你过去 1 小时留言较多（上限 {per_hour} 条），休息一下再来逛谷林吧。"
+    return None
+
+
+def forest(request):
+    """谷林 (/forest/)：每位谷民正在种的项目树与归档枯木林。"""
+    hide_threshold = getattr(settings, "FLAG_HIDE_THRESHOLD", 3)
+    stage_filter = request.GET.get("stage", "all").strip()
+    valid_stages = set(TREE_STAGE_MAP.keys())
+    if stage_filter not in valid_stages:
+        stage_filter = "all"
+
+    raw_counts = dict(
+        ProjectTree.objects.values("stage")
+        .annotate(total=Count("id"))
+        .values_list("stage", "total")
+    )
+    total_count = sum(raw_counts.values())
+    stage_tabs = [
+        {"id": "all", "label": "全部", "count": total_count},
+        *[
+            {
+                "id": item["id"],
+                "label": item["label"],
+                "count": raw_counts.get(item["id"], 0),
+            }
+            for item in TREE_STAGES
+        ],
+    ]
+
+    qs = (
+        ProjectTree.objects.select_related("owner")
+        .annotate(
+            visible_posts_count=Count(
+                "posts",
+                filter=Q(posts__is_draft=False)
+                & (Q(posts__flag_exempt=True) | Q(posts__flags_count__lt=hide_threshold)),
+                distinct=True,
+            ),
+            visible_notes_count=Count(
+                "notes",
+                filter=Q(notes__is_folded=False),
+                distinct=True,
+            ),
+            logs_count=Count("logs", distinct=True),
+        )
+        .order_by("-stage_updated_at", "-created_at")
+    )
+    if stage_filter != "all":
+        qs = qs.filter(stage=stage_filter)
+
+    paginator = Paginator(qs, 24)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    water_daily_used, water_daily_limit = _attach_tree_water_state(
+        page_obj.object_list, request.user
+    )
+
+    my_active_tree = None
+    if request.user.is_authenticated:
+        my_active_tree = (
+            ProjectTree.objects.filter(owner=request.user)
+            .exclude(stage=ProjectTree.STAGE_WITHERED)
+            .first()
+        )
+
+    return render(
+        request,
+        "core/forest.html",
+        {
+            "feed": "forest",
+            "page_obj": page_obj,
+            "stage_filter": stage_filter,
+            "stage_tabs": stage_tabs,
+            "my_active_tree": my_active_tree,
+            "min_archive_days": getattr(settings, "TREE_MIN_ARCHIVE_DAYS", 7),
+            "water_daily_used": water_daily_used,
+            "water_daily_limit": water_daily_limit,
+        },
+    )
+
+
+@login_required
+def tree_plant(request):
+    """种下一棵项目树 (/forest/plant/)：每人同时最多 1 棵活树。"""
+    existing = (
+        ProjectTree.objects.filter(owner=request.user)
+        .exclude(stage=ProjectTree.STAGE_WITHERED)
+        .first()
+    )
+    if existing is not None:
+        messages.info(
+            request,
+            f"你当前正在种「{existing.name}」，满 {existing.min_archive_days} 天归档为枯木后才能种下新树。",
+        )
+        return redirect("tree_detail", pk=existing.pk)
+
+    if request.method == "POST":
+        form = ProjectTreePlantForm(request.POST)
+        if form.is_valid():
+            note = form.cleaned_data.get("note", "")
+            try:
+                with transaction.atomic():
+                    tree = form.save(commit=False)
+                    tree.owner = request.user
+                    tree.stage_updated_at = timezone.now()
+                    tree.save()
+                    TreeLog.objects.create(
+                        tree=tree,
+                        from_stage="",
+                        to_stage=tree.stage,
+                        note=note,
+                    )
+            except IntegrityError:
+                existing = (
+                    ProjectTree.objects.filter(owner=request.user)
+                    .exclude(stage=ProjectTree.STAGE_WITHERED)
+                    .first()
+                )
+                messages.warning(request, "你当前已经有一棵正在生长的树。")
+                return redirect("tree_detail", pk=existing.pk) if existing else redirect("forest")
+            messages.success(request, f"已在谷林种下「{tree.name}」！发帖时可以关联它来记录成长年轮。")
+            return redirect("tree_detail", pk=tree.pk)
+    else:
+        form = ProjectTreePlantForm()
+
+    return render(
+        request,
+        "core/tree_form.html",
+        {
+            "feed": "forest",
+            "form": form,
+            "is_edit": False,
+            "tree_species_list": TREE_SPECIES,
+            "min_archive_days": getattr(settings, "TREE_MIN_ARCHIVE_DAYS", 7),
+        },
+    )
+
+
+def tree_detail(request, pk: int):
+    """项目树详情与成长年轮 (/forest/<pk>/)。"""
+    tree = get_object_or_404(ProjectTree.objects.select_related("owner"), pk=pk)
+    is_owner = request.user.is_authenticated and request.user.pk == tree.owner_id
+
+    logs = list(tree.logs.order_by("-created_at"))
+    linked_posts = list(
+        _base_post_queryset().filter(tree=tree).order_by("-created_at")
+    )
+    _attach_user_reactions(linked_posts, request.user)
+
+    timeline = []
+    for log in logs:
+        timeline.append(
+            {
+                "kind": "log",
+                "created_at": log.created_at,
+                "log": log,
+            }
+        )
+    for post in linked_posts:
+        timeline.append(
+            {
+                "kind": "post",
+                "created_at": post.created_at,
+                "post": post,
+            }
+        )
+    timeline.sort(key=lambda item: item["created_at"], reverse=True)
+
+    stage_form = ProjectTreeStageForm(initial={"stage": tree.stage}) if (is_owner and tree.is_active) else None
+    archive_form = ProjectTreeArchiveForm(tree=tree) if (is_owner and tree.is_active) else None
+
+    water_daily_used, water_daily_limit = _attach_tree_water_state([tree], request.user)
+    recent_water_rows = (
+        TreeWater.objects.filter(tree=tree)
+        .select_related("user")
+        .order_by("-created_at")[:40]
+    )
+    recent_waterers = []
+    seen_uids = set()
+    for row in recent_water_rows:
+        if row.user_id not in seen_uids:
+            seen_uids.add(row.user_id)
+            recent_waterers.append(row.user)
+            if len(recent_waterers) >= 8:
+                break
+    unique_waterers_count = (
+        TreeWater.objects.filter(tree=tree).values("user_id").distinct().count()
+    )
+
+    tree_notes = list(
+        tree.notes.filter(is_folded=False).select_related("author").order_by("created_at")
+    )
+    note_form = TreeNoteForm()
+
+    return render(
+        request,
+        "core/tree_detail.html",
+        {
+            "feed": "forest",
+            "tree": tree,
+            "is_owner": is_owner,
+            "timeline": timeline,
+            "linked_posts_count": len(linked_posts),
+            "stage_form": stage_form,
+            "archive_form": archive_form,
+            "stages_meta": TREE_STAGES,
+            "water_daily_used": water_daily_used,
+            "water_daily_limit": water_daily_limit,
+            "recent_waterers": recent_waterers,
+            "unique_waterers_count": unique_waterers_count,
+            "tree_notes": tree_notes,
+            "note_form": note_form,
+        },
+    )
+
+
+@login_required
+def tree_edit(request, pk: int):
+    """编辑活树的基本信息 (/forest/<pk>/edit/)。"""
+    tree = get_object_or_404(ProjectTree.objects.select_related("owner"), pk=pk)
+    if tree.owner_id != request.user.id and not request.user.is_staff:
+        return HttpResponseForbidden("仅树主或管理员可编辑这棵树。")
+    if tree.is_archived and not request.user.is_staff:
+        messages.error(request, "已归档的枯木不可再修改。")
+        return redirect("tree_detail", pk=tree.pk)
+
+    if request.method == "POST":
+        form = ProjectTreeEditForm(request.POST, instance=tree)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "项目树信息已更新。")
+            return redirect("tree_detail", pk=tree.pk)
+    else:
+        form = ProjectTreeEditForm(instance=tree)
+
+    return render(
+        request,
+        "core/tree_form.html",
+        {
+            "feed": "forest",
+            "form": form,
+            "is_edit": True,
+            "tree": tree,
+            "tree_species_list": TREE_SPECIES,
+            "min_archive_days": tree.min_archive_days,
+        },
+    )
+
+
+@login_required
+@require_POST
+def tree_update_stage(request, pk: int):
+    """更新活树生命阶段或记一笔生长笔记 (/forest/<pk>/stage/)。"""
+    tree = get_object_or_404(ProjectTree, pk=pk)
+    if tree.owner_id != request.user.id:
+        return HttpResponseForbidden("仅树主可以更新生命阶段。")
+    if tree.is_archived:
+        messages.error(request, "已归档的枯木不能再更新阶段。")
+        return redirect("tree_detail", pk=tree.pk)
+
+    form = ProjectTreeStageForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "请检查你选择的阶段或生长笔记。")
+        return redirect("tree_detail", pk=tree.pk)
+
+    new_stage = form.cleaned_data["stage"]
+    note = form.cleaned_data["note"]
+    if new_stage == tree.stage and not note:
+        messages.info(request, "阶段没有变化，如需记录进展请填写一句生长笔记。")
+        return redirect("tree_detail", pk=tree.pk)
+
+    prev_stage = tree.stage
+    now = timezone.now()
+    with transaction.atomic():
+        tree.stage = new_stage
+        tree.stage_updated_at = now
+        tree.save(update_fields=["stage", "stage_updated_at"])
+        TreeLog.objects.create(
+            tree=tree,
+            from_stage=prev_stage,
+            to_stage=new_stage,
+            note=note,
+        )
+
+    if new_stage != prev_stage:
+        messages.success(request, f"「{tree.name}」已进入「{tree.get_stage_display()}」阶段。")
+    else:
+        messages.success(request, f"已为「{tree.name}」记下一圈新的成长年轮。")
+    return redirect("tree_detail", pk=tree.pk)
+
+
+@login_required
+@require_POST
+def tree_archive(request, pk: int):
+    """将活树归档为「枯木 · 归档」(/forest/<pk>/archive/)，归档日期需大于等于播种日期 7 天。"""
+    tree = get_object_or_404(ProjectTree, pk=pk)
+    if tree.owner_id != request.user.id:
+        return HttpResponseForbidden("仅树主可以归档这棵树。")
+    if tree.is_archived:
+        messages.info(request, "这棵树已经是「枯木 · 归档」状态。")
+        return redirect("tree_detail", pk=tree.pk)
+
+    if not tree.can_archive:
+        messages.error(
+            request,
+            f"距离播种 · 启动日期（{tree.started_on:%Y-%m-%d}）未满 {tree.min_archive_days} 天，"
+            f"最早 {tree.archive_unlock_date:%Y-%m-%d} 才可归档（还剩 {tree.archive_remaining_text}）。",
+        )
+        return redirect("tree_detail", pk=tree.pk)
+
+    form = ProjectTreeArchiveForm(request.POST, tree=tree)
+    if not form.is_valid():
+        for err_list in form.errors.values():
+            for err in err_list:
+                messages.error(request, err)
+        return redirect("tree_detail", pk=tree.pk)
+
+    archived_on = form.cleaned_data["archived_on"]
+    epitaph = form.cleaned_data["epitaph"]
+    prev_stage = tree.stage
+    now = timezone.now()
+    with transaction.atomic():
+        tree.stage = ProjectTree.STAGE_WITHERED
+        tree.archived_on = archived_on
+        tree.epitaph = epitaph
+        tree.archived_at = now
+        tree.stage_updated_at = now
+        tree.save(
+            update_fields=["stage", "archived_on", "epitaph", "archived_at", "stage_updated_at"]
+        )
+        TreeLog.objects.create(
+            tree=tree,
+            from_stage=prev_stage,
+            to_stage=ProjectTree.STAGE_WITHERED,
+            note=epitaph[:140],
+        )
+
+    messages.success(
+        request,
+        f"「{tree.name}」已于 {archived_on:%Y-%m-%d} 归档为枯木，永久留在谷林。你现在可以种下一棵新树了。",
+    )
+    return redirect("tree_detail", pk=tree.pk)
+
+
+@login_required
+@require_POST
+def tree_water(request, pk: int):
+    """给活树浇水 (/forest/<pk>/water/)：每人每天每树 1 次，且每天最多给 10 棵树浇水。"""
+    tree = get_object_or_404(ProjectTree, pk=pk)
+    status, daily_used = TreeWater.water(request.user, tree)
+    daily_limit = max(1, int(getattr(settings, "TREE_WATER_DAILY_LIMIT", 10)))
+
+    if status == "self":
+        return HttpResponseForbidden("不能给自己的项目树浇水。")
+    if status == "archived":
+        return HttpResponseForbidden("已归档的枯木不能再浇水。")
+    if status == "silent":
+        return HttpResponseForbidden("新客静默期内暂不能浇水。")
+
+    tree.watered_today = status in ("ok", "already")
+    mode = request.POST.get("mode", "detail").strip()
+    water_notice = ""
+    if status == "limit":
+        water_notice = f"今日已给 {daily_limit} 棵树浇过水，明天再来谷林逛逛吧。"
+
+    if request.htmx:
+        return render(
+            request,
+            "partials/tree_water_btn.html",
+            {
+                "tree": tree,
+                "mode": mode,
+                "water_daily_used": daily_used,
+                "water_daily_limit": daily_limit,
+                "water_notice": water_notice,
+            },
+        )
+
+    if status == "ok":
+        messages.success(
+            request,
+            f"已为「{tree.name}」浇了一瓢水（今日已浇 {daily_used} / {daily_limit} 棵）。",
+        )
+    elif status == "already":
+        messages.info(request, f"你今天已经给「{tree.name}」浇过水啦，明天可以再来。")
+    elif status == "limit":
+        messages.warning(request, water_notice)
+    return redirect("tree_detail", pk=tree.pk)
+
+
+@login_required
+@require_POST
+def tree_note_create(request, pk: int):
+    """在项目树下发布单层反馈留言 (/forest/<pk>/note/)。"""
+    tree = get_object_or_404(ProjectTree, pk=pk)
+    if request.user.is_in_silent_period:
+        messages.error(
+            request,
+            f"你目前还在新成员静默期内（剩余约 {request.user.silent_remaining_text}），请先去「谷口 · 沙盒」热身发言。",
+        )
+        return redirect("sandbox")
+
+    rate_err = _tree_note_rate_limit_error(request.user)
+    if rate_err:
+        messages.error(request, rate_err)
+        return redirect(f"{tree.get_absolute_url()}#notes")
+
+    form = TreeNoteForm(request.POST)
+    if not form.is_valid():
+        for err_list in form.errors.values():
+            for err in err_list:
+                messages.error(request, err)
+        return redirect(f"{tree.get_absolute_url()}#notes")
+
+    note = form.save(commit=False)
+    note.tree = tree
+    note.author = request.user
+    note.save()
+    messages.success(request, "已在树下留下一条反馈。")
+    return redirect(f"{tree.get_absolute_url()}#note-{note.pk}")
+
+
+@login_required
+@require_POST
+def tree_note_delete(request, pk: int):
+    """删除树下留言（仅留言作者或站长可操作）。"""
+    note = get_object_or_404(TreeNote, pk=pk)
+    if note.author_id != request.user.id and not request.user.is_staff:
+        return HttpResponseForbidden("仅留言作者或管理员可删除此条留言。")
+    tree_pk = note.tree_id
+    note.delete()
+    messages.info(request, "已删除该条树下留言。")
+    return redirect(f"/forest/{tree_pk}/#notes")
 
 
 def healthz(request):

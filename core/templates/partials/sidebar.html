@@ -47,6 +47,11 @@
 
     <div class="side-links">
       <a href="{% url 'notifications' %}" class="nav-notify {% if unread_notifications_count %}has-unread{% endif %}">我的提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
+      {% if sidebar_user_active_tree %}
+        <a href="{% url 'tree_detail' sidebar_user_active_tree.pk %}">我的树</a>
+      {% else %}
+        <a href="{% url 'tree_plant' %}">种一棵树</a>
+      {% endif %}
       <a href="{% url 'profile_edit' %}">编辑资料</a>
       <a href="{% url 'invites' %}">发放邀请码</a>
       {% if user.is_staff %}
@@ -92,11 +97,15 @@
       <span style="font-family:var(--mono);font-size:11px;color:var(--blue);">TALK</span>
     </a>
     <a class="side-board-link" href="{% url 'sandbox' %}">
-      <span>谷口沙盒</span>
+      <span>谷口 · 沙盒</span>
       <span style="font-family:var(--mono);font-size:11px;color:var(--muted);">24h · {{ sidebar_sandbox_count }}</span>
     </a>
+    <a class="side-board-link" href="{% url 'forest' %}">
+      <span>后山 · 谷林</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--green);">{{ sidebar_forest_count }} 棵</span>
+    </a>
     <a class="side-board-link" href="{% url 'invite_tree' %}">
-      <span>谷民家族树</span>
+      <span>小镇 · 家族树</span>
       <span style="font-family:var(--mono);font-size:11px;color:var(--green);">TREE</span>
     </a>
   </div>
