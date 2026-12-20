@@ -149,7 +149,7 @@ TREE_STAGES = [
     {"id": TREE_STAGE_SPROUT, "label": "抽芽 · 开发中", "short": "抽芽", "desc": "正在写代码与打磨原型"},
     {"id": TREE_STAGE_SAPLING, "label": "树苗 · 内测中", "short": "树苗", "desc": "已有可用版本，小范围试用与打磨"},
     {"id": TREE_STAGE_GROWN, "label": "成树 · 上线", "short": "成树", "desc": "已公开发布上线"},
-    {"id": TREE_STAGE_FRUIT, "label": "结果 · 有盈利", "short": "结果", "desc": "已收获真实付费或稳定盈利"},
+    {"id": TREE_STAGE_FRUIT, "label": "结果 · 有收获", "short": "结果", "desc": "已有真实用户、口碑或收入收获"},
     {"id": TREE_STAGE_WITHERED, "label": "枯木 · 归档", "short": "枯木", "desc": "已停更归档，留下复盘与经验"},
 ]
 
