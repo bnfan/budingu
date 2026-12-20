@@ -1,7 +1,7 @@
 [project]
 name = "budingu"
 version = "0.1.0"
-description = "Budingu (布丁谷) — 一个邀请制AI技术交流小社区 · 极简开发者社区 (Django + SQLite + HTMX)"
+description = "Budingu (布丁谷) — 一个邀请制AI产品开发小社区 · 极简开发者社区 (Django + SQLite + HTMX)"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
