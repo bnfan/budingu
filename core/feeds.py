@@ -10,7 +10,7 @@ from .models import Post
 class LatestPostsFeed(Feed):
     title = "布丁谷 · budingu.com"
     link = "/"
-    description = "邀请制个人AI产品开发小社区 · 最新公开帖子"
+    description = "一个邀请制产品开发小社区 · 最新公开帖子"
     language = "zh-CN"
 
     def items(self):
