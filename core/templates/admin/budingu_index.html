@@ -1,0 +1,68 @@
+{% extends "admin/index.html" %}
+{% load i18n %}
+
+{% block content %}
+<div id="content-main">
+  <div class="module" id="pending-knocks-module" style="margin-bottom: 20px;">
+    <table style="width: 100%;">
+      <caption>
+        <a href="{% url 'admin:core_knockrequest_changelist' %}?status__exact=pending" class="section">
+          待审核敲门申请（{{ pending_knocks_total }}）· 按申请时间从早到晚
+        </a>
+      </caption>
+      {% if pending_knocks %}
+        <thead>
+          <tr>
+            <th scope="col" style="white-space: nowrap;">申请时间</th>
+            <th scope="col" style="white-space: nowrap;">联系邮箱</th>
+            <th scope="col">自我介绍</th>
+            <th scope="col" style="white-space: nowrap;">公开信息</th>
+            <th scope="col" style="white-space: nowrap; text-align: right;">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for knock in pending_knocks %}
+            <tr>
+              <td style="white-space: nowrap; color: var(--body-quiet-color);">
+                {{ knock.created_at|date:"Y-m-d H:i" }}
+              </td>
+              <th scope="row" style="white-space: nowrap;">
+                <a href="{% url 'admin:core_knockrequest_change' knock.pk %}">{{ knock.email }}</a>
+              </th>
+              <td style="max-width: 420px; word-break: break-word;">
+                {{ knock.intro }}
+              </td>
+              <td style="max-width: 180px; word-break: break-all;">
+                {% if knock.profile_url %}
+                  {{ knock.profile_url }}
+                {% else %}
+                  <span style="color: var(--body-quiet-color);">—</span>
+                {% endif %}
+              </td>
+              <td style="white-space: nowrap; text-align: right;">
+                <a href="{% url 'admin:core_knockrequest_change' knock.pk %}" class="changelink">审阅发码</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      {% else %}
+        <tbody>
+          <tr>
+            <td style="padding: 12px 10px; color: var(--body-quiet-color);">
+              当前没有待审核的敲门申请。
+            </td>
+          </tr>
+        </tbody>
+      {% endif %}
+    </table>
+    {% if pending_knocks_total > 50 %}
+      <p style="padding: 8px 10px; margin: 0; font-size: 12px; color: var(--body-quiet-color);">
+        仅展示最早的 50 条，
+        <a href="{% url 'admin:core_knockrequest_changelist' %}?status__exact=pending">查看全部 {{ pending_knocks_total }} 条待审核申请 &rarr;</a>
+      </p>
+    {% endif %}
+  </div>
+
+  {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+</div>
+{% endblock %}

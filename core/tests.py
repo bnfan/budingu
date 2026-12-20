@@ -2156,3 +2156,33 @@ class CoreModelAndFlowTests(TestCase):
         del_resp = self.client.post(reverse("tree_note_delete", args=[note.pk]))
         self.assertRedirects(del_resp, f"{reverse('tree_detail', args=[alice_tree.pk])}#notes")
         self.assertFalse(TreeNote.objects.filter(pk=note.pk).exists())
+
+    def test_admin_index_lists_pending_knocks_oldest_first(self):
+        now = timezone.now()
+        older = KnockRequest.objects.create(
+            email="older_knock@example.com",
+            intro="我是较早敲门的开发者，正在做一个小工具。",
+            profile_url="https://github.com/older",
+        )
+        newer = KnockRequest.objects.create(
+            email="newer_knock@example.com",
+            intro="我是较晚敲门的开发者，正在做一个小游戏。",
+        )
+        approved = KnockRequest.objects.create(
+            email="already_approved@example.com",
+            intro="我已经审核通过了，不应该出现在待审核列表。",
+            status=KnockRequest.STATUS_APPROVED,
+        )
+        KnockRequest.objects.filter(pk=older.pk).update(created_at=now - timedelta(hours=5))
+        KnockRequest.objects.filter(pk=newer.pk).update(created_at=now - timedelta(hours=1))
+
+        self.client.force_login(self.staff)
+        resp = self.client.get(reverse("admin:index"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "待审核敲门申请（2）")
+        self.assertContains(resp, older.email)
+        self.assertContains(resp, newer.email)
+        self.assertNotContains(resp, approved.email)
+
+        body = resp.content.decode("utf-8")
+        self.assertLess(body.index(older.email), body.index(newer.email))
