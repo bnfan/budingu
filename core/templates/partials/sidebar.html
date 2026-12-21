@@ -46,16 +46,38 @@
     {% endif %}
 
     <div class="side-links side-links-grid">
-      <a href="{% url 'notifications' %}" class="nav-notify {% if unread_notifications_count %}has-unread{% endif %}">我的提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</a>
+      <a href="{% url 'notifications' %}" class="nav-notify {% if unread_notifications_count %}has-unread{% endif %}">
+        {% if unread_notifications_count %}
+          <img class="px-icon" src="{% static 'icons/bell-lit.svg' %}" alt="">
+        {% else %}
+          <img class="px-icon" src="{% static 'icons/bell.svg' %}" alt="">
+        {% endif %}
+        <span>我的提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</span>
+      </a>
       {% if sidebar_user_active_tree %}
-        <a href="{% url 'tree_detail' sidebar_user_active_tree.pk %}">我的树</a>
+        <a href="{% url 'tree_detail' sidebar_user_active_tree.pk %}">
+          <img class="px-icon" src="{{ sidebar_user_active_tree.icon_url }}" alt="">
+          <span>我的树</span>
+        </a>
       {% else %}
-        <a href="{% url 'tree_plant' %}">种一棵树</a>
+        <a href="{% url 'tree_plant' %}">
+          <img class="px-icon" src="{% static 'icons/sprout.svg' %}" alt="">
+          <span>种一棵树</span>
+        </a>
       {% endif %}
-      <a href="{% url 'profile_edit' %}">编辑资料</a>
-      <a href="{% url 'invites' %}">发放邀请码</a>
+      <a href="{% url 'profile_edit' %}">
+        <img class="px-icon" src="{% static 'icons/user-profile.svg' %}" alt="">
+        <span>编辑资料</span>
+      </a>
+      <a href="{% url 'invites' %}">
+        <img class="px-icon" src="{% static 'icons/key.svg' %}" alt="">
+        <span>发放邀请码</span>
+      </a>
       {% if user.is_staff %}
-        <a href="/admin/" style="color:var(--maple);">审校后台</a>
+        <a href="/admin/" style="color:var(--maple);">
+          <img class="px-icon" src="{% static 'icons/shield.svg' %}" alt="">
+          <span>审校后台</span>
+        </a>
       {% endif %}
     </div>
   {% else %}

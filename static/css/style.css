@@ -767,12 +767,18 @@ a.stat-cell.active .stat-label {
 .side-links-grid a {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   padding: 4px 6px;
   border-radius: 5px;
   font-size: 12.5px;
   color: var(--ink-secondary);
   white-space: nowrap;
   transition: background 0.12s ease, color 0.12s ease;
+}
+.side-links-grid a .px-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 .side-links-grid a:hover {
   background: var(--surface-hover);

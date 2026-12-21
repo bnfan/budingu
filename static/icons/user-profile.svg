@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- 16x16 pixel user profile icon (crisp outline + calm slate-blue fill) -->
+  <!-- Head outline -->
+  <rect x="6" y="2" width="4" height="1" fill="#475569"/>
+  <rect x="5" y="3" width="1" height="4" fill="#475569"/>
+  <rect x="10" y="3" width="1" height="4" fill="#475569"/>
+  <rect x="6" y="7" width="4" height="1" fill="#475569"/>
+  <!-- Head fill -->
+  <rect x="6" y="3" width="4" height="4" fill="#93c5fd"/>
+  <rect x="6" y="3" width="2" height="2" fill="#dbeafe"/>
+  <!-- Shoulders outline -->
+  <rect x="4" y="9" width="8" height="1" fill="#475569"/>
+  <rect x="3" y="10" width="1" height="3" fill="#475569"/>
+  <rect x="12" y="10" width="1" height="3" fill="#475569"/>
+  <rect x="3" y="13" width="10" height="1" fill="#475569"/>
+  <!-- Shoulders fill -->
+  <rect x="4" y="10" width="8" height="3" fill="#60a5fa"/>
+  <rect x="4" y="10" width="3" height="2" fill="#93c5fd"/>
+</svg>
