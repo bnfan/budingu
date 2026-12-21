@@ -473,6 +473,47 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(dup_email_reg, "已被其他账号注册")
         self.assertFalse(User.objects.filter(username="charlie").exists())
 
+        # Reject email-like, invalid, too-short, or case-insensitive duplicate usernames
+        email_as_id_reg = self.client.post(
+            reverse("register"),
+            {
+                "invite_code": fresh_invite.code,
+                "username": "charlie@example.com",
+                "email": "charlie@example.com",
+                "password1": "VeryStrongPass!2026",
+                "password2": "VeryStrongPass!2026",
+            },
+        )
+        self.assertEqual(email_as_id_reg.status_code, 200)
+        self.assertContains(email_as_id_reg, "请勿使用邮箱")
+        self.assertFalse(User.objects.filter(username="charlie@example.com").exists())
+
+        bad_chars_reg = self.client.post(
+            reverse("register"),
+            {
+                "invite_code": fresh_invite.code,
+                "username": "charlie.dev",
+                "email": "charlie@example.com",
+                "password1": "VeryStrongPass!2026",
+                "password2": "VeryStrongPass!2026",
+            },
+        )
+        self.assertEqual(bad_chars_reg.status_code, 200)
+        self.assertContains(bad_chars_reg, "3–20 位英文字母")
+
+        case_dup_reg = self.client.post(
+            reverse("register"),
+            {
+                "invite_code": fresh_invite.code,
+                "username": "ALICE",
+                "email": "charlie@example.com",
+                "password1": "VeryStrongPass!2026",
+                "password2": "VeryStrongPass!2026",
+            },
+        )
+        self.assertEqual(case_dup_reg.status_code, 200)
+        self.assertContains(case_dup_reg, "该用户 ID 已被使用")
+
         # New user registers with fresh invite code -> inviter's quota drops to 0, auto pixel avatar created
         reg_resp = self.client.post(
             reverse("register"),

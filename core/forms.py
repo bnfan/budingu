@@ -1,4 +1,5 @@
 import json
+import re
 
 from django import forms
 from django.conf import settings
@@ -156,11 +157,33 @@ class KnockRequestForm(forms.ModelForm):
         return value
 
 
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$")
+
+
 class InviteRegisterForm(UserCreationForm):
     invite_code = forms.CharField(
         max_length=32,
         label="邀请码",
         widget=forms.TextInput(attrs={"placeholder": "例如 BDG-XXXX-XXXX"}),
+    )
+    username = forms.CharField(
+        min_length=3,
+        max_length=20,
+        label="用户 ID（公开显示与登录用，请勿填邮箱）",
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "例如：bud、dev_chen（3–20 位英文/数字/_/-）",
+                "pattern": "[A-Za-z0-9][A-Za-z0-9_-]{2,19}",
+                "minlength": 3,
+                "maxlength": 20,
+                "autocomplete": "off",
+            }
+        ),
+        error_messages={
+            "required": "请填写用户 ID。",
+            "min_length": "用户 ID 至少需要 3 个字符。",
+            "max_length": "用户 ID 最多 20 个字符。",
+        },
     )
     email = forms.EmailField(
         required=True,
@@ -172,6 +195,20 @@ class InviteRegisterForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ("username", "email")
+
+    def clean_username(self):
+        username = (self.cleaned_data.get("username") or "").strip()
+        if "@" in username:
+            raise forms.ValidationError(
+                "用户 ID 会公开显示在主页与发帖中，请勿使用邮箱，请另起一个 3–20 位的英文/数字 ID。"
+            )
+        if not USERNAME_PATTERN.match(username):
+            raise forms.ValidationError(
+                "用户 ID 须为 3–20 位英文字母、数字、下划线（_）或短横线（-），且须以字母或数字开头。"
+            )
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("该用户 ID 已被使用，请换一个。")
+        return username
 
     def clean_email(self):
         email = (self.cleaned_data.get("email") or "").strip().lower()
