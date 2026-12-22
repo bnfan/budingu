@@ -2,7 +2,8 @@
 
 Zero external image dependencies: generates crisp 24x24 pixel-art SVGs
 matching the site's seasonal maple logo resolution across
-5 tree species (枫树 / 松树 / 苹果树 / 仙人掌 / 棕榈树) and
+5 public tree species (枫树 / 松树 / 苹果树 / 仙人掌 / 棕榈树) and
+3 mystic fantasy tree species (星辉树 / 荧光树 / 水晶树) across
 6 lifecycle stages (播种 · 启动 -> 枯木 · 归档).
 """
 
@@ -20,6 +21,15 @@ AUTUMN_GRASS_DARK = "#916d30"
 SAND_LIGHT = "#f2d89b"
 SAND_MID = "#d6b269"
 SAND_DARK = "#a6803f"
+MYSTIC_SOIL_LIGHT = "#766996"
+MYSTIC_SOIL_MID = "#514570"
+MYSTIC_SOIL_DARK = "#332a4d"
+GLOW_MOSS_LIGHT = "#54c9b8"
+GLOW_MOSS_MID = "#287a78"
+GLOW_MOSS_DARK = "#174b52"
+CRYSTAL_BASE_LIGHT = "#c9e7f5"
+CRYSTAL_BASE_MID = "#8bb9d4"
+CRYSTAL_BASE_DARK = "#517b99"
 
 SEED_LIGHT = "#f0d48f"
 SEED_MID = "#c9964a"
@@ -132,10 +142,78 @@ TREE_SPECIES = [
         "fallen_a": "#bfa158",
         "fallen_b": "#8f7539",
     },
+    # --- Mystic / Fantasy Trees (保密模式神秘树) ---
+    {
+        "id": "starlight",
+        "label": "星辉树",
+        "shape": "starlight",
+        "ground": "mystic",
+        "is_mystic": True,
+        "leaf_hi": "#c4b5fd",
+        "leaf_light": "#8b5cf6",
+        "leaf_mid": "#5b3fd6",
+        "leaf_dark": "#3b2396",
+        "leaf_deep": "#23125c",
+        "trunk_light": "#7f6ca8",
+        "trunk_mid": "#56457d",
+        "trunk_dark": "#352954",
+        "fruit_hi": "#ffffff",
+        "fruit_main": "#fde68a",
+        "fruit_dark": "#f59e0b",
+        "fallen_a": "#a78bfa",
+        "fallen_b": "#fde68a",
+    },
+    {
+        "id": "glow",
+        "label": "荧光树",
+        "shape": "glow",
+        "ground": "glow",
+        "is_mystic": True,
+        "leaf_hi": "#a5f3fc",
+        "leaf_light": "#22d3ee",
+        "leaf_mid": "#0891b2",
+        "leaf_dark": "#155e75",
+        "leaf_deep": "#0c3a4a",
+        "trunk_light": "#4d7c8a",
+        "trunk_mid": "#2f5361",
+        "trunk_dark": "#1c3540",
+        "fruit_hi": "#ecfeff",
+        "fruit_main": "#5eead4",
+        "fruit_dark": "#0d9488",
+        "fallen_a": "#67e8f9",
+        "fallen_b": "#2dd4bf",
+    },
+    {
+        "id": "crystal",
+        "label": "水晶树",
+        "shape": "crystal",
+        "ground": "crystal",
+        "is_mystic": True,
+        "leaf_hi": "#e0f2fe",
+        "leaf_light": "#7dd3fc",
+        "leaf_mid": "#38bdf8",
+        "leaf_dark": "#0284c7",
+        "leaf_deep": "#075985",
+        "trunk_light": "#94a3b8",
+        "trunk_mid": "#64748b",
+        "trunk_dark": "#334155",
+        "fruit_hi": "#fae8ff",
+        "fruit_main": "#e879f9",
+        "fruit_dark": "#9333ea",
+        "fallen_a": "#38bdf8",
+        "fallen_b": "#d946ef",
+    },
 ]
 
 TREE_SPECIES_MAP = {item["id"]: item for item in TREE_SPECIES}
 TREE_SPECIES_CHOICES = [(item["id"], item["label"]) for item in TREE_SPECIES]
+PUBLIC_TREE_SPECIES = [item for item in TREE_SPECIES if not item.get("is_mystic")]
+MYSTIC_TREE_SPECIES = [item for item in TREE_SPECIES if item.get("is_mystic")]
+MYSTIC_SPECIES_IDS = frozenset(item["id"] for item in MYSTIC_TREE_SPECIES)
+
+
+def is_mystic_species(species: str) -> bool:
+    return species in MYSTIC_SPECIES_IDS
 
 TREE_STAGE_SEED = "seed"
 TREE_STAGE_SPROUT = "sprout"
@@ -160,7 +238,7 @@ LIVE_TREE_STAGE_CHOICES = [
 ]
 
 GRID_SIZE = 24
-TREE_ICON_VERSION = "v5"
+TREE_ICON_VERSION = "v6"
 
 
 def _px(grid: dict[tuple[int, int], str], x: int, y: int, color: str) -> None:
@@ -175,8 +253,15 @@ def _rect(grid: dict[tuple[int, int], str], x0: int, y0: int, w: int, h: int, co
 
 
 def _draw_soil_mound(grid: dict[tuple[int, int], str], sp: dict[str, str], wide: bool = False) -> None:
-    if sp.get("ground") == "sand":
+    gtype = sp.get("ground")
+    if gtype == "sand":
         light, mid, dark = SAND_LIGHT, SAND_MID, SAND_DARK
+    elif gtype == "mystic":
+        light, mid, dark = MYSTIC_SOIL_LIGHT, MYSTIC_SOIL_MID, MYSTIC_SOIL_DARK
+    elif gtype == "glow":
+        light, mid, dark = GLOW_MOSS_LIGHT, GLOW_MOSS_MID, GLOW_MOSS_DARK
+    elif gtype == "crystal":
+        light, mid, dark = CRYSTAL_BASE_LIGHT, CRYSTAL_BASE_MID, CRYSTAL_BASE_DARK
     else:
         light, mid, dark = SOIL_LIGHT, SOIL_MID, SOIL_DARK
     if wide:
@@ -202,6 +287,21 @@ def _draw_mature_ground(grid: dict[tuple[int, int], str], sp: dict[str, str]) ->
     elif gtype == "autumn":
         _rect(grid, 5, 21, 14, 1, AUTUMN_GRASS_LIGHT)
         _rect(grid, 7, 22, 10, 1, AUTUMN_GRASS_DARK)
+    elif gtype == "mystic":
+        _rect(grid, 5, 21, 14, 1, MYSTIC_SOIL_MID)
+        _rect(grid, 7, 22, 10, 1, MYSTIC_SOIL_DARK)
+        _px(grid, 6, 20, sp["fallen_a"])
+        _px(grid, 17, 20, sp["fallen_b"])
+    elif gtype == "glow":
+        _rect(grid, 5, 21, 14, 1, GLOW_MOSS_MID)
+        _rect(grid, 7, 22, 10, 1, GLOW_MOSS_DARK)
+        _px(grid, 6, 20, GLOW_MOSS_LIGHT)
+        _px(grid, 17, 20, GLOW_MOSS_LIGHT)
+    elif gtype == "crystal":
+        _rect(grid, 5, 21, 14, 1, CRYSTAL_BASE_MID)
+        _rect(grid, 7, 22, 10, 1, CRYSTAL_BASE_DARK)
+        _px(grid, 6, 20, CRYSTAL_BASE_LIGHT)
+        _px(grid, 17, 20, CRYSTAL_BASE_LIGHT)
     else:
         _rect(grid, 5, 21, 14, 1, GRASS_MID)
         _rect(grid, 7, 22, 10, 1, GRASS_DARK)
@@ -212,6 +312,45 @@ def _draw_mature_ground(grid: dict[tuple[int, int], str], sp: dict[str, str]) ->
 def _draw_seed(grid: dict[tuple[int, int], str], sp: dict[str, str]) -> None:
     _draw_soil_mound(grid, sp, wide=True)
     shape = sp["shape"]
+
+    if shape == "starlight":
+        # Glowing violet star-orb seed resting on twilight mound + golden star glint
+        _rect(grid, 10, 15, 4, 4, sp["leaf_mid"])
+        _rect(grid, 11, 14, 2, 1, sp["leaf_hi"])
+        _px(grid, 10, 15, sp["leaf_hi"])
+        _px(grid, 11, 16, sp["fruit_main"])
+        _rect(grid, 11, 18, 3, 1, sp["leaf_deep"])
+        _px(grid, 13, 16, sp["leaf_dark"])
+        _px(grid, 12, 12, sp["fruit_hi"])
+        _px(grid, 15, 14, sp["fruit_main"])
+        return
+
+    if shape == "glow":
+        # Bioluminescent cyan-teal glowing spore seed on mossy bed
+        _rect(grid, 10, 15, 4, 4, sp["leaf_mid"])
+        _rect(grid, 11, 14, 2, 1, sp["leaf_hi"])
+        _rect(grid, 10, 15, 2, 2, sp["leaf_light"])
+        _px(grid, 11, 15, sp["fruit_hi"])
+        _rect(grid, 11, 18, 3, 1, sp["leaf_deep"])
+        _px(grid, 8, 14, sp["leaf_hi"])
+        _px(grid, 15, 13, sp["fruit_main"])
+        return
+
+    if shape == "crystal":
+        # Faceted baby quartz shard sprouting from frosty crystal bed
+        _px(grid, 11, 13, sp["leaf_hi"])
+        _px(grid, 12, 13, sp["leaf_light"])
+        _rect(grid, 10, 14, 2, 5, sp["leaf_hi"])
+        _rect(grid, 12, 14, 2, 5, sp["leaf_dark"])
+        _px(grid, 11, 15, sp["leaf_light"])
+        _px(grid, 13, 17, sp["leaf_deep"])
+        # Mini side shard
+        _px(grid, 9, 16, sp["leaf_light"])
+        _px(grid, 9, 17, sp["leaf_mid"])
+        _px(grid, 14, 16, sp["leaf_mid"])
+        _px(grid, 14, 17, sp["leaf_deep"])
+        _px(grid, 12, 11, sp["fruit_hi"])
+        return
 
     if shape == "cactus":
         # Tiny ribbed desert cactus seed bud nestled in warm sand
@@ -279,6 +418,56 @@ def _draw_seed(grid: dict[tuple[int, int], str], sp: dict[str, str]) -> None:
 def _draw_sprout(grid: dict[tuple[int, int], str], sp: dict[str, str]) -> None:
     _draw_soil_mound(grid, sp, wide=False)
 
+    if sp["shape"] == "starlight":
+        # Twin glowing indigo-violet sprout leaves + floating tiny star
+        _rect(grid, 11, 14, 2, 6, sp["trunk_mid"])
+        _px(grid, 11, 14, sp["trunk_light"])
+        _rect(grid, 7, 12, 4, 2, sp["leaf_mid"])
+        _rect(grid, 7, 11, 3, 1, sp["leaf_hi"])
+        _rect(grid, 8, 14, 3, 1, sp["leaf_dark"])
+        _rect(grid, 13, 12, 4, 2, sp["leaf_mid"])
+        _rect(grid, 14, 11, 3, 1, sp["leaf_hi"])
+        _rect(grid, 13, 14, 3, 1, sp["leaf_dark"])
+        _px(grid, 11, 9, sp["fruit_main"])
+        _px(grid, 12, 9, sp["fruit_hi"])
+        _px(grid, 6, 10, sp["fruit_main"])
+        return
+
+    if sp["shape"] == "glow":
+        # Luminous arching bioluminescent tendrils + hovering firefly dots
+        _rect(grid, 11, 14, 2, 6, sp["trunk_mid"])
+        _px(grid, 11, 14, sp["leaf_hi"])
+        _rect(grid, 7, 12, 4, 2, sp["leaf_light"])
+        _rect(grid, 7, 11, 3, 1, sp["leaf_hi"])
+        _rect(grid, 8, 14, 3, 1, sp["leaf_dark"])
+        _rect(grid, 13, 12, 4, 2, sp["leaf_light"])
+        _rect(grid, 14, 11, 3, 1, sp["leaf_hi"])
+        _rect(grid, 13, 14, 3, 1, sp["leaf_dark"])
+        _px(grid, 9, 9, sp["fruit_hi"])
+        _px(grid, 16, 10, sp["fruit_main"])
+        _px(grid, 12, 10, sp["leaf_hi"])
+        return
+
+    if sp["shape"] == "crystal":
+        # Twin faceted crystal prism shoots emerging at crisp angles
+        _px(grid, 11, 10, sp["leaf_hi"])
+        _rect(grid, 10, 11, 2, 8, sp["leaf_hi"])
+        _rect(grid, 12, 11, 2, 8, sp["leaf_dark"])
+        _rect(grid, 11, 12, 1, 7, sp["leaf_light"])
+        _px(grid, 13, 16, sp["leaf_deep"])
+        # Left angled crystal prism
+        _px(grid, 7, 13, sp["leaf_hi"])
+        _rect(grid, 7, 14, 2, 4, sp["leaf_light"])
+        _px(grid, 8, 15, sp["leaf_mid"])
+        _px(grid, 9, 16, sp["leaf_dark"])
+        # Right angled crystal prism
+        _px(grid, 15, 13, sp["leaf_light"])
+        _rect(grid, 14, 14, 2, 4, sp["leaf_dark"])
+        _px(grid, 14, 14, sp["leaf_mid"])
+        _px(grid, 15, 17, sp["leaf_deep"])
+        _px(grid, 11, 8, sp["fruit_hi"])
+        return
+
     if sp["shape"] == "cactus":
         # Cute plump round ribbed baby barrel cactus sitting on desert sand
         _rect(grid, 10, 13, 4, 1, sp["leaf_hi"])
@@ -341,6 +530,72 @@ def _draw_sprout(grid: dict[tuple[int, int], str], sp: dict[str, str]) -> None:
 def _draw_sapling(grid: dict[tuple[int, int], str], sp: dict[str, str]) -> None:
     _draw_soil_mound(grid, sp, wide=False)
     shape = sp["shape"]
+
+    if shape == "starlight":
+        # Young twilight-violet starlight sapling with gentle star sparkles
+        _rect(grid, 11, 13, 2, 7, sp["trunk_mid"])
+        _px(grid, 11, 13, sp["trunk_light"])
+        _px(grid, 11, 15, sp["trunk_light"])
+        _rect(grid, 12, 15, 1, 5, sp["trunk_dark"])
+        for x0, w, y in [
+            (10, 4, 6), (8, 8, 7), (7, 10, 8), (6, 12, 9),
+            (7, 10, 10), (8, 8, 11), (9, 6, 12),
+        ]:
+            _rect(grid, x0, y, w, 1, sp["leaf_mid"])
+        _rect(grid, 10, 6, 3, 1, sp["leaf_hi"])
+        _rect(grid, 8, 7, 5, 1, sp["leaf_light"])
+        _rect(grid, 7, 8, 4, 2, sp["leaf_light"])
+        _rect(grid, 13, 9, 5, 2, sp["leaf_dark"])
+        _rect(grid, 9, 12, 6, 1, sp["leaf_deep"])
+        _px(grid, 9, 8, sp["fruit_hi"])
+        _px(grid, 14, 9, sp["fruit_main"])
+        _px(grid, 11, 10, sp["fruit_main"])
+        _px(grid, 6, 6, sp["fruit_hi"])
+        _px(grid, 17, 13, sp["fruit_main"])
+        return
+
+    if shape == "glow":
+        # Young glowing lantern-weeping willow sapling with hanging cyan wisps
+        _rect(grid, 11, 13, 2, 7, sp["trunk_mid"])
+        _px(grid, 11, 13, sp["trunk_light"])
+        _rect(grid, 12, 15, 1, 5, sp["trunk_dark"])
+        for x0, w, y in [
+            (9, 6, 6), (7, 10, 7), (6, 12, 8), (6, 12, 9),
+            (7, 10, 10), (8, 8, 11),
+        ]:
+            _rect(grid, x0, y, w, 1, sp["leaf_mid"])
+        _rect(grid, 9, 6, 4, 1, sp["leaf_hi"])
+        _rect(grid, 7, 7, 5, 2, sp["leaf_light"])
+        _rect(grid, 13, 8, 5, 2, sp["leaf_dark"])
+        _px(grid, 6, 10, sp["leaf_light"])
+        _px(grid, 6, 11, sp["fruit_hi"])
+        _px(grid, 17, 10, sp["leaf_light"])
+        _px(grid, 17, 11, sp["fruit_main"])
+        _px(grid, 9, 12, sp["fruit_hi"])
+        _px(grid, 14, 12, sp["fruit_main"])
+        return
+
+    if shape == "crystal":
+        # Multi-faceted crystalline sapling spire with twin crystalline branches
+        _rect(grid, 11, 14, 2, 6, sp["trunk_mid"])
+        _px(grid, 11, 14, sp["trunk_light"])
+        _rect(grid, 12, 15, 1, 5, sp["trunk_dark"])
+        _px(grid, 11, 4, sp["leaf_hi"])
+        _px(grid, 12, 4, sp["leaf_light"])
+        _rect(grid, 10, 5, 2, 9, sp["leaf_hi"])
+        _rect(grid, 12, 5, 2, 9, sp["leaf_dark"])
+        _rect(grid, 11, 6, 1, 7, sp["leaf_light"])
+        _px(grid, 7, 8, sp["leaf_hi"])
+        _rect(grid, 7, 9, 2, 4, sp["leaf_light"])
+        _rect(grid, 9, 9, 1, 4, sp["leaf_mid"])
+        _px(grid, 8, 13, sp["leaf_dark"])
+        _px(grid, 15, 8, sp["leaf_light"])
+        _rect(grid, 14, 9, 2, 4, sp["leaf_dark"])
+        _px(grid, 14, 9, sp["leaf_mid"])
+        _px(grid, 15, 12, sp["leaf_deep"])
+        _px(grid, 6, 7, sp["fruit_hi"])
+        _px(grid, 17, 7, sp["fruit_main"])
+        return
 
     if shape == "cactus":
         # Medium ribbed cactus column with a cute single baby side arm sprouting on the left
@@ -840,8 +1095,243 @@ def _draw_palm_canopy(grid: dict[tuple[int, int], str], sp: dict[str, str], is_f
         _px(grid, 21, 3, "#fff5b8")
 
 
+def _draw_starlight_canopy(grid: dict[tuple[int, int], str], sp: dict[str, str], is_fruit: bool = False) -> None:
+    """Fantasy twilight-indigo Starlight Tree (星辉树) with crescent crown & twinkling stars."""
+    _draw_mature_ground(grid, sp)
+
+    # Mystical silver-violet trunk with flared roots
+    _rect(grid, 10, 13, 1, 8, sp["trunk_light"])
+    _rect(grid, 11, 13, 2, 8, sp["trunk_mid"])
+    _rect(grid, 13, 13, 1, 8, sp["trunk_dark"])
+    _px(grid, 11, 16, sp["leaf_hi"])
+    _rect(grid, 9, 19, 1, 2, sp["trunk_mid"])
+    _rect(grid, 10, 20, 4, 1, sp["trunk_dark"])
+    _rect(grid, 14, 19, 1, 2, sp["trunk_dark"])
+
+    # Sweeping cosmic dome canopy
+    rows = [
+        (10, 4, 1),
+        (7, 10, 2),
+        (5, 14, 3),
+        (3, 18, 4),
+        (2, 20, 5),
+        (2, 20, 6),
+        (1, 22, 7),
+        (2, 20, 8),
+        (2, 20, 9),
+        (3, 18, 10),
+        (4, 16, 11),
+        (5, 14, 12),
+        (7, 4, 13), (13, 4, 13),
+    ]
+    for x0, w, y in rows:
+        _rect(grid, x0, y, w, 1, sp["leaf_mid"])
+
+    # Ethereal lavender-violet upper highlights
+    _rect(grid, 10, 1, 3, 1, sp["leaf_hi"])
+    _rect(grid, 7, 2, 6, 1, sp["leaf_hi"])
+    _rect(grid, 5, 3, 6, 1, sp["leaf_hi"])
+    _rect(grid, 11, 3, 5, 1, sp["leaf_light"])
+    _rect(grid, 3, 4, 7, 2, sp["leaf_light"])
+    _rect(grid, 4, 4, 4, 1, sp["leaf_hi"])
+    _rect(grid, 2, 6, 5, 2, sp["leaf_light"])
+    _rect(grid, 9, 5, 5, 2, sp["leaf_light"])
+
+    # Deep midnight-indigo underside shadows
+    _rect(grid, 18, 5, 4, 3, sp["leaf_dark"])
+    _rect(grid, 17, 8, 5, 2, sp["leaf_dark"])
+    _rect(grid, 19, 8, 3, 2, sp["leaf_deep"])
+    _rect(grid, 15, 10, 6, 2, sp["leaf_dark"])
+    _rect(grid, 4, 11, 10, 1, sp["leaf_dark"])
+    _rect(grid, 5, 12, 14, 1, sp["leaf_deep"])
+    _rect(grid, 7, 13, 4, 1, sp["leaf_deep"])
+    _rect(grid, 13, 13, 4, 1, sp["leaf_deep"])
+
+    # Twinkling constellation stars woven into the canopy
+    for sx, sy, c in [
+        (6, 5, "fruit_hi"), (14, 4, "fruit_main"), (10, 7, "fruit_hi"),
+        (17, 7, "fruit_main"), (5, 9, "fruit_main"), (13, 10, "fruit_hi"),
+    ]:
+        _px(grid, sx, sy, sp[c])
+
+    # Floating stardust motes around trunk
+    _px(grid, 4, 15, sp["leaf_hi"])
+    _px(grid, 19, 14, sp["fruit_main"])
+
+    if is_fruit:
+        # Radiant 4-point pixel stars & golden star-fruits hanging in the twilight crown!
+        for cx, cy in [(7, 6), (15, 5), (11, 9)]:
+            _px(grid, cx, cy, sp["fruit_hi"])
+            _px(grid, cx - 1, cy, sp["fruit_main"])
+            _px(grid, cx + 1, cy, sp["fruit_main"])
+            _px(grid, cx, cy - 1, sp["fruit_main"])
+            _px(grid, cx, cy + 1, sp["fruit_dark"])
+        for mx, my, c in [
+            (3, 2, "fruit_hi"), (20, 2, "fruit_hi"), (2, 12, "fruit_main"),
+            (21, 11, "fruit_hi"), (6, 17, "fruit_main"), (18, 17, "fruit_hi"),
+        ]:
+            _px(grid, mx, my, sp[c])
+
+
+def _draw_glow_canopy(grid: dict[tuple[int, int], str], sp: dict[str, str], is_fruit: bool = False) -> None:
+    """Bioluminescent Fantasy Glow Tree (荧光树) with weeping cyan-teal canopy & glowing orbs."""
+    _draw_mature_ground(grid, sp)
+
+    # Dark teal-slate mystic trunk with bioluminescent vein
+    _rect(grid, 10, 12, 1, 9, sp["trunk_light"])
+    _rect(grid, 11, 12, 2, 9, sp["trunk_mid"])
+    _rect(grid, 13, 12, 1, 9, sp["trunk_dark"])
+    _px(grid, 11, 14, sp["leaf_light"])
+    _px(grid, 11, 16, sp["leaf_hi"])
+    _px(grid, 11, 18, sp["leaf_light"])
+    _rect(grid, 9, 19, 1, 2, sp["trunk_mid"])
+    _rect(grid, 10, 20, 4, 1, sp["trunk_dark"])
+    _rect(grid, 14, 19, 1, 2, sp["trunk_dark"])
+
+    # Umbrella-weeping fantasy canopy silhouette
+    rows = [
+        (8, 8, 2),
+        (5, 14, 3),
+        (3, 18, 4),
+        (2, 20, 5),
+        (1, 22, 6),
+        (1, 22, 7),
+        (1, 22, 8),
+        (2, 20, 9),
+        (3, 18, 10),
+        (4, 16, 11),
+    ]
+    for x0, w, y in rows:
+        _rect(grid, x0, y, w, 1, sp["leaf_mid"])
+
+    # Bioluminescent cyan-aqua glow across top & core
+    _rect(grid, 8, 2, 6, 1, sp["leaf_hi"])
+    _rect(grid, 5, 3, 9, 1, sp["leaf_hi"])
+    _rect(grid, 3, 4, 9, 2, sp["leaf_light"])
+    _rect(grid, 5, 4, 5, 1, sp["leaf_hi"])
+    _rect(grid, 2, 6, 7, 2, sp["leaf_light"])
+    _rect(grid, 11, 5, 4, 2, sp["leaf_light"])
+
+    # Deep lagoon shadows on right/underside
+    _rect(grid, 17, 5, 5, 3, sp["leaf_dark"])
+    _rect(grid, 20, 6, 3, 2, sp["leaf_deep"])
+    _rect(grid, 15, 8, 7, 2, sp["leaf_dark"])
+    _rect(grid, 4, 10, 16, 1, sp["leaf_dark"])
+    _rect(grid, 4, 11, 16, 1, sp["leaf_deep"])
+
+    # Hanging glowing willow tendrils draping down from the umbrella crown!
+    strands = [
+        (2, 10, 4), (5, 11, 5), (8, 12, 3),
+        (15, 12, 3), (18, 11, 5), (21, 10, 4),
+    ]
+    for sx, sy0, slen in strands:
+        for i in range(slen):
+            if i == slen - 1:
+                _px(grid, sx, sy0 + i, sp["fruit_hi"])
+            elif i == slen - 2:
+                _px(grid, sx, sy0 + i, sp["leaf_light"])
+            else:
+                _px(grid, sx, sy0 + i, sp["leaf_mid"])
+
+    if is_fruit:
+        # Bright glowing hanging lantern-fruit orbs + dancing fireflies!
+        for lx, ly in [(5, 15), (8, 14), (15, 14), (18, 15), (2, 13), (21, 13)]:
+            _px(grid, lx, ly, sp["fruit_hi"])
+            _px(grid, lx, ly + 1, sp["fruit_main"])
+        for fx, fy in [(4, 6), (11, 5), (16, 6), (7, 8), (13, 8)]:
+            _px(grid, fx, fy, sp["fruit_hi"])
+        for gx, gy in [(3, 2), (20, 2), (4, 18), (19, 18), (14, 17)]:
+            _px(grid, gx, gy, sp["fruit_hi"])
+
+
+def _draw_crystal_canopy(grid: dict[tuple[int, int], str], sp: dict[str, str], is_fruit: bool = False) -> None:
+    """Crystalline Fantasy Tree (水晶树) with silver trunk & faceted ice-prism crown."""
+    _draw_mature_ground(grid, sp)
+
+    # Metallic silver-slate crystalline trunk with sharp flared facets
+    _rect(grid, 10, 13, 1, 8, sp["trunk_light"])
+    _rect(grid, 11, 13, 2, 8, sp["trunk_mid"])
+    _rect(grid, 13, 13, 1, 8, sp["trunk_dark"])
+    _px(grid, 10, 15, sp["leaf_hi"])
+    _rect(grid, 9, 19, 1, 2, sp["trunk_light"])
+    _rect(grid, 10, 20, 4, 1, sp["trunk_dark"])
+    _rect(grid, 14, 19, 1, 2, sp["trunk_dark"])
+
+    # 1) Tall central diamond crystal spire (x=9..14, y=1..13)
+    spire_rows = [
+        (11, 2, 1), (10, 4, 2), (9, 6, 3), (9, 6, 4), (8, 8, 5),
+        (8, 8, 6), (8, 8, 7), (9, 6, 8), (9, 6, 9), (9, 6, 10),
+        (10, 4, 11), (10, 4, 12), (10, 4, 13),
+    ]
+    for x0, w, y in spire_rows:
+        half = w // 2
+        _rect(grid, x0, y, half, 1, sp["leaf_hi"] if y <= 5 else sp["leaf_light"])
+        _rect(grid, x0 + half, y, w - half, 1, sp["leaf_mid"] if y <= 5 else sp["leaf_dark"])
+        _px(grid, x0 + w - 1, y, sp["leaf_deep"] if y >= 7 else sp["leaf_dark"])
+        if y <= 7:
+            _px(grid, x0, y, sp["leaf_hi"])
+
+    # 2) Left angled crystal cluster (x=2..8, y=5..12)
+    left_rows = [
+        (5, 2, 5), (4, 4, 6), (3, 5, 7), (2, 6, 8),
+        (3, 6, 9), (4, 5, 10), (5, 5, 11), (7, 3, 12),
+    ]
+    for x0, w, y in left_rows:
+        half = max(1, w // 2)
+        _rect(grid, x0, y, half, 1, sp["leaf_hi"] if y <= 8 else sp["leaf_light"])
+        _rect(grid, x0 + half, y, w - half, 1, sp["leaf_mid"] if y <= 9 else sp["leaf_dark"])
+        if y >= 10:
+            _px(grid, x0 + w - 1, y, sp["leaf_deep"])
+
+    # 3) Right angled crystal cluster (x=15..21, y=5..12)
+    right_rows = [
+        (17, 2, 5), (16, 4, 6), (16, 5, 7), (16, 6, 8),
+        (15, 6, 9), (15, 5, 10), (14, 5, 11), (14, 3, 12),
+    ]
+    for x0, w, y in right_rows:
+        half = max(1, w // 2)
+        _rect(grid, x0, y, half, 1, sp["leaf_light"])
+        _rect(grid, x0 + half, y, w - half, 1, sp["leaf_dark"])
+        _px(grid, x0 + w - 1, y, sp["leaf_deep"])
+
+    # Crisp specular facet glints
+    _px(grid, 11, 2, sp["leaf_hi"])
+    _px(grid, 10, 5, sp["leaf_hi"])
+    _px(grid, 5, 6, sp["leaf_hi"])
+    _px(grid, 17, 6, sp["leaf_hi"])
+
+    if is_fruit:
+        # Iridescent amethyst-prism gems blooming at crystal tips & nodes!
+        for gx, gy in [(11, 4), (4, 8), (18, 8), (8, 10), (15, 10)]:
+            _px(grid, gx, gy, sp["fruit_hi"])
+            _px(grid, gx + 1, gy, sp["fruit_main"])
+            _px(grid, gx, gy + 1, sp["fruit_main"])
+            _px(grid, gx + 1, gy + 1, sp["fruit_dark"])
+        for sx, sy, c in [
+            (3, 3, "leaf_hi"), (20, 3, "fruit_main"),
+            (2, 13, "fruit_hi"), (21, 13, "leaf_hi"),
+            (7, 19, "fruit_main"), (16, 19, "leaf_hi"),
+        ]:
+            _px(grid, sx, sy, sp[c])
+
+
 def _draw_withered(grid: dict[tuple[int, int], str], sp: dict[str, str]) -> None:
     _draw_soil_mound(grid, sp, wide=True)
+
+    if sp["shape"] == "crystal":
+        # Cracked dormant grey quartz spire with two fallen crystal shards
+        _px(grid, 11, 7, WITHER_HI)
+        _rect(grid, 10, 8, 2, 12, WITHER_HI)
+        _rect(grid, 12, 8, 2, 12, WITHER_DARK)
+        _rect(grid, 11, 9, 1, 11, WITHER_MID)
+        _px(grid, 13, 16, WITHER_DEEP)
+        _rect(grid, 7, 13, 3, 2, WITHER_MID)
+        _px(grid, 7, 13, WITHER_HI)
+        _rect(grid, 14, 12, 3, 2, WITHER_DARK)
+        _px(grid, 16, 14, WITHER_DEEP)
+        _px(grid, 6, 20, sp["fallen_a"])
+        _px(grid, 17, 20, sp["fallen_b"])
+        return
 
     if sp["shape"] == "cactus":
         # Weathered dry desert cactus skeleton with drooping broken arm
@@ -945,8 +1435,14 @@ def render_tree_svg(species: str, stage: str) -> str:
             _draw_apple_canopy(grid, sp, is_fruit=is_fruit)
         elif shape == "cactus":
             _draw_cactus_canopy(grid, sp, is_fruit=is_fruit)
-        else:
+        elif shape == "palm":
             _draw_palm_canopy(grid, sp, is_fruit=is_fruit)
+        elif shape == "starlight":
+            _draw_starlight_canopy(grid, sp, is_fruit=is_fruit)
+        elif shape == "glow":
+            _draw_glow_canopy(grid, sp, is_fruit=is_fruit)
+        else:
+            _draw_crystal_canopy(grid, sp, is_fruit=is_fruit)
     else:
         _draw_withered(grid, sp)
 

@@ -40,8 +40,8 @@
   {% if page_obj.object_list %}
     <div class="forest-grid">
       {% for tree in page_obj %}
-        <article class="forest-card {% if tree.is_archived %}is-withered{% endif %}">
-          <a class="forest-icon-frame stage-{{ tree.stage }}" href="{% url 'tree_detail' tree.pk %}" title="{{ tree.name }} · {{ tree.get_stage_display }}">
+        <article class="forest-card {% if tree.is_archived %}is-withered{% endif %}{% if tree.is_mystic and not tree.is_archived %} is-mystic{% endif %}">
+          <a class="forest-icon-frame stage-{{ tree.stage }}{% if tree.is_mystic and not tree.is_archived %} is-mystic{% endif %}" href="{% url 'tree_detail' tree.pk %}" title="{{ tree.name }} · {{ tree.get_stage_display }}">
             <img class="px-tree-img" src="{{ tree.icon_url }}" alt="{{ tree.get_species_display }}（{{ tree.get_stage_display }}）">
           </a>
 
@@ -49,6 +49,14 @@
             <div class="forest-card-head">
               <a class="forest-tree-name" href="{% url 'tree_detail' tree.pk %}">{{ tree.name }}</a>
               <span class="tree-stage-badge stage-{{ tree.stage }}">{{ tree.get_stage_display }}</span>
+              {% if tree.is_mystic %}
+                <span class="tree-mystic-badge" title="保密项目 · 神秘树">神秘树</span>
+              {% endif %}
+              {% if tree.has_locked_url %}
+                <span class="tree-lock-pill is-mini" title="该项目链接已加锁保密，暂不对外部公开">
+                  <img class="px-icon" src="{% static 'icons/lock.svg' %}" alt="链接已保密">
+                </span>
+              {% endif %}
             </div>
 
             <p class="forest-tagline">{{ tree.tagline }}</p>

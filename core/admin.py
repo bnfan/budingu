@@ -455,13 +455,14 @@ class ProjectTreeAdmin(admin.ModelAdmin):
         "name",
         "owner",
         "species",
+        "url_locked",
         "stage",
         "water_count",
         "started_on",
         "archived_on",
         "stage_updated_at",
     )
-    list_filter = ("stage", "species", "created_at")
+    list_filter = ("stage", "species", "url_locked", "created_at")
     search_fields = ("name", "tagline", "epitaph", "url", "owner__username")
     raw_id_fields = ("owner",)
     readonly_fields = ("created_at",)

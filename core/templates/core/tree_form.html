@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{% if is_edit %}编辑项目树{% else %}种下一棵树{% endif %} · 谷林 · 布丁谷{% endblock %}
 
@@ -11,7 +12,8 @@
 
   {% if not is_edit %}
     <div class="sandbox-banner" style="margin-bottom:16px;">
-      <strong>种树规则：</strong>每位谷民同时只能专心种 <strong>1 棵活树</strong>；「枯木 · 归档」日期须大于等于「播种 · 启动」日期 <strong>{{ min_archive_days }} 天</strong>，归档后即可种下新树。
+      <strong>种树规则：</strong>每位谷民同时只能专心种 <strong>1 棵活树</strong>；「枯木 · 归档」日期须大于等于「播种 · 启动」日期 <strong>{{ min_archive_days }} 天</strong>，归档后即可种下新树。<br>
+      <span style="color:var(--muted);">不想过早暴露项目？下方可选 <strong>神秘树</strong>（奇幻画风，支持用代号种树并对项目链接加锁保密），等准备好上线时再随时切换为公开树揭幕。</span>
     </div>
   {% endif %}
 
@@ -20,7 +22,7 @@
     {{ form.non_field_errors }}
 
     <div class="form-row">
-      <label for="{{ form.name.id_for_label }}">项目名称（最多 20 字）</label>
+      <label for="{{ form.name.id_for_label }}">项目名称（最多 20 字，保密项目可先填代号）</label>
       {{ form.name }}
       {{ form.name.errors }}
     </div>
@@ -35,6 +37,17 @@
       <label for="{{ form.url.id_for_label }}">项目 / 仓库链接（选填）</label>
       {{ form.url }}
       {{ form.url.errors }}
+      <div class="tree-lock-option" id="tree-lock-option" style="margin-top:8px;">
+        <label class="check-row" for="{{ form.url_locked.id_for_label }}" style="margin:0;">
+          {{ form.url_locked }}
+          <img class="px-icon" src="{% static 'icons/lock.svg' %}" alt="" style="width:14px;height:14px;">
+          <span>{{ form.url_locked.label }}</span>
+          <span class="tree-mystic-badge" id="url-lock-mandatory-tag" style="display:none;">神秘树必选</span>
+        </label>
+        <div class="help" id="url-lock-help" style="margin:3px 0 0 22px;">
+          开启后，除你本人外，其他谷民和外网访客只能看到「链接已保密」锁标，无法点击也看不到真实网址；选择神秘树时为必选项（不可取消），切回公开树后可随时解锁。
+        </div>
+      </div>
     </div>
 
     <div class="form-row">
@@ -52,12 +65,36 @@
         id="id_species"
         value="{{ form.species.value|default:'maple' }}"
       >
+
+      <div class="species-group-label">公开树（常规项目）</div>
       <div class="species-picker" id="species-picker">
-        {% for sp in tree_species_list %}
+        {% for sp in public_tree_species %}
           <button
             type="button"
             class="species-option {% if form.species.value == sp.id or not form.species.value and sp.id == 'maple' %}active{% endif %}"
             data-species="{{ sp.id }}"
+            data-mystic="0"
+          >
+            <img
+              class="px-tree-img"
+              src="{% url 'tree_icon_svg' sp.id 'grown' %}?v={{ tree_icon_version }}"
+              alt="{{ sp.label }}"
+            >
+            <span>{{ sp.label }}</span>
+          </button>
+        {% endfor %}
+      </div>
+
+      <div class="species-group-label species-group-mystic">
+        <span>神秘树（保密模式 · 奇幻风格，准备好后可随时切回公开树揭幕）</span>
+      </div>
+      <div class="species-picker species-picker-mystic" id="mystic-species-picker">
+        {% for sp in mystic_tree_species %}
+          <button
+            type="button"
+            class="species-option is-mystic {% if form.species.value == sp.id %}active{% endif %}"
+            data-species="{{ sp.id }}"
+            data-mystic="1"
           >
             <img
               class="px-tree-img"
@@ -159,19 +196,49 @@
 (function () {
   var hiddenSpecies = document.getElementById('id_species');
   var hiddenStage = document.getElementById('id_stage');
-  var picker = document.getElementById('species-picker');
+  var urlLockCheckbox = document.getElementById('id_url_locked');
+  var urlLockBox = document.getElementById('tree-lock-option');
+  var urlLockMandatoryTag = document.getElementById('url-lock-mandatory-tag');
+  var allSpeciesBtns = document.querySelectorAll('.species-option');
   var previewBox = document.getElementById('tree-lifecycle-preview');
   var cells = document.querySelectorAll('#tree-lifecycle-preview .tree-preview-cell');
-  if (!hiddenSpecies || !picker) return;
+  if (!hiddenSpecies || !allSpeciesBtns.length) return;
 
-  function syncPreview(species, stage) {
+  function findSpeciesBtn(species) {
+    for (var i = 0; i < allSpeciesBtns.length; i++) {
+      if (allSpeciesBtns[i].dataset.species === species) return allSpeciesBtns[i];
+    }
+    return null;
+  }
+
+  function syncUrlLock(isMystic, userSwitched) {
+    if (!urlLockCheckbox) return;
+    if (isMystic) {
+      urlLockCheckbox.checked = true;
+      urlLockCheckbox.disabled = true;
+    } else {
+      var wasMandatory = urlLockCheckbox.disabled;
+      urlLockCheckbox.disabled = false;
+      if (userSwitched && (wasMandatory || '{{ is_edit|yesno:"1,0" }}' === '0')) {
+        urlLockCheckbox.checked = false;
+      }
+    }
+    if (urlLockBox) {
+      urlLockBox.classList.toggle('is-mandatory', isMystic);
+    }
+    if (urlLockMandatoryTag) {
+      urlLockMandatoryTag.style.display = isMystic ? 'inline-flex' : 'none';
+    }
+  }
+
+  function syncPreview(species, stage, userPickedBtn) {
     hiddenSpecies.value = species;
     if (hiddenStage && stage) {
       hiddenStage.value = stage;
     }
     var activeStage = hiddenStage ? (hiddenStage.value || 'seed') : '{% if is_edit %}{{ tree.stage }}{% else %}seed{% endif %}';
 
-    picker.querySelectorAll('.species-option').forEach(function (btn) {
+    allSpeciesBtns.forEach(function (btn) {
       btn.classList.toggle('active', btn.dataset.species === species);
     });
     cells.forEach(function (cell) {
@@ -180,23 +247,27 @@
       if (img) img.src = '/forest/icon/' + species + '/' + st + '.svg?v={{ tree_icon_version }}';
       cell.classList.toggle('is-current', st === activeStage);
     });
+
+    var currentBtn = userPickedBtn || findSpeciesBtn(species);
+    var isMystic = !!(currentBtn && currentBtn.dataset.mystic === '1');
+    syncUrlLock(isMystic, !!userPickedBtn);
   }
 
-  picker.addEventListener('click', function (e) {
-    var btn = e.target.closest('.species-option');
-    if (!btn) return;
-    syncPreview(btn.dataset.species);
+  allSpeciesBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      syncPreview(btn.dataset.species, null, btn);
+    });
   });
 
   if (previewBox && hiddenStage) {
     previewBox.addEventListener('click', function (e) {
       var btn = e.target.closest('.tree-preview-cell.is-selectable');
       if (!btn || btn.disabled) return;
-      syncPreview(hiddenSpecies.value || 'maple', btn.dataset.stage);
+      syncPreview(hiddenSpecies.value || 'maple', btn.dataset.stage, null);
     });
   }
 
-  syncPreview(hiddenSpecies.value || 'maple');
+  syncPreview(hiddenSpecies.value || 'maple', null, null);
 })();
 </script>
 {% endblock %}

@@ -1707,6 +1707,114 @@ textarea { resize: vertical; }
   color: var(--red);
 }
 
+/* Mystic / Fantasy Trees & Locked Links */
+.forest-card.is-mystic {
+  border-color: rgba(139, 92, 246, 0.34);
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(139, 92, 246, 0.05) 100%);
+}
+.forest-card.is-mystic:hover {
+  border-color: rgba(139, 92, 246, 0.58);
+}
+.forest-icon-frame.is-mystic,
+.tree-hero-icon.is-mystic {
+  background: rgba(139, 92, 246, 0.1);
+  border-color: rgba(139, 92, 246, 0.36);
+}
+:root[data-theme="dark"] .forest-icon-frame.is-mystic,
+:root[data-theme="dark"] .tree-hero-icon.is-mystic {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(167, 139, 250, 0.42);
+}
+.tree-mystic-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6d28d9;
+  background: rgba(139, 92, 246, 0.12);
+  border: 1px solid rgba(139, 92, 246, 0.32);
+  white-space: nowrap;
+}
+:root[data-theme="dark"] .tree-mystic-badge {
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(167, 139, 250, 0.4);
+}
+.tree-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  color: #6d28d9;
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px dashed rgba(139, 92, 246, 0.38);
+  user-select: none;
+  cursor: default;
+}
+.tree-lock-pill.is-mini {
+  padding: 1px 4px;
+}
+.tree-lock-pill .px-icon {
+  width: 12px;
+  height: 12px;
+}
+:root[data-theme="dark"] .tree-lock-pill {
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(167, 139, 250, 0.45);
+}
+.tree-lock-option {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.tree-lock-option.is-mandatory {
+  border-color: rgba(139, 92, 246, 0.42);
+  background: rgba(139, 92, 246, 0.06);
+}
+.tree-lock-option.is-mandatory input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  accent-color: #7c3aed;
+}
+.species-group-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 8px 0 4px;
+}
+.species-group-mystic {
+  color: #6d28d9;
+  margin-top: 12px;
+}
+:root[data-theme="dark"] .species-group-mystic {
+  color: #c4b5fd;
+}
+.species-picker-mystic {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.species-option.is-mystic {
+  border-color: rgba(139, 92, 246, 0.28);
+  background: rgba(139, 92, 246, 0.04);
+}
+.species-option.is-mystic:hover {
+  border-color: rgba(139, 92, 246, 0.55);
+}
+.species-option.is-mystic.active {
+  border-color: #7c3aed;
+  background: rgba(139, 92, 246, 0.14);
+  color: #6d28d9;
+}
+:root[data-theme="dark"] .species-option.is-mystic.active {
+  border-color: #a78bfa;
+  background: rgba(139, 92, 246, 0.24);
+  color: #ddd6fe;
+}
+
 /* Responsive: collapse right sidebar below main content on mobile/tablet */
 @media (max-width: 880px) {
   .layout { grid-template-columns: 1fr; }

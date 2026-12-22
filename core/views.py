@@ -58,10 +58,13 @@ from .models import (
     normalize_email_address,
 )
 from .trees import (
+    MYSTIC_TREE_SPECIES,
+    PUBLIC_TREE_SPECIES,
     TREE_SPECIES,
     TREE_SPECIES_MAP,
     TREE_STAGE_MAP,
     TREE_STAGES,
+    is_mystic_species,
     render_tree_svg,
 )
 
@@ -737,18 +740,30 @@ def knock_request(request):
                     norm_email = normalize_email_address(email)
                     now = timezone.now()
                     since = now - timedelta(days=cooldown_days)
+                    email_knocks = KnockRequest.objects.filter(
+                        Q(normalized_email=norm_email) | Q(email__iexact=email)
+                    )
                     if email_is_registered(email):
                         form.add_error(
                             "email",
                             "该邮箱已注册过布丁谷账号，请直接登录。",
                         )
-                    elif (
-                        KnockRequest.objects.filter(
-                            Q(normalized_email=norm_email) | Q(email__iexact=email),
-                            created_at__gte=since,
-                        ).count()
-                        >= email_cooldown_limit
-                    ):
+                    elif email_knocks.filter(status=KnockRequest.STATUS_PENDING).exists():
+                        form.add_error(
+                            "email",
+                            "该邮箱已有待审核的敲门申请，请耐心等待守谷人处理，无需重复提交。",
+                        )
+                    elif email_knocks.filter(
+                        status=KnockRequest.STATUS_APPROVED,
+                        invite_code__isnull=False,
+                        invite_code__used_by__isnull=True,
+                        invite_code__expires_at__gt=now,
+                    ).exists():
+                        form.add_error(
+                            "email",
+                            "该邮箱的敲门申请已通过，邀请码已发往你的邮箱（请顺便检查垃圾箱），可直接前往注册页入谷。",
+                        )
+                    elif email_knocks.filter(created_at__gte=since).count() >= email_cooldown_limit:
                         form.add_error(
                             "email",
                             f"该邮箱在最近 {cooldown_days} 天内已达到提交上限（{email_cooldown_limit} 次），请勿重复提交，耐心等待审核。",
@@ -794,8 +809,20 @@ def register(request):
         return redirect("home")
 
     initial = {}
-    if request.GET.get("code"):
-        initial["invite_code"] = request.GET.get("code", "").strip().upper()
+    raw_code = request.GET.get("code", "").strip().upper()
+    if raw_code:
+        initial["invite_code"] = raw_code
+        linked_knock = (
+            KnockRequest.objects.select_related("invite_code")
+            .filter(
+                invite_code__code=raw_code,
+                invite_code__used_by__isnull=True,
+                invite_code__expires_at__gt=timezone.now(),
+            )
+            .first()
+        )
+        if linked_knock and linked_knock.email:
+            initial["email"] = linked_knock.email
 
     if request.method == "POST":
         form = InviteRegisterForm(request.POST)
@@ -1493,6 +1520,8 @@ def tree_plant(request):
             "form": form,
             "is_edit": False,
             "tree_species_list": TREE_SPECIES,
+            "public_tree_species": PUBLIC_TREE_SPECIES,
+            "mystic_tree_species": MYSTIC_TREE_SPECIES,
             "min_archive_days": getattr(settings, "TREE_MIN_ARCHIVE_DAYS", 7),
         },
     )
@@ -1561,6 +1590,7 @@ def tree_detail(request, pk: int):
             "feed": "forest",
             "tree": tree,
             "is_owner": is_owner,
+            "can_view_url": tree.can_view_url(request.user),
             "timeline": timeline,
             "linked_posts_count": len(linked_posts),
             "stage_form": stage_form,
@@ -1586,11 +1616,31 @@ def tree_edit(request, pk: int):
         messages.error(request, "已归档的枯木不可再修改。")
         return redirect("tree_detail", pk=tree.pk)
 
+    was_mystic = tree.is_mystic
+    prev_species_label = tree.get_species_display()
+
     if request.method == "POST":
         form = ProjectTreeEditForm(request.POST, instance=tree)
         if form.is_valid():
-            form.save()
-            messages.success(request, "项目树信息已更新。")
+            with transaction.atomic():
+                updated = form.save()
+                unveiled = was_mystic and not is_mystic_species(updated.species)
+                if unveiled:
+                    now = timezone.now()
+                    ProjectTree.objects.filter(pk=updated.pk).update(stage_updated_at=now)
+                    TreeLog.objects.create(
+                        tree=updated,
+                        from_stage=updated.stage,
+                        to_stage=updated.stage,
+                        note=f"揭幕公开：从神秘树（{prev_species_label}）转为「{updated.get_species_display()}」",
+                    )
+            if was_mystic and not is_mystic_species(updated.species):
+                messages.success(
+                    request,
+                    f"「{updated.name}」已从神秘树揭幕为「{updated.get_species_display()}」，并记入成长年轮！",
+                )
+            else:
+                messages.success(request, "项目树信息已更新。")
             return redirect("tree_detail", pk=tree.pk)
     else:
         form = ProjectTreeEditForm(instance=tree)
@@ -1604,6 +1654,8 @@ def tree_edit(request, pk: int):
             "is_edit": True,
             "tree": tree,
             "tree_species_list": TREE_SPECIES,
+            "public_tree_species": PUBLIC_TREE_SPECIES,
+            "mystic_tree_species": MYSTIC_TREE_SPECIES,
             "min_archive_days": tree.min_archive_days,
         },
     )

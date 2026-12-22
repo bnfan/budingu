@@ -18,7 +18,7 @@ from .models import (
     User,
     email_is_registered,
 )
-from .trees import LIVE_TREE_STAGE_CHOICES, TREE_SPECIES_CHOICES
+from .trees import LIVE_TREE_STAGE_CHOICES, TREE_SPECIES_CHOICES, is_mystic_species
 
 
 class _TreeChoiceField(forms.ModelChoiceField):
@@ -314,11 +314,16 @@ class SandboxNoteForm(forms.ModelForm):
 
 
 class ProjectTreePlantForm(forms.ModelForm):
+    url_locked = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="对外隐藏项目链接（加锁保密，仅自己可见真实地址）",
+    )
     started_on = forms.DateField(
         required=True,
         initial=timezone.localdate,
         label="播种 · 启动日期",
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
         error_messages={"required": "请选择项目的播种 · 启动日期。"},
     )
     species = forms.ChoiceField(
@@ -342,7 +347,7 @@ class ProjectTreePlantForm(forms.ModelForm):
 
     class Meta:
         model = ProjectTree
-        fields = ["name", "tagline", "url", "started_on", "species", "stage"]
+        fields = ["name", "tagline", "url", "url_locked", "started_on", "species", "stage"]
         widgets = {
             "name": forms.TextInput(
                 attrs={"maxlength": 20, "placeholder": "例如：布丁谷 / BudCLI"}
@@ -383,12 +388,22 @@ class ProjectTreePlantForm(forms.ModelForm):
     def clean_note(self):
         return (self.cleaned_data.get("note") or "").strip()
 
+    def clean(self):
+        cleaned = super().clean()
+        if is_mystic_species(cleaned.get("species") or ""):
+            cleaned["url_locked"] = True
+        return cleaned
+
 
 class ProjectTreeEditForm(forms.ModelForm):
+    url_locked = forms.BooleanField(
+        required=False,
+        label="对外隐藏项目链接（加锁保密，仅自己可见真实地址）",
+    )
     started_on = forms.DateField(
         required=True,
         label="播种 · 启动日期",
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
         error_messages={"required": "请选择项目的播种 · 启动日期。"},
     )
     species = forms.ChoiceField(
@@ -398,12 +413,17 @@ class ProjectTreeEditForm(forms.ModelForm):
 
     class Meta:
         model = ProjectTree
-        fields = ["name", "tagline", "url", "started_on", "species"]
+        fields = ["name", "tagline", "url", "url_locked", "started_on", "species"]
         widgets = ProjectTreePlantForm.Meta.widgets
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["started_on"].widget.attrs["max"] = timezone.localdate().isoformat()
+        if not self.is_bound and self.instance and self.instance.pk:
+            if self.instance.started_on:
+                self.initial["started_on"] = self.instance.started_on.isoformat()
+            if self.instance.is_mystic:
+                self.initial["url_locked"] = True
 
     def clean_name(self):
         return ProjectTreePlantForm.clean_name(self)
@@ -413,6 +433,12 @@ class ProjectTreeEditForm(forms.ModelForm):
 
     def clean_started_on(self):
         return ProjectTreePlantForm.clean_started_on(self)
+
+    def clean(self):
+        cleaned = super().clean()
+        if is_mystic_species(cleaned.get("species") or ""):
+            cleaned["url_locked"] = True
+        return cleaned
 
 
 class ProjectTreeStageForm(forms.Form):
@@ -437,7 +463,7 @@ class ProjectTreeArchiveForm(forms.Form):
     archived_on = forms.DateField(
         required=True,
         label="枯木 · 归档日期",
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
         error_messages={"required": "请选择枯木 · 归档日期。"},
     )
     epitaph = forms.CharField(

@@ -23,7 +23,7 @@ from .models import (
     TreeWater,
     User,
 )
-from .trees import TREE_SPECIES, TREE_STAGES
+from .trees import MYSTIC_TREE_SPECIES, PUBLIC_TREE_SPECIES, TREE_SPECIES, TREE_STAGES
 from .views import _make_knock_ts_token
 
 
@@ -333,7 +333,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(existing_knock, "已注册过布丁谷账号")
         self.assertEqual(KnockRequest.objects.count(), 0)
 
-        # Knock submission + 30-day email limit (2 submissions allowed, 3rd blocked including +alias & Gmail dots) + IP limit
+        # Knock submission + duplicate-pending block + 30-day email limit (after reject/expire) + IP limit
         knock_resp = self.client.post(
             reverse("knock"),
             {
@@ -345,9 +345,27 @@ class CoreModelAndFlowTests(TestCase):
             REMOTE_ADDR="10.0.0.1",
         )
         self.assertEqual(knock_resp.status_code, 200)
+        self.assertContains(knock_resp, "已收到你的敲门入谷申请")
+        # After successful submission, the form & Turnstile widget are hidden (no duplicate verification!)
+        self.assertNotContains(knock_resp, 'id="id_email"')
         self.assertEqual(KnockRequest.objects.count(), 1)
 
-        # 2nd submission within 30 days (via Gmail alias) is allowed
+        # Duplicate submission while still pending (even via Gmail alias) is blocked!
+        dup_pending = self.client.post(
+            reverse("knock"),
+            {
+                "email": "newdev+retry@gmail.com",
+                "profile_url": "",
+                "intro": "补充一份更详细的个人项目介绍，希望再次申请敲门入谷。",
+                "knock_ts": aged_ts,
+            },
+            REMOTE_ADDR="10.0.0.2",
+        )
+        self.assertContains(dup_pending, "已有待审核的敲门申请")
+        self.assertEqual(KnockRequest.objects.count(), 1)
+
+        # After 1st knock is rejected, 2nd submission within 30 days (via Gmail alias) is allowed
+        KnockRequest.objects.filter(email="new.dev@gmail.com").update(status=KnockRequest.STATUS_REJECTED)
         second_same_email = self.client.post(
             reverse("knock"),
             {
@@ -361,7 +379,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(second_same_email.status_code, 200)
         self.assertEqual(KnockRequest.objects.count(), 2)
 
-        # 3rd submission within 30 days (via normalized Gmail alias) is blocked
+        # Even if 2nd knock is rejected, 3rd submission within 30 days (via normalized Gmail alias) is blocked
+        KnockRequest.objects.filter(email="newdev+retry@gmail.com").update(status=KnockRequest.STATUS_REJECTED)
         third_same_email = self.client.post(
             reverse("knock"),
             {
@@ -580,6 +599,25 @@ class CoreModelAndFlowTests(TestCase):
         self.assertGreater((knock_invite.expires_at - knock_invite.created_at).total_seconds(), 70 * 3600)
 
         self.client.logout()
+        # Same email with an approved & still-valid invite code cannot knock again
+        dup_approved = self.client.post(
+            reverse("knock"),
+            {
+                "email": pending_knock.email,
+                "profile_url": "",
+                "intro": "测试已通过且邀请码仍有效时拦截重复敲门申请。",
+                "knock_ts": aged_ts,
+            },
+            REMOTE_ADDR="10.0.0.99",
+        )
+        self.assertContains(dup_approved, "邀请码已发往你的邮箱")
+
+        # GET /register/?code=<knock_invite> auto-prefills both invite_code and the knock email!
+        prefill_get = self.client.get(f"{reverse('register')}?code={knock_invite.code}")
+        self.assertEqual(prefill_get.status_code, 200)
+        self.assertContains(prefill_get, f'value="{knock_invite.code}"')
+        self.assertContains(prefill_get, f'value="{pending_knock.email}"')
+
         knock_reg = self.client.post(
             reverse("register"),
             {
@@ -591,6 +629,12 @@ class CoreModelAndFlowTests(TestCase):
             },
         )
         self.assertRedirects(knock_reg, reverse("home"))
+
+        # Once used, GET /register/?code=<used_invite> does NOT leak the knock email
+        self.client.logout()
+        used_prefill = self.client.get(f"{reverse('register')}?code={knock_invite.code}")
+        self.assertNotContains(used_prefill, pending_knock.email)
+        self.client.force_login(User.objects.get(username="knocker_dev"))
         knocker = User.objects.get(username="knocker_dev")
         self.assertEqual(knocker.invited_by_id, self.staff.pk)
         self.staff.refresh_from_db()
@@ -1594,6 +1638,7 @@ class CoreModelAndFlowTests(TestCase):
             )
             self.assertEqual(ok_resp.status_code, 200)
             self.assertContains(ok_resp, "已收到你的敲门入谷申请")
+            self.assertNotContains(ok_resp, 'class="cf-turnstile"')
             mock_verify.assert_called_once_with("valid-token", "203.0.113.42")
         saved = KnockRequest.objects.get(email="turnstile_ok@example.com")
         self.assertEqual(saved.submit_ip, "203.0.113.42")
@@ -1821,8 +1866,10 @@ class CoreModelAndFlowTests(TestCase):
         )
 
     def test_valley_forest_lifecycle_one_tree_and_post_linking(self):
-        # 1. Exactly 5 species (no sakura) x 6 stages render valid 24x24 SVGs; invalid returns 404
-        self.assertEqual(len(TREE_SPECIES), 5)
+        # 1. Exactly 8 species (5 public + 3 mystic, no sakura) x 6 stages render valid 24x24 SVGs; invalid returns 404
+        self.assertEqual(len(PUBLIC_TREE_SPECIES), 5)
+        self.assertEqual(len(MYSTIC_TREE_SPECIES), 3)
+        self.assertEqual(len(TREE_SPECIES), 8)
         self.assertEqual(len(TREE_STAGES), 6)
         self.assertNotIn("sakura", [sp["id"] for sp in TREE_SPECIES])
         for sp in TREE_SPECIES:
@@ -2227,3 +2274,149 @@ class CoreModelAndFlowTests(TestCase):
 
         body = resp.content.decode("utf-8")
         self.assertLess(body.index(older.email), body.index(newer.email))
+
+    def test_mystic_trees_url_lock_and_unveil(self):
+        today = timezone.localdate()
+        secret_url = "https://secret-game.example.com/playtest-alpha"
+        secret_domain = "secret-game.example.com"
+
+        # 1. Alice plants a mystic tree (星辉树) WITHOUT passing url_locked -> still forced to url_locked=True!
+        self.client.force_login(self.alice)
+        started_date = today - timedelta(days=5)
+        plant_resp = self.client.post(
+            reverse("tree_plant"),
+            {
+                "name": "代号 · 星尘",
+                "tagline": "一款还在保密研发中的像素风探索小游戏",
+                "url": secret_url,
+                "started_on": started_date.isoformat(),
+                "species": "starlight",
+                "stage": ProjectTree.STAGE_SPROUT,
+                "note": "悄悄种下一颗星辉树，做好再公开。",
+            },
+        )
+        tree = ProjectTree.objects.get(owner=self.alice, name="代号 · 星尘")
+        self.assertRedirects(plant_resp, reverse("tree_detail", args=[tree.pk]))
+        self.assertTrue(tree.is_mystic)
+        self.assertTrue(tree.url_locked)
+        self.assertTrue(tree.has_locked_url)
+
+        # Edit page auto-fills started_on as ISO YYYY-MM-DD for <input type="date">
+        edit_get = self.client.get(reverse("tree_edit", args=[tree.pk]))
+        self.assertEqual(edit_get.status_code, 200)
+        self.assertContains(edit_get, f'value="{started_date.isoformat()}"')
+
+        # Attempting to uncheck url_locked while staying mystic still forces url_locked=True
+        stay_mystic_resp = self.client.post(
+            reverse("tree_edit", args=[tree.pk]),
+            {
+                "name": "代号 · 星尘",
+                "tagline": "一款还在保密研发中的像素风探索小游戏",
+                "url": secret_url,
+                "species": "crystal",
+                "started_on": started_date.isoformat(),
+            },
+        )
+        self.assertRedirects(stay_mystic_resp, reverse("tree_detail", args=[tree.pk]))
+        tree.refresh_from_db()
+        self.assertEqual(tree.species, "crystal")
+        self.assertTrue(tree.url_locked)
+
+        # Switch back to starlight for the remaining assertions
+        ProjectTree.objects.filter(pk=tree.pk).update(species="starlight")
+        tree.refresh_from_db()
+
+        # 2. Owner (alice) sees her own real URL + lock hint
+        owner_detail = self.client.get(reverse("tree_detail", args=[tree.pk]))
+        self.assertEqual(owner_detail.status_code, 200)
+        self.assertContains(owner_detail, secret_url)
+        self.assertContains(owner_detail, "已加锁（仅自己可见）")
+        self.assertContains(owner_detail, "神秘树 · 星辉树")
+
+        # 3. Staff can also inspect the URL
+        self.client.force_login(self.staff)
+        staff_detail = self.client.get(reverse("tree_detail", args=[tree.pk]))
+        self.assertContains(staff_detail, secret_url)
+
+        # 4. Anonymous visitor: visible on /forest/ and /forest/<pk>/, shows lock pill, ZERO URL/domain leak!
+        self.client.logout()
+        anon_forest = self.client.get(reverse("forest"))
+        self.assertEqual(anon_forest.status_code, 200)
+        self.assertContains(anon_forest, "代号 · 星尘")
+        self.assertContains(anon_forest, "神秘树")
+        self.assertContains(anon_forest, "lock.svg")
+        self.assertNotContains(anon_forest, secret_domain)
+
+        anon_detail = self.client.get(reverse("tree_detail", args=[tree.pk]))
+        self.assertEqual(anon_detail.status_code, 200)
+        self.assertContains(anon_detail, "链接已保密")
+        self.assertNotContains(anon_detail, secret_url)
+        self.assertNotContains(anon_detail, secret_domain)
+
+        anon_profile = self.client.get(reverse("profile", args=[self.alice.username]))
+        self.assertContains(anon_profile, "神秘树")
+        self.assertNotContains(anon_profile, secret_domain)
+
+        # 5. Logged-in peer (bob): still cannot see locked URL, but CAN water & leave notes normally
+        self.client.force_login(self.bob)
+        bob_detail = self.client.get(reverse("tree_detail", args=[tree.pk]))
+        self.assertEqual(bob_detail.status_code, 200)
+        self.assertContains(bob_detail, "链接已保密")
+        self.assertNotContains(bob_detail, secret_url)
+        self.assertNotContains(bob_detail, secret_domain)
+
+        water_resp = self.client.post(
+            reverse("tree_water", args=[tree.pk]),
+            {"mode": "detail"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(water_resp.status_code, 200)
+        tree.refresh_from_db()
+        self.assertEqual(tree.water_count, 1)
+
+        note_resp = self.client.post(
+            reverse("tree_note_create", args=[tree.pk]),
+            {"body_md": "期待揭幕的那一天！"},
+        )
+        self.assertEqual(note_resp.status_code, 302)
+        self.assertEqual(TreeNote.objects.filter(tree=tree, author=self.bob).count(), 1)
+
+        # 6. Public tree with url_locked=True also hides URL from non-owners
+        pub_locked = ProjectTree.objects.create(
+            owner=self.bob,
+            name="保密公开树",
+            tagline="常规树种也支持链接加锁",
+            url="https://bob-private.example.com",
+            url_locked=True,
+            species="maple",
+            stage=ProjectTree.STAGE_SEED,
+        )
+        self.client.logout()
+        pub_locked_detail = self.client.get(reverse("tree_detail", args=[pub_locked.pk]))
+        self.assertContains(pub_locked_detail, "链接已保密")
+        self.assertNotContains(pub_locked_detail, "bob-private.example.com")
+
+        # 7. Unveil: Alice switches from starlight (神秘树) -> maple (公开树) and unlocks URL
+        self.client.force_login(self.alice)
+        unveil_resp = self.client.post(
+            reverse("tree_edit", args=[tree.pk]),
+            {
+                "name": "星尘探索",
+                "tagline": "像素风探索小游戏，正式揭幕！",
+                "url": secret_url,
+                "species": "maple",
+                "started_on": today.isoformat(),
+            },
+        )
+        self.assertRedirects(unveil_resp, reverse("tree_detail", args=[tree.pk]))
+        tree.refresh_from_db()
+        self.assertFalse(tree.is_mystic)
+        self.assertFalse(tree.url_locked)
+        self.assertTrue(tree.logs.filter(note__contains="揭幕公开").exists())
+
+        # After unveiling, anonymous & peers can see the real link and the unveil log
+        self.client.logout()
+        after_detail = self.client.get(reverse("tree_detail", args=[tree.pk]))
+        self.assertContains(after_detail, secret_url)
+        self.assertContains(after_detail, "揭幕公开")
+        self.assertNotContains(after_detail, "链接已保密")

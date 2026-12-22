@@ -23,6 +23,7 @@ from .trees import (
     TREE_STAGE_SPROUT,
     TREE_STAGE_WITHERED,
     TREE_STAGES,
+    is_mystic_species,
 )
 
 
@@ -764,6 +765,11 @@ class ProjectTree(models.Model):
     name = models.CharField(max_length=20, verbose_name="项目名称")
     tagline = models.CharField(max_length=60, verbose_name="一句话简介")
     url = models.URLField(blank=True, verbose_name="项目 / 仓库链接")
+    url_locked = models.BooleanField(
+        default=False,
+        verbose_name="对外隐藏项目链接（加锁）",
+        help_text="勾选后除树主本人外，其他人只能看到「链接已保密」锁标，看不到真实地址。",
+    )
     species = models.CharField(
         max_length=16,
         choices=SPECIES_CHOICES,
@@ -823,6 +829,23 @@ class ProjectTree(models.Model):
         return not self.is_archived
 
     @property
+    def is_mystic(self) -> bool:
+        return is_mystic_species(self.species)
+
+    @property
+    def has_locked_url(self) -> bool:
+        return bool(self.url and (self.url_locked or self.is_mystic))
+
+    def can_view_url(self, user) -> bool:
+        if not self.url:
+            return False
+        if not (self.url_locked or self.is_mystic):
+            return True
+        if user is not None and getattr(user, "is_authenticated", False):
+            return user.pk == self.owner_id or bool(getattr(user, "is_staff", False))
+        return False
+
+    @property
     def icon_url(self) -> str:
         return f"{reverse('tree_icon_svg', args=[self.species, self.stage])}?v={TREE_ICON_VERSION}"
 
@@ -876,6 +899,11 @@ class ProjectTree(models.Model):
             return order.index(self.stage)
         except ValueError:
             return 0
+
+    def save(self, *args, **kwargs):
+        if is_mystic_species(self.species):
+            self.url_locked = True
+        super().save(*args, **kwargs)
 
     def clean(self):
         super().clean()

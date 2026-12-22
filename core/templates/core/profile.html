@@ -70,6 +70,7 @@
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                       <strong>{{ active_tree.name }}</strong>
                       <span class="tree-stage-badge stage-{{ active_tree.stage }}">{{ active_tree.get_stage_display }}</span>
+                      {% if active_tree.is_mystic %}<span class="tree-mystic-badge">神秘树</span>{% endif %}
                     </div>
                     <div class="help" style="margin:2px 0 0;">{{ active_tree.tagline }}</div>
                   </div>

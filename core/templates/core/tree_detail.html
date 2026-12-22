@@ -6,7 +6,7 @@
 {% block content %}
 <article class="card card-pad">
   <div class="tree-hero">
-    <div class="tree-hero-icon stage-{{ tree.stage }}">
+    <div class="tree-hero-icon stage-{{ tree.stage }}{% if tree.is_mystic and not tree.is_archived %} is-mystic{% endif %}">
       <img class="px-tree-img" src="{{ tree.icon_url }}" alt="{{ tree.get_species_display }}（{{ tree.get_stage_display }}）">
     </div>
 
@@ -15,7 +15,11 @@
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <h1 style="margin:0;font-size:21px;line-height:1.3;">{{ tree.name }}</h1>
           <span class="tree-stage-badge stage-{{ tree.stage }}">{{ tree.get_stage_display }}</span>
-          <span class="post-tag">{{ tree.get_species_display }}</span>
+          {% if tree.is_mystic %}
+            <span class="tree-mystic-badge">神秘树 · {{ tree.get_species_display }}</span>
+          {% else %}
+            <span class="post-tag">{{ tree.get_species_display }}</span>
+          {% endif %}
         </div>
         {% include "partials/tree_water_btn.html" with tree=tree mode="detail" %}
       </div>
@@ -33,7 +37,20 @@
         <span>{{ tree.age_label }}</span>
         {% if tree.url %}
           <span class="meta-dot">·</span>
-          <a href="{{ tree.url }}" target="_blank" rel="noopener noreferrer" style="color:var(--maple);text-decoration:underline;">{{ tree.domain|default:tree.url }} &#8599;</a>
+          {% if can_view_url %}
+            <a href="{{ tree.url }}" target="_blank" rel="noopener noreferrer" style="color:var(--maple);text-decoration:underline;">{{ tree.domain|default:tree.url }} &#8599;</a>
+            {% if tree.url_locked %}
+              <span class="tree-lock-pill" title="已加锁保密：其他人看不到上方链接，只能看到锁标">
+                <img class="px-icon" src="{% static 'icons/lock.svg' %}" alt="">
+                <span>已加锁（仅自己可见）</span>
+              </span>
+            {% endif %}
+          {% else %}
+            <span class="tree-lock-pill" title="树主已将项目链接加锁保密，暂不对外部公开">
+              <img class="px-icon" src="{% static 'icons/lock.svg' %}" alt="">
+              <span>链接已保密</span>
+            </span>
+          {% endif %}
         {% endif %}
       </div>
     </div>

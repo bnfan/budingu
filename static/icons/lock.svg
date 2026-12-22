@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- 16x16 pixel padlock for mystic tree locked URL -->
+  <!-- Shackle -->
+  <rect x="6" y="2" width="4" height="1" fill="#6d28d9"/>
+  <rect x="5" y="3" width="1" height="4" fill="#6d28d9"/>
+  <rect x="10" y="3" width="1" height="4" fill="#6d28d9"/>
+  <rect x="6" y="3" width="1" height="1" fill="#a78bfa"/>
+  <!-- Lock body outline -->
+  <rect x="3" y="7" width="10" height="1" fill="#5b21b6"/>
+  <rect x="3" y="8" width="1" height="5" fill="#5b21b6"/>
+  <rect x="12" y="8" width="1" height="5" fill="#5b21b6"/>
+  <rect x="3" y="13" width="10" height="1" fill="#5b21b6"/>
+  <!-- Lock body fill -->
+  <rect x="4" y="8" width="8" height="5" fill="#8b5cf6"/>
+  <rect x="4" y="8" width="2" height="4" fill="#a78bfa"/>
+  <!-- Keyhole -->
+  <rect x="7" y="9" width="2" height="2" fill="#fef3c7"/>
+  <rect x="7" y="11" width="2" height="1" fill="#fde68a"/>
+</svg>

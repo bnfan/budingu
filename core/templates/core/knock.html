@@ -16,43 +16,50 @@
     </div>
   {% else %}
     {% if submitted %}
-      <div style="padding: 12px; background: var(--green-bg); border: 1px solid var(--green-border); border-radius: 5px; margin-bottom: 14px;">
-        已收到你的敲门入谷申请！请留意邮箱，收到邀请码后可前往 <a href="{% url 'register' %}"><u>邀请码注册</u></a>。
-      </div>
-    {% endif %}
-
-    <form method="post">
-      {% csrf_token %}
-      <input type="hidden" name="knock_ts" value="{{ knock_ts }}">
-      <div class="hp-field" aria-hidden="true">
-        <label for="id_website_hp">Leave this field empty</label>
-        <input type="text" id="id_website_hp" name="website_hp" value="" tabindex="-1" autocomplete="off">
-      </div>
-      {{ form.non_field_errors }}
-      <div class="form-row">
-        <label for="{{ form.email.id_for_label }}">联系邮箱（必填）</label>
-        {{ form.email }}
-        {{ form.email.errors }}
-      </div>
-      <div class="form-row">
-        <label for="{{ form.intro.id_for_label }}">三句以内自我介绍（必填，15–200 字）</label>
-        {{ form.intro }}
-        {{ form.intro.errors }}
-      </div>
-      <div class="form-row">
-        <label for="{{ form.profile_url.id_for_label }}">个人公开信息（可选）</label>
-        {{ form.profile_url }}
-        {{ form.profile_url.errors }}
-      </div>
-      {% if turnstile_site_key %}
-        <div class="form-row">
-          <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="auto"></div>
+      <div style="padding: 16px; background: var(--green-bg); border: 1px solid var(--green-border); border-radius: 6px;">
+        <div style="font-weight: 600; margin-bottom: 6px;">已收到你的敲门入谷申请！</div>
+        <div style="font-size: 13.5px; line-height: 1.65;">
+          守谷人审核通过后会把邀请码发到你的邮箱（记得顺便留意垃圾箱）。收到后点击邮件里的链接即可直接入谷，无需再次提交。
         </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px;">
+          <a href="{% url 'home' %}" class="btn">先去谷里逛逛</a>
+          <a href="{% url 'register' %}" class="btn btn-ghost">已有邀请码？直接注册</a>
+        </div>
+      </div>
+    {% else %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="knock_ts" value="{{ knock_ts }}">
+        <div class="hp-field" aria-hidden="true">
+          <label for="id_website_hp">Leave this field empty</label>
+          <input type="text" id="id_website_hp" name="website_hp" value="" tabindex="-1" autocomplete="off">
+        </div>
+        {{ form.non_field_errors }}
+        <div class="form-row">
+          <label for="{{ form.email.id_for_label }}">联系邮箱（必填）</label>
+          {{ form.email }}
+          {{ form.email.errors }}
+        </div>
+        <div class="form-row">
+          <label for="{{ form.intro.id_for_label }}">三句以内自我介绍（必填，15–200 字）</label>
+          {{ form.intro }}
+          {{ form.intro.errors }}
+        </div>
+        <div class="form-row">
+          <label for="{{ form.profile_url.id_for_label }}">个人公开信息（可选）</label>
+          {{ form.profile_url }}
+          {{ form.profile_url.errors }}
+        </div>
+        {% if turnstile_site_key %}
+          <div class="form-row">
+            <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="auto"></div>
+          </div>
+        {% endif %}
+        <button type="submit" class="btn">轻敲谷门</button>
+      </form>
+      {% if turnstile_site_key %}
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
       {% endif %}
-      <button type="submit" class="btn">轻敲谷门</button>
-    </form>
-    {% if turnstile_site_key %}
-      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
     {% endif %}
   {% endif %}
 </div>

@@ -51,6 +51,7 @@
         <div class="form-row">
           <label for="{{ form.tree.id_for_label }}">关联到我的树（选填，发布后自动记入该树的成长年轮）</label>
           {{ form.tree }}
+          <div class="help">如果关联的是保密中的「神秘树」，请留意帖子正文与参考链接为公开内容，勿误贴保密地址。</div>
           {{ form.tree.errors }}
         </div>
       {% endif %}
