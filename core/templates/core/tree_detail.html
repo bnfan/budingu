@@ -156,7 +156,7 @@
     <div class="tree-owner-bar">
       <div class="tree-owner-actions">
         <a class="btn btn-ghost btn-sm" href="{% url 'post_create' %}?tree={{ tree.pk }}">+ 为这棵树补一篇复盘帖</a>
-        {% if not sidebar_user_active_tree %}
+        {% if sidebar_user_can_plant_tree %}
           <a class="btn btn-sm" href="{% url 'tree_plant' %}">+ 种下一棵新树</a>
         {% endif %}
       </div>

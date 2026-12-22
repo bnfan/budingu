@@ -54,10 +54,15 @@
         {% endif %}
         <span>我的提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</span>
       </a>
-      {% if sidebar_user_active_tree %}
+      {% if sidebar_user_active_trees_count == 1 %}
         <a href="{% url 'tree_detail' sidebar_user_active_tree.pk %}">
           <img class="px-icon" src="{{ sidebar_user_active_tree.icon_url }}" alt="">
           <span>我的树</span>
+        </a>
+      {% elif sidebar_user_active_trees_count > 1 %}
+        <a href="{% url 'profile' user.username %}">
+          <img class="px-icon" src="{{ sidebar_user_active_tree.icon_url }}" alt="">
+          <span>我的树 ({{ sidebar_user_active_trees_count }}/{{ sidebar_user_max_active_trees }})</span>
         </a>
       {% else %}
         <a href="{% url 'tree_plant' %}">

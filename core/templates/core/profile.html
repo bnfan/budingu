@@ -59,22 +59,27 @@
           </div>
         {% endif %}
 
-        {% if active_tree or archived_trees %}
+        {% if active_trees or archived_trees %}
           <div class="hn-profile-row">
             <dt>谷林项目树</dt>
             <dd style="display:flex;flex-direction:column;gap:8px;">
-              {% if active_tree %}
-                <a class="profile-tree-card" href="{% url 'tree_detail' active_tree.pk %}">
-                  <img class="px-tree-img" src="{{ active_tree.icon_url }}" alt="{{ active_tree.get_species_display }}">
+              {% for t in active_trees %}
+                <a class="profile-tree-card" href="{% url 'tree_detail' t.pk %}">
+                  <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
                   <div style="min-width:0;flex:1;">
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <strong>{{ active_tree.name }}</strong>
-                      <span class="tree-stage-badge stage-{{ active_tree.stage }}">{{ active_tree.get_stage_display }}</span>
-                      {% if active_tree.is_mystic %}<span class="tree-mystic-badge">神秘树</span>{% endif %}
+                      <strong>{{ t.name }}</strong>
+                      <span class="tree-stage-badge stage-{{ t.stage }}">{{ t.get_stage_display }}</span>
+                      {% if t.is_mystic %}<span class="tree-mystic-badge">神秘树</span>{% endif %}
                     </div>
-                    <div class="help" style="margin:2px 0 0;">{{ active_tree.tagline }}</div>
+                    <div class="help" style="margin:2px 0 0;">{{ t.tagline }}</div>
                   </div>
                 </a>
+              {% endfor %}
+              {% if user == member and can_plant_more_trees %}
+                <div>
+                  <a href="{% url 'tree_plant' %}" class="help" style="color:var(--maple);text-decoration:underline;margin:0;">+ 去谷林再种一棵树（已种 {{ active_trees|length }}/{{ max_active_trees }} 棵）&rarr;</a>
+                </div>
               {% endif %}
               {% if archived_trees %}
                 <div style="display:flex;flex-direction:column;gap:6px;">

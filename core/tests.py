@@ -1949,18 +1949,10 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(tree1.logs.count(), 1)
         self.assertEqual(tree1.logs.first().note, "周末刚买下域名，正式播种！")
 
-        # 3. Enforces max 1 active tree per user (both view redirect and DB partial unique constraint)
-        second_plant_get = self.client.get(reverse("tree_plant"))
-        self.assertRedirects(second_plant_get, reverse("tree_detail", args=[tree1.pk]))
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                ProjectTree.objects.create(
-                    owner=self.alice,
-                    name="DuplicateActiveTree",
-                    tagline="不应该允许第二棵活树",
-                    species="maple",
-                    stage=ProjectTree.STAGE_SPROUT,
-                )
+        # 3. Tiered active tree quota: L2 alice can still plant a 2nd tree, while L1 bob is capped at 1
+        self.assertEqual(self.alice.max_active_trees, 2)
+        self.assertEqual(self.bob.max_active_trees, 1)
+        self.assertEqual(self.client.get(reverse("tree_plant")).status_code, 200)
 
         # 4. Stage progression (树苗 · 内测中 -> 成树 · 上线) and watering notes
         sapling_resp = self.client.post(
@@ -2496,3 +2488,131 @@ class CoreModelAndFlowTests(TestCase):
         reply_form_resp = self.client.get(reverse("reply_form", args=[comment.pk]))
         self.assertEqual(reply_form_resp.status_code, 200)
         self.assertContains(reply_form_resp, "data-emote-toggle")
+
+    def test_tiered_active_tree_limits_and_about_trust_ladder(self):
+        from django.core.exceptions import ValidationError
+
+        today = timezone.localdate()
+
+        # 0. /about/ trust ladder documents L1=1, L2=2, L3=3 (归档一棵补一棵)
+        about_resp = self.client.get(reverse("about"))
+        self.assertEqual(about_resp.status_code, 200)
+        self.assertContains(about_resp, "1 棵")
+        self.assertContains(about_resp, "2 棵")
+        self.assertContains(about_resp, "3 棵")
+        self.assertContains(about_resp, "归档一棵补一棵")
+
+        def plant_tree(name: str, species: str = "maple"):
+            return self.client.post(
+                reverse("tree_plant"),
+                {
+                    "name": name,
+                    "tagline": f"{name} 一句话简介",
+                    "started_on": (today - timedelta(days=10)).isoformat(),
+                    "species": species,
+                    "stage": ProjectTree.STAGE_SPROUT,
+                },
+            )
+
+        # 1. L1 布丁小农 (bob): max 1 active tree
+        self.assertEqual(self.bob.member_tier_label, "布丁小农")
+        self.assertEqual(self.bob.max_active_trees, 1)
+        self.client.force_login(self.bob)
+        r1 = plant_tree("BobTree1")
+        bob_t1 = ProjectTree.objects.get(owner=self.bob, name="BobTree1")
+        self.assertRedirects(r1, reverse("tree_detail", args=[bob_t1.pk]))
+
+        # 2nd attempt blocked on GET & POST, and model.clean() raises ValidationError
+        self.assertRedirects(self.client.get(reverse("tree_plant")), reverse("tree_detail", args=[bob_t1.pk]))
+        self.assertRedirects(plant_tree("BobTree2"), reverse("tree_detail", args=[bob_t1.pk]))
+        self.assertEqual(ProjectTree.objects.filter(owner=self.bob).count(), 1)
+        extra_bob = ProjectTree(owner=self.bob, name="BobCleanFail", tagline="超额校验", species="pine")
+        with self.assertRaises(ValidationError):
+            extra_bob.clean()
+
+        # Archiving 1 frees the slot -> bob can immediately plant a replacement
+        self.client.post(
+            reverse("tree_archive", args=[bob_t1.pk]),
+            {"archived_on": today.isoformat(), "epitaph": "归档复盘", "confirm_archive": "on"},
+        )
+        r2 = plant_tree("BobTree2", species="pine")
+        bob_t2 = ProjectTree.objects.get(owner=self.bob, name="BobTree2")
+        self.assertRedirects(r2, reverse("tree_detail", args=[bob_t2.pk]))
+        self.assertEqual(self.bob.active_trees_count(), 1)
+
+        # 2. L2 布丁耕者 (alice): max 2 active trees
+        self.assertEqual(self.alice.member_tier_label, "布丁耕者")
+        self.assertEqual(self.alice.max_active_trees, 2)
+        self.client.force_login(self.alice)
+        plant_tree("AliceTree1")
+        plant_tree("AliceTree2", species="apple")
+        self.assertEqual(self.alice.active_trees_count(), 2)
+
+        # Profile shows BOTH active trees
+        alice_prof = self.client.get(reverse("profile", args=[self.alice.username]))
+        self.assertContains(alice_prof, "AliceTree1")
+        self.assertContains(alice_prof, "AliceTree2")
+
+        # 3rd active tree blocked for L2
+        self.assertRedirects(plant_tree("AliceTree3"), reverse("forest"))
+        self.assertEqual(self.alice.active_trees_count(), 2)
+
+        # Archiving 1 of the 2 frees 1 slot -> can plant a replacement (still 2 active)
+        alice_t1 = ProjectTree.objects.get(owner=self.alice, name="AliceTree1")
+        self.client.post(
+            reverse("tree_archive", args=[alice_t1.pk]),
+            {"archived_on": today.isoformat(), "epitaph": "归档一棵补一棵", "confirm_archive": "on"},
+        )
+        plant_tree("AliceTree3", species="starlight")
+        self.assertEqual(self.alice.active_trees_count(), 2)
+        self.assertTrue(ProjectTree.objects.filter(owner=self.alice, name="AliceTree3").exists())
+
+        # 3. L3 布丁老农 (and staff): max 3 active trees, capped at 3
+        self.assertEqual(self.staff.max_active_trees, 3)
+        self.client.force_login(self.staff)
+        plant_tree("StaffTree1")
+        plant_tree("StaffTree2", species="cactus")
+        plant_tree("StaffTree3", species="crystal")
+        self.assertEqual(self.staff.active_trees_count(), 3)
+
+        # 4th active tree blocked (max 3 per person)
+        self.assertRedirects(plant_tree("StaffTree4"), reverse("forest"))
+        self.assertEqual(self.staff.active_trees_count(), 3)
+
+        # Archiving 1 frees 1 slot -> can plant 4th tree (still 3 active)
+        staff_t1 = ProjectTree.objects.get(owner=self.staff, name="StaffTree1")
+        self.client.post(
+            reverse("tree_archive", args=[staff_t1.pk]),
+            {"archived_on": today.isoformat(), "epitaph": "老树归档", "confirm_archive": "on"},
+        )
+        plant_tree("StaffTree4", species="palm")
+        self.assertEqual(self.staff.active_trees_count(), 3)
+        self.assertTrue(ProjectTree.objects.filter(owner=self.staff, name="StaffTree4").exists())
+
+        # Also verify a real L3 布丁老农 (non-staff) gets max_active_trees == 3
+        old_date = timezone.now() - timedelta(days=95)
+        l3_user = User.objects.create_user(
+            username="elder_farmer",
+            password="strong-password-123",
+            date_joined=old_date,
+            invite_unlocked=True,
+        )
+        voters = [
+            User.objects.create_user(
+                username=f"tvoter_{i}",
+                password="strong-password-123",
+                date_joined=old_date,
+            )
+            for i in range(12)
+        ]
+        for k in range(3):
+            p = Post.objects.create(
+                author=l3_user,
+                title=f"L3 post {k}",
+                body_md="这是一篇超过三十个字的真实技术实战经验分享帖，用来测试晋升布丁老农。",
+            )
+            for v in voters[:10]:
+                Reaction.toggle(v, p, Reaction.KIND_THANK)
+        l3_user.refresh_from_db()
+        self.assertEqual(l3_user.member_tier_label, "布丁老农")
+        self.assertEqual(l3_user.max_active_trees, 3)

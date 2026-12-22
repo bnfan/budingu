@@ -12,7 +12,7 @@
 
   {% if not is_edit %}
     <div class="sandbox-banner" style="margin-bottom:16px;">
-      <strong>种树规则：</strong>每位谷民同时只能专心种 <strong>1 棵活树</strong>；「枯木 · 归档」日期须大于等于「播种 · 启动」日期 <strong>{{ min_archive_days }} 天</strong>，归档后即可种下新树。<br>
+      <strong>种树规则：</strong>L1 布丁小农最多同时种 <strong>1 棵</strong>活树、L2 布丁耕者 <strong>2 棵</strong>、L3 布丁老农 <strong>3 棵</strong>（当前已种 {{ active_trees_count }}/{{ max_active_trees }} 棵，每人上限 3 棵）；「枯木 · 归档」日期须大于等于「播种 · 启动」日期 <strong>{{ min_archive_days }} 天</strong>，归档一棵即可补种一棵。<br>
       <span style="color:var(--muted);">不想过早暴露项目？下方可选 <strong>神秘树</strong>（奇幻画风，支持用代号种树并对项目链接加锁保密），等准备好上线时再随时切换为公开树揭幕。</span>
     </div>
   {% endif %}

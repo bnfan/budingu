@@ -470,6 +470,23 @@ class User(AbstractUser):
             return True
         return self.is_l3_cultivator()
 
+    @property
+    def max_active_trees(self) -> int:
+        """Tiered active project-tree quota in 谷林: L1=1, L2=2, L3/staff=3 (global max 3)."""
+        if not self.is_active:
+            return 0
+        if self.is_staff or self.is_superuser or self.is_l3_cultivator():
+            return 3
+        if self.invite_unlocked and not self.invite_revoked and not self.is_invite_frozen:
+            return 2
+        return 1
+
+    def active_trees_count(self) -> int:
+        return self.project_trees.exclude(stage=ProjectTree.STAGE_WITHERED).count()
+
+    def can_plant_tree(self) -> bool:
+        return self.active_trees_count() < self.max_active_trees
+
     def grant_invite_quota(self, amount: int = 1) -> int:
         """Atomically add invite quota up to this user's tier cap (unified cap = 1 for L2/L3)."""
         if amount <= 0 or self.invite_revoked or self.is_invite_frozen:
@@ -806,13 +823,6 @@ class ProjectTree(models.Model):
         ordering = ["-stage_updated_at", "-created_at"]
         verbose_name = "谷林项目树"
         verbose_name_plural = "谷林项目树"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["owner"],
-                condition=~Q(stage=TREE_STAGE_WITHERED),
-                name="unique_active_tree_per_owner",
-            )
-        ]
 
     def __str__(self) -> str:
         return f"{self.name} ({self.get_stage_display()}) · {self.owner.username}"
@@ -911,6 +921,26 @@ class ProjectTree(models.Model):
             raise ValidationError({"name": "请填写项目名称。"})
         if not (self.tagline or "").strip():
             raise ValidationError({"tagline": "请用一句话介绍你的项目。"})
+        if self.owner_id and self.stage != self.STAGE_WITHERED:
+            was_already_active = False
+            if self.pk:
+                was_already_active = (
+                    ProjectTree.objects.filter(pk=self.pk)
+                    .exclude(stage=self.STAGE_WITHERED)
+                    .exists()
+                )
+            if not was_already_active:
+                other_active = (
+                    ProjectTree.objects.filter(owner_id=self.owner_id)
+                    .exclude(stage=self.STAGE_WITHERED)
+                    .exclude(pk=self.pk)
+                    .count()
+                )
+                max_allowed = self.owner.max_active_trees
+                if other_active >= max_allowed:
+                    raise ValidationError(
+                        f"当前等级最多可同时种 {max_allowed} 棵活树（归档一棵即可再补种一棵）。"
+                    )
         today = timezone.localdate()
         if self.started_on and self.started_on > today:
             raise ValidationError({"started_on": "播种 · 启动日期不能晚于今天。"})

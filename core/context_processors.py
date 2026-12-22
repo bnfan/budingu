@@ -76,6 +76,9 @@ def site_sidebar(request):
     user_counts = None
     unread_notifications_count = 0
     user_active_tree = None
+    user_active_trees_count = 0
+    user_max_active_trees = 1
+    user_can_plant_tree = False
     if request.user.is_authenticated:
         user_counts = {
             "posts": Post.objects.filter(author=request.user, is_draft=False).count(),
@@ -87,11 +90,15 @@ def site_sidebar(request):
             ).count(),
         }
         unread_notifications_count = request.user.unread_notifications_count()
-        user_active_tree = (
+        user_active_trees = list(
             ProjectTree.objects.filter(owner=request.user)
             .exclude(stage=ProjectTree.STAGE_WITHERED)
-            .first()
+            .order_by("-stage_updated_at", "-created_at")
         )
+        user_active_tree = user_active_trees[0] if user_active_trees else None
+        user_active_trees_count = len(user_active_trees)
+        user_max_active_trees = request.user.max_active_trees
+        user_can_plant_tree = user_active_trees_count < user_max_active_trees
 
     season, logo_path, season_label = resolve_maple_season(request)
 
@@ -102,6 +109,9 @@ def site_sidebar(request):
         "sidebar_forest_count": forest_count,
         "sidebar_user_counts": user_counts,
         "sidebar_user_active_tree": user_active_tree,
+        "sidebar_user_active_trees_count": user_active_trees_count,
+        "sidebar_user_max_active_trees": user_max_active_trees,
+        "sidebar_user_can_plant_tree": user_can_plant_tree,
         "unread_notifications_count": unread_notifications_count,
         "search_query": request.GET.get("q", "").strip(),
         "maple_season": season,

@@ -909,8 +909,9 @@ def profile(request, username: str):
     total_thanks = member.total_received_thanks()
     given_thanks = member.total_given_thanks()
     member_trees = list(member.project_trees.order_by("-stage_updated_at", "-created_at"))
-    active_tree = next((t for t in member_trees if t.is_active), None)
+    active_trees = [t for t in member_trees if t.is_active]
     archived_trees = [t for t in member_trees if t.is_archived]
+    max_active_trees = member.max_active_trees
     return render(
         request,
         "core/profile.html",
@@ -920,8 +921,11 @@ def profile(request, username: str):
             "comments_count": comments_count,
             "total_thanks": total_thanks,
             "given_thanks": given_thanks,
-            "active_tree": active_tree,
+            "active_tree": active_trees[0] if active_trees else None,
+            "active_trees": active_trees,
             "archived_trees": archived_trees,
+            "max_active_trees": max_active_trees,
+            "can_plant_more_trees": len(active_trees) < max_active_trees,
         },
     )
 
@@ -1445,13 +1449,19 @@ def forest(request):
         page_obj.object_list, request.user
     )
 
-    my_active_tree = None
+    my_active_trees = []
+    my_max_active_trees = 1
     if request.user.is_authenticated:
-        my_active_tree = (
+        request.user.try_unlock_invites()
+        my_active_trees = list(
             ProjectTree.objects.filter(owner=request.user)
             .exclude(stage=ProjectTree.STAGE_WITHERED)
-            .first()
+            .order_by("-stage_updated_at", "-created_at")
         )
+        my_max_active_trees = request.user.max_active_trees
+    my_active_tree = my_active_trees[0] if my_active_trees else None
+    my_active_trees_count = len(my_active_trees)
+    can_plant_more = request.user.is_authenticated and my_active_trees_count < my_max_active_trees
 
     return render(
         request,
@@ -1462,6 +1472,10 @@ def forest(request):
             "stage_filter": stage_filter,
             "stage_tabs": stage_tabs,
             "my_active_tree": my_active_tree,
+            "my_active_trees": my_active_trees,
+            "my_active_trees_count": my_active_trees_count,
+            "my_max_active_trees": my_max_active_trees,
+            "can_plant_more": can_plant_more,
             "min_archive_days": getattr(settings, "TREE_MIN_ARCHIVE_DAYS", 7),
             "water_daily_used": water_daily_used,
             "water_daily_limit": water_daily_limit,
@@ -1471,43 +1485,58 @@ def forest(request):
 
 @login_required
 def tree_plant(request):
-    """种下一棵项目树 (/forest/plant/)：每人同时最多 1 棵活树。"""
-    existing = (
+    """种下一棵项目树 (/forest/plant/)：L1 最多 1 棵、L2 最多 2 棵、L3/站长最多 3 棵活树，归档一棵补一棵。"""
+    request.user.try_unlock_invites()
+    max_active_trees = request.user.max_active_trees
+    existing_trees = list(
         ProjectTree.objects.filter(owner=request.user)
         .exclude(stage=ProjectTree.STAGE_WITHERED)
-        .first()
+        .order_by("-stage_updated_at", "-created_at")
     )
-    if existing is not None:
+    active_count = len(existing_trees)
+    if active_count >= max_active_trees:
+        if max_active_trees == 1 and existing_trees:
+            first_tree = existing_trees[0]
+            messages.info(
+                request,
+                f"你当前是「{request.user.member_tier_label}」，最多同时种 1 棵活树（正在种「{first_tree.name}」）。"
+                f"满 {first_tree.min_archive_days} 天归档后可补种新树，晋升 L2 布丁耕者可同时种 2 棵、L3 布丁老农可种 3 棵。",
+            )
+            return redirect("tree_detail", pk=first_tree.pk)
         messages.info(
             request,
-            f"你当前正在种「{existing.name}」，满 {existing.min_archive_days} 天归档为枯木后才能种下新树。",
+            f"你当前已种满 {active_count} / {max_active_trees} 棵活树（{request.user.member_tier_label}上限，归档一棵即可补种一棵）。",
         )
-        return redirect("tree_detail", pk=existing.pk)
+        return redirect("forest")
 
     if request.method == "POST":
         form = ProjectTreePlantForm(request.POST)
         if form.is_valid():
             note = form.cleaned_data.get("note", "")
-            try:
-                with transaction.atomic():
-                    tree = form.save(commit=False)
-                    tree.owner = request.user
-                    tree.stage_updated_at = timezone.now()
-                    tree.save()
-                    TreeLog.objects.create(
-                        tree=tree,
-                        from_stage="",
-                        to_stage=tree.stage,
-                        note=note,
-                    )
-            except IntegrityError:
-                existing = (
-                    ProjectTree.objects.filter(owner=request.user)
+            with transaction.atomic():
+                locked_user = User.objects.select_for_update().get(pk=request.user.pk)
+                locked_max = locked_user.max_active_trees
+                locked_active = (
+                    ProjectTree.objects.filter(owner=locked_user)
                     .exclude(stage=ProjectTree.STAGE_WITHERED)
-                    .first()
+                    .count()
                 )
-                messages.warning(request, "你当前已经有一棵正在生长的树。")
-                return redirect("tree_detail", pk=existing.pk) if existing else redirect("forest")
+                if locked_active >= locked_max:
+                    messages.warning(
+                        request,
+                        f"你当前已达同时种树上限（{locked_active} / {locked_max} 棵），归档一棵后即可补种。",
+                    )
+                    return redirect("forest")
+                tree = form.save(commit=False)
+                tree.owner = locked_user
+                tree.stage_updated_at = timezone.now()
+                tree.save()
+                TreeLog.objects.create(
+                    tree=tree,
+                    from_stage="",
+                    to_stage=tree.stage,
+                    note=note,
+                )
             messages.success(request, f"已在谷林种下「{tree.name}」！发帖时可以关联它来记录成长年轮。")
             return redirect("tree_detail", pk=tree.pk)
     else:
@@ -1524,6 +1553,8 @@ def tree_plant(request):
             "public_tree_species": PUBLIC_TREE_SPECIES,
             "mystic_tree_species": MYSTIC_TREE_SPECIES,
             "min_archive_days": getattr(settings, "TREE_MIN_ARCHIVE_DAYS", 7),
+            "active_trees_count": active_count,
+            "max_active_trees": max_active_trees,
         },
     )
 

@@ -64,7 +64,7 @@
     </div>
   {% elif not user.invite_unlocked and not user.is_staff %}
     <div class="sandbox-banner" style="margin-top:12px;">
-      <strong>晋升为 L2「布丁耕者」即可解锁邀请权（上限 {{ l2_cap }} 枚）：</strong>
+      <strong>晋升为 L2「布丁耕者」即可解锁邀请权（上限 {{ l2_cap }} 枚）与谷林 2 棵活树名额：</strong>
       <ul style="margin:6px 0 0;padding-left:20px;">
         <li>正式入住满 {{ l2_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l2_days }} 天</strong>）</li>
         <li>收获至少 {{ l2_thankers }} 位不同谷民的热茶赞赏（当前：<strong>{{ unique_thankers }} / {{ l2_thankers }} 位</strong>）</li>
@@ -82,7 +82,7 @@
 
   {% if user.invite_unlocked and not is_l3 and not user.is_staff and not user.invite_revoked %}
     <div class="sandbox-banner" style="margin-top:12px;">
-      <strong>晋升为 L3「布丁老农」可解锁社区 <code>[标记]</code> 过滤权与主页「我的作品」展柜：</strong>
+      <strong>晋升为 L3「布丁老农」可解锁社区 <code>[标记]</code> 过滤权、主页「我的作品」展柜与谷林 3 棵活树名额：</strong>
       <ul style="margin:6px 0 0;padding-left:20px;">
         <li>正式入住满 {{ l3_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l3_days }} 天</strong>）</li>
         <li>累计收获 ≥ {{ l3_thanks }} 杯热茶，且来自至少 {{ l3_thankers }} 位不同谷民（当前：<strong>{{ total_thanks }} / {{ l3_thanks }} 杯</strong>，<strong>{{ unique_thankers }} / {{ l3_thankers }} 位</strong>）</li>
