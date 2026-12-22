@@ -43,7 +43,12 @@ class PostForm(forms.ModelForm):
         model = Post
         fields = ["title", "body_md", "url", "tree"]
         widgets = {
-            "title": forms.TextInput(attrs={"placeholder": "用一句清晰的人话概括你要分享或讨论的内容"}),
+            "title": forms.TextInput(
+                attrs={
+                    "maxlength": 30,
+                    "placeholder": "用一句清晰的人话概括你要分享或讨论的内容（最多 30 字）",
+                }
+            ),
             "body_md": forms.Textarea(
                 attrs={
                     "rows": 9,
@@ -68,6 +73,14 @@ class PostForm(forms.ModelForm):
                 self.fields.pop("tree", None)
         else:
             self.fields.pop("tree", None)
+
+    def clean_title(self):
+        title = (self.cleaned_data.get("title") or "").strip()
+        if not title:
+            raise forms.ValidationError("请填写帖子标题。")
+        if len(title) > 30:
+            raise forms.ValidationError(f"标题请精简到 30 字以内（当前 {len(title)} 字）。")
+        return title
 
     def clean_body_md(self):
         body = (self.cleaned_data.get("body_md") or "").strip()
@@ -105,6 +118,9 @@ class PostEditForm(forms.ModelForm):
                 self.fields.pop("tree", None)
         else:
             self.fields.pop("tree", None)
+
+    def clean_title(self):
+        return PostForm.clean_title(self)
 
     def clean_body_md(self):
         return PostForm.clean_body_md(self)

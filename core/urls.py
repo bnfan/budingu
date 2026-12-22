@@ -82,6 +82,7 @@ urlpatterns = [
     path("forest/<int:pk>/note/", views.tree_note_create, name="tree_note_create"),
     path("forest/notes/<int:pk>/delete/", views.tree_note_delete, name="tree_note_delete"),
     path("forest/icon/<str:species>/<str:stage>.svg", views.tree_icon_svg, name="tree_icon_svg"),
+    path("emotes/<slug:emote_id>.svg", views.emote_svg, name="emote_svg"),
     path("sandbox/", views.sandbox, name="sandbox"),
     path("sandbox/<int:pk>/thank/", views.sandbox_thank, name="sandbox_thank"),
     path("sandbox/<int:pk>/delete/", views.sandbox_delete, name="sandbox_delete"),

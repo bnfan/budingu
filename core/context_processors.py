@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
+from .emotes import EMOTES, EMOTE_VERSION
 from .models import Comment, Post, ProjectTree, Reaction, SandboxNote, User
 from .trees import TREE_ICON_VERSION
 
@@ -107,6 +108,8 @@ def site_sidebar(request):
         "maple_logo_path": logo_path,
         "maple_season_label": season_label,
         "tree_icon_version": TREE_ICON_VERSION,
+        "pixel_emotes": EMOTES,
+        "emote_version": EMOTE_VERSION,
         "css_version": _compute_css_version() if settings.DEBUG else _CSS_VERSION,
         "silent_hours": getattr(settings, "NEW_MEMBER_SILENT_HOURS", 24),
     }

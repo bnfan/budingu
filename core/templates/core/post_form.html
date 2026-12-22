@@ -33,12 +33,15 @@
       {% csrf_token %}
       {{ form.non_field_errors }}
       <div class="form-row">
-        <label for="{{ form.title.id_for_label }}">标题</label>
+        <label for="{{ form.title.id_for_label }}">标题（最多 30 字）</label>
         {{ form.title }}
         {{ form.title.errors }}
       </div>
       <div class="form-row">
-        <label for="{{ form.body_md.id_for_label }}">正文（支持 Markdown，至少 {{ min_body_chars }} 字）</label>
+        <div class="emote-field-head">
+          <label for="{{ form.body_md.id_for_label }}">正文（支持 Markdown，至少 {{ min_body_chars }} 字）</label>
+          {% include "partials/emote_picker.html" %}
+        </div>
         {{ form.body_md }}
         {{ form.body_md.errors }}
       </div>

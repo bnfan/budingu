@@ -8,7 +8,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .markdown_utils import render_markdown
+from .emotes import EMOTES, EMOTE_VERSION
+from .markdown_utils import MAX_EMOTES_PER_RENDER, render_markdown
 from .models import (
     Comment,
     CommentThank,
@@ -856,6 +857,15 @@ class CoreModelAndFlowTests(TestCase):
         )
         self.assertEqual(no_pledge.status_code, 200)
         self.assertFalse(Post.objects.filter(title="No pledge").exists())
+
+        # Title exceeding 30 chars must be rejected
+        too_long_title = self.client.post(
+            reverse("post_create"),
+            {"title": "标" * 31, "body_md": long_body, "human_confirm": "on"},
+        )
+        self.assertEqual(too_long_title.status_code, 200)
+        self.assertContains(too_long_title, "标题请精简到 30 字以内")
+        self.assertFalse(Post.objects.filter(title="标" * 31).exists())
 
         # Valid post succeeds (daily limit = 1 for normal members)
         first = self.client.post(
@@ -2420,3 +2430,69 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(after_detail, secret_url)
         self.assertContains(after_detail, "揭幕公开")
         self.assertNotContains(after_detail, "链接已保密")
+
+    def test_pixel_emotes_svg_markdown_safety_and_picker(self):
+        # 1. All 24 emotes (6x4 grid including smile, lol, facepalm, grin, fight, hug, thumbsup, salute, beer) serve 16x16 SVGs
+        self.assertEqual(len(EMOTES), 24)
+        ids = {em["id"] for em in EMOTES}
+        for required_id in ("smile", "lol", "facepalm", "grin", "fight", "hug", "thumbsup", "salute", "beer", "patch"):
+            self.assertIn(required_id, ids)
+        for em in EMOTES:
+            resp = self.client.get(f"{reverse('emote_svg', args=[em['id']])}?v={EMOTE_VERSION}")
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn("image/svg+xml", resp["Content-Type"])
+            self.assertIn(b'viewBox="0 0 16 16"', resp.content)
+            self.assertIn("immutable", resp["Cache-Control"])
+        self.assertEqual(
+            self.client.get(reverse("emote_svg", args=["not_a_real_emote"])).status_code,
+            404,
+        )
+
+        # 2. Markdown expands allowlisted shortcodes, skips code/pre, blocks raw/md <img> & XSS, and caps at 12
+        rendered = render_markdown(
+            '修完一个 :bug: 贴个 :patch: :facepalm: :grin: '
+            '`:tea:`\n\n```\n:ship:\n```\n\n'
+            ':unknown_emote: ![bad](https://evil.example/md.png) <img src="https://evil.example/x.png" onerror="alert(1)">'
+        )
+        self.assertIn(f'src="/emotes/bug.svg?v={EMOTE_VERSION}"', rendered)
+        self.assertIn(f'src="/emotes/patch.svg?v={EMOTE_VERSION}"', rendered)
+        self.assertIn(f'src="/emotes/facepalm.svg?v={EMOTE_VERSION}"', rendered)
+        self.assertIn(f'src="/emotes/grin.svg?v={EMOTE_VERSION}"', rendered)
+        self.assertNotIn("tea.svg", rendered)
+        self.assertNotIn("ship.svg", rendered)
+        self.assertIn("<code>:tea:</code>", rendered)
+        self.assertIn(":unknown_emote:", rendered)
+        self.assertNotIn("evil.example/md.png", rendered)
+        self.assertNotIn('<img src="https://evil.example', rendered)
+
+        spam_rendered = render_markdown(" ".join([":happy:"] * (MAX_EMOTES_PER_RENDER + 5)))
+        self.assertEqual(spam_rendered.count('class="px-emote"'), MAX_EMOTES_PER_RENDER)
+        self.assertIn(":happy:", spam_rendered)
+
+        # 3. Compose views show the picker & comments render emotes live
+        post = Post.objects.create(
+            author=self.alice,
+            title="像素表情测试帖",
+            body_md="这是一篇超过三十个字的测试帖子正文，用来验证评论区和回复框的布丁谷像素表情 :tea:。",
+        )
+        self.client.force_login(self.bob)
+        detail = self.client.get(reverse("post_detail", args=[post.pk]))
+        self.assertContains(detail, "data-emote-toggle")
+        self.assertContains(detail, 'data-emote-code=":facepalm:"')
+        self.assertContains(detail, 'data-emote-code=":grin:"')
+        self.assertContains(detail, f'src="/emotes/tea.svg?v={EMOTE_VERSION}"')
+
+        comment_resp = self.client.post(
+            reverse("post_detail", args=[post.pk]),
+            {"body_md": "刚上线就打补丁 :facepalm: 但挺开心 :grin:"},
+        )
+        self.assertEqual(comment_resp.status_code, 302)
+        after_comment = self.client.get(reverse("post_detail", args=[post.pk]))
+        self.assertContains(after_comment, f'src="/emotes/facepalm.svg?v={EMOTE_VERSION}"')
+        self.assertContains(after_comment, f'src="/emotes/grin.svg?v={EMOTE_VERSION}"')
+
+        # HTMX inline reply form also includes the emote picker
+        comment = Comment.objects.get(post=post, author=self.bob)
+        reply_form_resp = self.client.get(reverse("reply_form", args=[comment.pk]))
+        self.assertEqual(reply_form_resp.status_code, 200)
+        self.assertContains(reply_form_resp, "data-emote-toggle")

@@ -98,5 +98,56 @@
       <a href="{% url 'rss_feed' %}">RSS</a>
     </span>
   </footer>
+  <script>
+    (function () {
+      function closeAllEmotePopovers(except) {
+        document.querySelectorAll('.emote-popover:not([hidden])').forEach(function (pop) {
+          if (pop === except) return;
+          pop.hidden = true;
+          var btn = pop.parentElement && pop.parentElement.querySelector('[data-emote-toggle]');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+        });
+      }
+      document.addEventListener('click', function (e) {
+        var toggle = e.target.closest('[data-emote-toggle]');
+        if (toggle) {
+          var wrap = toggle.closest('.emote-picker-wrap');
+          var pop = wrap && wrap.querySelector('.emote-popover');
+          if (!pop) return;
+          var willOpen = pop.hidden;
+          closeAllEmotePopovers(pop);
+          pop.hidden = !willOpen;
+          toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          return;
+        }
+        var item = e.target.closest('[data-emote-code]');
+        if (item) {
+          var code = item.getAttribute('data-emote-code') || '';
+          var form = item.closest('form');
+          var ta = form && form.querySelector('textarea');
+          if (ta && code) {
+            var start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+            var end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : ta.value.length;
+            var before = ta.value.slice(0, start);
+            var after = ta.value.slice(end);
+            var needSpaceBefore = before.length > 0 && !/\s$/.test(before);
+            var insertText = (needSpaceBefore ? ' ' : '') + code + ' ';
+            ta.value = before + insertText + after;
+            var cursor = start + insertText.length;
+            ta.focus();
+            try { ta.setSelectionRange(cursor, cursor); } catch (err) {}
+          }
+          closeAllEmotePopovers(null);
+          return;
+        }
+        if (!e.target.closest('.emote-picker-wrap')) {
+          closeAllEmotePopovers(null);
+        }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeAllEmotePopovers(null);
+      });
+    })();
+  </script>
 </body>
 </html>

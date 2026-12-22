@@ -102,7 +102,10 @@
     <form method="post">
       {% csrf_token %}
       <div class="form-row" style="margin-bottom: 10px;">
-        <label for="{{ comment_form.body_md.id_for_label }}">发表主评</label>
+        <div class="emote-field-head">
+          <label for="{{ comment_form.body_md.id_for_label }}">发表主评</label>
+          {% include "partials/emote_picker.html" %}
+        </div>
         {{ comment_form.body_md }}
         {{ comment_form.body_md.errors }}
       </div>

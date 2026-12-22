@@ -278,7 +278,10 @@
       <form method="post" action="{% url 'tree_note_create' tree.pk %}">
         {% csrf_token %}
         <div class="form-row" style="margin-bottom:10px;">
-          <label for="{{ note_form.body_md.id_for_label }}">在树下留言（最多 300 字，支持 Markdown）</label>
+          <div class="emote-field-head">
+            <label for="{{ note_form.body_md.id_for_label }}">在树下留言（最多 300 字，支持 Markdown）</label>
+            {% include "partials/emote_picker.html" %}
+          </div>
           {{ note_form.body_md }}
         </div>
         <button type="submit" class="btn btn-sm">发布留言</button>

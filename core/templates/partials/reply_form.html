@@ -6,8 +6,11 @@
   hx-swap="beforeend"
 >
   {% csrf_token %}
-  <div class="help" style="margin: 0 0 6px;">
-    回复 <strong>{{ target.author.username }}</strong>（归入当前楼层，不产生三级嵌套）：
+  <div class="emote-field-head" style="margin-bottom: 6px;">
+    <div class="help" style="margin: 0;">
+      回复 <strong>{{ target.author.username }}</strong>（归入当前楼层，不产生三级嵌套）：
+    </div>
+    {% include "partials/emote_picker.html" %}
   </div>
   {{ form.body_md }}
   {% if form.body_md.errors %}

@@ -1,0 +1,45 @@
+<div class="emote-picker-wrap">
+  <button
+    type="button"
+    class="emote-trigger"
+    data-emote-toggle
+    aria-expanded="false"
+    title="插入布丁谷像素表情"
+  >
+    <img
+      class="px-emote-icon"
+      src="{% url 'emote_svg' 'happy' %}?v={{ emote_version }}"
+      alt=""
+      width="16"
+      height="16"
+    >
+    <span>表情</span>
+  </button>
+  <div class="emote-popover" hidden>
+    <div class="emote-popover-head">
+      <span>布丁谷像素表情</span>
+      <span class="emote-popover-tip">点击插入</span>
+    </div>
+    <div class="emote-grid">
+      {% for em in pixel_emotes %}
+        <button
+          type="button"
+          class="emote-item"
+          data-emote-code="{{ em.code }}"
+          title="{{ em.label }} {{ em.code }}"
+          aria-label="{{ em.label }} {{ em.code }}"
+        >
+          <img
+            class="px-emote-icon"
+            src="{% url 'emote_svg' em.id %}?v={{ emote_version }}"
+            alt="{{ em.label }}"
+            width="22"
+            height="22"
+            loading="lazy"
+          >
+          <span class="emote-item-name">{{ em.label }}</span>
+        </button>
+      {% endfor %}
+    </div>
+  </div>
+</div>

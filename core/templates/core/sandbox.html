@@ -44,6 +44,10 @@
           {{ form.title.errors }}
         </div>
         <div class="form-row" style="margin-bottom:10px;">
+          <div class="emote-field-head">
+            <label for="{{ form.body_md.id_for_label }}" style="margin:0;color:var(--muted);font-weight:500;">黑板内容（支持 Markdown）</label>
+            {% include "partials/emote_picker.html" %}
+          </div>
           {{ form.body_md }}
           {{ form.body_md.errors }}
         </div>

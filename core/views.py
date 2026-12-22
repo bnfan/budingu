@@ -25,6 +25,7 @@ from .avatar import (
     normalize_avatar_config,
     render_avatar_svg,
 )
+from .emotes import EMOTE_VERSION, is_valid_emote, render_emote_svg
 from .forms import (
     CommentForm,
     InviteRegisterForm,
@@ -1845,6 +1846,21 @@ def tree_note_delete(request, pk: int):
     note.delete()
     messages.info(request, "已删除该条树下留言。")
     return redirect(f"/forest/{tree_pk}/#notes")
+
+
+@require_GET
+def emote_svg(request, emote_id: str):
+    """Serve crisp 16x16 pixel community emote SVGs with immutable versioned caching."""
+    if not is_valid_emote(emote_id):
+        raise Http404("未知表情")
+    svg = render_emote_svg(emote_id)
+    response = HttpResponse(svg, content_type="image/svg+xml; charset=utf-8")
+    response["X-Content-Type-Options"] = "nosniff"
+    if request.GET.get("v") == EMOTE_VERSION:
+        response["Cache-Control"] = "public, max-age=31536000, immutable"
+    else:
+        response["Cache-Control"] = "public, max-age=3600"
+    return response
 
 
 def healthz(request):
