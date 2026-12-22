@@ -2335,10 +2335,12 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(owner_detail, "已加锁（仅自己可见）")
         self.assertContains(owner_detail, "神秘树 · 星辉树")
 
-        # 3. Staff can also inspect the URL
+        # 3. Even staff/admin CANNOT see another user's locked/mystic tree URL on frontend!
         self.client.force_login(self.staff)
         staff_detail = self.client.get(reverse("tree_detail", args=[tree.pk]))
-        self.assertContains(staff_detail, secret_url)
+        self.assertContains(staff_detail, "链接已保密")
+        self.assertNotContains(staff_detail, secret_url)
+        self.assertNotContains(staff_detail, secret_domain)
 
         # 4. Anonymous visitor: visible on /forest/ and /forest/<pk>/, shows lock pill, ZERO URL/domain leak!
         self.client.logout()

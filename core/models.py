@@ -852,7 +852,7 @@ class ProjectTree(models.Model):
         if not (self.url_locked or self.is_mystic):
             return True
         if user is not None and getattr(user, "is_authenticated", False):
-            return user.pk == self.owner_id or bool(getattr(user, "is_staff", False))
+            return user.pk == self.owner_id
         return False
 
     @property
