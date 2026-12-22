@@ -132,11 +132,11 @@ EDIT_WINDOW_MINUTES = int(os.environ.get("EDIT_WINDOW_MINUTES", "15"))
 TREE_MIN_ARCHIVE_DAYS = int(os.environ.get("TREE_MIN_ARCHIVE_DAYS", "7"))
 TREE_WATER_DAILY_LIMIT = int(os.environ.get("TREE_WATER_DAILY_LIMIT", "10"))
 
-L2_SETTLED_DAYS = int(os.environ.get("L2_SETTLED_DAYS", "15"))
+L2_SETTLED_DAYS = int(os.environ.get("L2_SETTLED_DAYS", "10"))
 L2_UNIQUE_THANKERS = int(os.environ.get("L2_UNIQUE_THANKERS", "5"))
 L2_INVITE_CAP = int(os.environ.get("L2_INVITE_CAP", "1"))
 
-L3_SETTLED_DAYS = int(os.environ.get("L3_SETTLED_DAYS", "90"))
+L3_SETTLED_DAYS = int(os.environ.get("L3_SETTLED_DAYS", "30"))
 L3_MIN_THANKS = int(os.environ.get("L3_MIN_THANKS", "30"))
 L3_UNIQUE_THANKERS = int(os.environ.get("L3_UNIQUE_THANKERS", "10"))
 L3_INVITE_CAP = int(os.environ.get("L3_INVITE_CAP", "1"))

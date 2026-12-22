@@ -359,15 +359,15 @@ class User(AbstractUser):
     def is_l2_qualified(self) -> bool:
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
-        min_days = getattr(settings, "L2_SETTLED_DAYS", 15)
+        min_days = getattr(settings, "L2_SETTLED_DAYS", 10)
         min_thankers = getattr(settings, "L2_UNIQUE_THANKERS", 5)
         return self.settled_days >= min_days and self.unique_thankers_count() >= min_thankers
 
     def is_l3_cultivator(self) -> bool:
-        """L3 布丁老农: 90d settled + >=30 thanks from >=10 unique thankers + no moderation violations."""
+        """L3 布丁老农: 30d settled + >=30 thanks from >=10 unique thankers + no moderation violations."""
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
-        min_days = getattr(settings, "L3_SETTLED_DAYS", 90)
+        min_days = getattr(settings, "L3_SETTLED_DAYS", 30)
         min_thanks = getattr(settings, "L3_MIN_THANKS", 30)
         min_thankers = getattr(settings, "L3_UNIQUE_THANKERS", 10)
         return (
@@ -539,9 +539,9 @@ class User(AbstractUser):
     def try_unlock_invites(self) -> bool:
         """
         Sync L2 布丁耕者 / L3 布丁老农 progression & 伯乐返码 idempotently:
-        - L2 (30 settled days + 7 unique thankers): unlock invite privilege (quota -> 1)
+        - L2 (10 settled days + 5 unique thankers): unlock invite privilege (quota -> 1)
         - 伯乐返码: triggered when invitee becomes 活跃谷民 (7d + 3 active days + 3 given thanks + clean record)
-        - L3 布丁老农 (90d + 30 thanks from >=10 thankers + no violations): [标记], 1-project showcase (unified invite cap 1)
+        - L3 布丁老农 (30d + 30 thanks from >=10 thankers + no violations): [标记], 1-project showcase (unified invite cap 1)
         """
         progressed = False
         if not self.invite_unlocked and not self.is_staff and not self.is_superuser:
