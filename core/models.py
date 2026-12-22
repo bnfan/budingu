@@ -329,13 +329,13 @@ class User(AbstractUser):
     def is_active_member(self) -> bool:
         """
         Backend active-member qualification (triggers 伯乐返码):
-        1. Active, past silent period, settled >= 10 days, active on >= 3 distinct calendar days
-        2. Given >= 5 non-self 热茶
+        1. Active, past silent period, settled >= 7 days, active on >= 3 distinct calendar days
+        2. Given >= 3 non-self 热茶
         3. Clean record: not revoked/frozen, no auto-hidden posts, no folded comments
         """
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
-        min_settled = getattr(settings, "ACTIVE_MEMBER_SETTLED_DAYS", 10)
+        min_settled = getattr(settings, "ACTIVE_MEMBER_SETTLED_DAYS", 7)
         min_days = getattr(settings, "ACTIVE_MEMBER_MIN_DAYS", 3)
         min_given = getattr(settings, "ACTIVE_MEMBER_MIN_THANKS_GIVEN", 3)
         if self.settled_days < min_settled or self.active_interaction_days() < min_days:
@@ -394,9 +394,9 @@ class User(AbstractUser):
 
     def try_fallback_refill_invite(self) -> bool:
         """
-        30-day fallback refill: if an L2/L3 member has 0 quota (e.g. their invitee stayed quiet),
-        refill 1 code once >= 30 days have passed since their last used invite & last refill,
-        provided they were active in the last 30 days and are not frozen/revoked.
+        15-day fallback refill: if an L2/L3 member has 0 quota (e.g. their invitee stayed quiet),
+        refill 1 code once >= 15 days have passed since their last used invite & last refill,
+        provided they were active in the last 15 days and are not frozen/revoked.
         """
         if (
             not self.is_active
@@ -409,7 +409,7 @@ class User(AbstractUser):
         ):
             return False
 
-        refill_days = getattr(settings, "INVITE_FALLBACK_REFILL_DAYS", 30)
+        refill_days = getattr(settings, "INVITE_FALLBACK_REFILL_DAYS", 15)
         now = timezone.now()
         cutoff = now - timedelta(days=refill_days)
 
@@ -540,7 +540,7 @@ class User(AbstractUser):
         """
         Sync L2 布丁耕者 / L3 布丁老农 progression & 伯乐返码 idempotently:
         - L2 (30 settled days + 7 unique thankers): unlock invite privilege (quota -> 1)
-        - 伯乐返码: triggered when invitee becomes 活跃谷民 (10d + 3 active days + 5 given thanks + clean record)
+        - 伯乐返码: triggered when invitee becomes 活跃谷民 (7d + 3 active days + 3 given thanks + clean record)
         - L3 布丁老农 (90d + 30 thanks from >=10 thankers + no violations): [标记], 1-project showcase (unified invite cap 1)
         """
         progressed = False

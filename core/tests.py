@@ -1062,7 +1062,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertFalse(self.alice.is_invite_frozen)
         self.assertTrue(self.alice.is_l3_cultivator())
 
-        # 30-day fallback refill: L2 member with 0 quota & inactive invitee gets 1 refill after 30d
+        # 15-day fallback refill: L2 member with 0 quota & inactive invitee gets 1 refill after 15d
         l2_solo = User.objects.create_user(
             username="l2_solo",
             password="strong-password-123",
@@ -1079,15 +1079,15 @@ class CoreModelAndFlowTests(TestCase):
         old_used_inv = InviteCode.objects.create(
             created_by=l2_solo,
             used_by=quiet_friend,
-            used_at=timezone.now() - timedelta(days=15),
+            used_at=timezone.now() - timedelta(days=10),
         )
-        # Active recently, but only 15 days since last used invite -> no refill yet
+        # Active recently, but only 10 days since last used invite -> no refill yet
         Post.objects.create(author=l2_solo, title="Recent activity", body_md="超过三十字的技术实战经验分享内容记录。")
         self.assertFalse(l2_solo.try_fallback_refill_invite())
         self.assertEqual(l2_solo.invite_quota, 0)
 
-        # After 31 days since last used invite -> fallback refills 1 code (idempotent!)
-        InviteCode.objects.filter(pk=old_used_inv.pk).update(used_at=timezone.now() - timedelta(days=31))
+        # After 16 days since last used invite -> fallback refills 1 code (idempotent!)
+        InviteCode.objects.filter(pk=old_used_inv.pk).update(used_at=timezone.now() - timedelta(days=16))
         self.assertTrue(l2_solo.try_fallback_refill_invite())
         l2_solo.refresh_from_db()
         self.assertEqual(l2_solo.invite_quota, 1)
@@ -1180,7 +1180,7 @@ class CoreModelAndFlowTests(TestCase):
             username="quiet_curator",
             password="strong-password-123",
             invited_by=self.alice,
-            date_joined=now - timedelta(days=12),
+            date_joined=now - timedelta(days=8),
         )
         posts = [
             Post.objects.create(

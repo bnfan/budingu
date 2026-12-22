@@ -1144,7 +1144,8 @@ def invites(request):
             "l3_thanks": getattr(settings, "L3_MIN_THANKS", 30),
             "l3_thankers": getattr(settings, "L3_UNIQUE_THANKERS", 10),
             "l3_cap": getattr(settings, "L3_INVITE_CAP", 1),
-            "fallback_refill_days": getattr(settings, "INVITE_FALLBACK_REFILL_DAYS", 30),
+            "fallback_refill_days": getattr(settings, "INVITE_FALLBACK_REFILL_DAYS", 15),
+            "active_member_settled_days": getattr(settings, "ACTIVE_MEMBER_SETTLED_DAYS", 7),
         },
     )
 
