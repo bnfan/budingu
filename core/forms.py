@@ -152,12 +152,12 @@ class KnockRequestForm(forms.ModelForm):
         fields = ["email", "profile_url", "intro"]
         widgets = {
             "email": forms.EmailInput(attrs={"placeholder": "用于接收邀请码"}),
-            "profile_url": forms.TextInput(attrs={"placeholder": "GitHub 链接、X 链接、小红书账号等"}),
+            "profile_url": forms.TextInput(attrs={"placeholder": "你的作品链接、GitHub、itch.io、个人博客或社媒账号（选填）"}),
             "intro": forms.Textarea(
                 attrs={
                     "rows": 4,
                     "maxlength": 200,
-                    "placeholder": "不用贴简历，随便写点什么吧，比如聊聊你最喜欢的那棵树长什么样子",
+                    "placeholder": "不用贴简历，聊聊你手头正在折腾的小项目、一个准备开工的怪念头，或者最近让你眼前一亮的小作品吧。",
                 }
             ),
         }
