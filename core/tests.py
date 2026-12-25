@@ -2926,7 +2926,7 @@ class PuzzleCommunityV1Tests(TestCase):
         # Home page renders playable strip and excludes mystic tree secret URL
         home_resp = self.client.get(reverse("home"))
         self.assertEqual(home_resp.status_code, 200)
-        self.assertContains(home_resp, "浏览器直玩 · 精选益智")
+        self.assertContains(home_resp, "谷林精选")
         self.assertContains(home_resp, "星辰推箱")
         self.assertContains(home_resp, "光束反射")
         self.assertNotContains(home_resp, "https://secret.example.com/hidden")
