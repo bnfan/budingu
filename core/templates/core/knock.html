@@ -6,61 +6,117 @@
 <div class="box">
   <h2 style="margin-top:0;">敲门入谷</h2>
   <p class="help" style="margin-bottom: 16px;">
-    这里是一个给认真打磨小工具、小游戏、小网站等个人作品的「数字手艺人」准备的安静小社区。如果你手里正有一个在生长的小项目，或者已经有了准备动手开工的巧思，欢迎敲门进来一起「种树」交流。简单写两三句介绍，守谷人看过后会把邀请码发到你的邮箱。
+    请选择你的入谷身份（注册后不可切换）：
   </p>
 
-  {% if not knock_open %}
-    <div class="sandbox-banner">
-      当前公开敲门通道暂时关闭，仅开放老谷民邀请入谷。如果你已有邀请码，请前往
-      <a href="{% url 'register' %}" style="color:var(--maple);"><u>邀请码注册</u></a>。
+  <div class="knock-gate-grid">
+    <div class="knock-gate-card knock-gate-player">
+      <div class="knock-gate-title">🎮 试玩官（Player）</div>
+      <div class="knock-gate-badge">开放注册 · 免审核</div>
+      <p class="knock-gate-desc">
+        游玩益智作品、浇水催更、写试玩反馈并升级试玩官。
+      </p>
+      <div class="knock-gate-actions">
+        {% if open_registration %}
+          <a href="{% url 'register' %}?role=player" class="btn btn-sm">直接注册 &rarr;</a>
+        {% else %}
+          <a href="{% url 'register' %}?role=player" class="btn btn-ghost btn-sm">凭邀请码注册 &rarr;</a>
+        {% endif %}
+      </div>
     </div>
-  {% else %}
-    {% if submitted %}
-      <div style="padding: 16px; background: var(--green-bg); border: 1px solid var(--green-border); border-radius: 6px;">
-        <div style="font-weight: 600; margin-bottom: 6px;">已收到你的敲门入谷申请！</div>
-        <div style="font-size: 13.5px; line-height: 1.65;">
-          守谷人审核通过后会把邀请码发到你的邮箱（记得顺便留意垃圾箱）。收到后点击邮件里的链接即可直接入谷，无需再次提交。
-        </div>
-        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px;">
-          <a href="{% url 'home' %}" class="btn">先去谷里逛逛</a>
-          <a href="{% url 'register' %}" class="btn btn-ghost">已有邀请码？直接注册</a>
-        </div>
+
+    <div class="knock-gate-card knock-gate-creator">
+      <div class="knock-gate-title">🌱 种树人（Creator）</div>
+      <div class="knock-gate-badge knock-gate-badge-creator">审核邀请制</div>
+      <p class="knock-gate-desc">
+        在谷林种下你的 Web 益智游戏树、记录成长年轮并收集试玩反馈。
+      </p>
+      <div class="knock-gate-actions">
+        <button type="button" class="btn btn-sm" id="toggle-creator-apply" aria-controls="creator-apply-panel" aria-expanded="{% if submitted or form.errors or not knock_open or request.GET.apply == '1' %}true{% else %}false{% endif %}">邀请码申请</button>
+        <a href="{% url 'register' %}?role=creator" class="btn btn-ghost btn-sm">已有邀请码，直接注册</a>
+      </div>
+    </div>
+  </div>
+
+  <section id="creator-apply-panel" class="knock-apply-panel" {% if not submitted and not form.errors and knock_open and request.GET.apply != '1' %}hidden{% endif %}>
+    <h3 style="margin:0 0 8px;font-size:15.5px;">🌱 种树人 · 邀请码申请</h3>
+    <p class="help" style="margin:0 0 14px;">
+      简单写两三句自我介绍和正在做的益智小游戏，守谷人看过后会把邀请码发到你的邮箱。
+    </p>
+
+    {% if not knock_open %}
+      <div class="sandbox-banner" style="margin:0;">
+        当前公开敲门通道暂时关闭，种树人仅开放老谷民邀请入谷。如果你已有邀请码，请前往
+        <a href="{% url 'register' %}?role=creator" style="color:var(--maple);"><u>已有邀请码，直接注册</u></a>。
       </div>
     {% else %}
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="knock_ts" value="{{ knock_ts }}">
-        <div class="hp-field" aria-hidden="true">
-          <label for="id_website_hp">Leave this field empty</label>
-          <input type="text" id="id_website_hp" name="website_hp" value="" tabindex="-1" autocomplete="off">
-        </div>
-        {{ form.non_field_errors }}
-        <div class="form-row">
-          <label for="{{ form.email.id_for_label }}">联系邮箱（必填）</label>
-          {{ form.email }}
-          {{ form.email.errors }}
-        </div>
-        <div class="form-row">
-          <label for="{{ form.intro.id_for_label }}">三句以内自我介绍（必填，15–200 字）</label>
-          {{ form.intro }}
-          {{ form.intro.errors }}
-        </div>
-        <div class="form-row">
-          <label for="{{ form.profile_url.id_for_label }}">作品链接或公开主页（可选）</label>
-          {{ form.profile_url }}
-          {{ form.profile_url.errors }}
-        </div>
-        {% if turnstile_site_key %}
-          <div class="form-row">
-            <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="auto"></div>
+      {% if submitted %}
+        <div style="padding: 16px; background: var(--green-bg); border: 1px solid var(--green-border); border-radius: 6px;">
+          <div style="font-weight: 600; margin-bottom: 6px;">已收到你的敲门入谷申请！</div>
+          <div style="font-size: 13.5px; line-height: 1.65;">
+            守谷人审核通过后会把种树人邀请码发到你的邮箱（记得顺便留意垃圾箱）。收到后点击邮件里的链接即可直接入谷，无需再次提交。
           </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px;">
+            <a href="{% url 'home' %}" class="btn">先去谷里逛逛</a>
+            <a href="{% url 'register' %}?role=creator" class="btn btn-ghost">已有邀请码，直接注册</a>
+          </div>
+        </div>
+      {% else %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="knock_ts" value="{{ knock_ts }}">
+          <div class="hp-field" aria-hidden="true">
+            <label for="id_website_hp">Leave this field empty</label>
+            <input type="text" id="id_website_hp" name="website_hp" value="" tabindex="-1" autocomplete="off">
+          </div>
+          {{ form.non_field_errors }}
+          <div class="form-row">
+            <label for="{{ form.email.id_for_label }}">联系邮箱（必填）</label>
+            {{ form.email }}
+            {{ form.email.errors }}
+          </div>
+          <div class="form-row">
+            <label for="{{ form.intro.id_for_label }}">三句以内自我介绍（必填，15–200 字）</label>
+            {{ form.intro }}
+            {{ form.intro.errors }}
+          </div>
+          <div class="form-row">
+            <label for="{{ form.profile_url.id_for_label }}">作品链接或公开主页（可选）</label>
+            {{ form.profile_url }}
+            {{ form.profile_url.errors }}
+          </div>
+          {% if turnstile_site_key %}
+            <div class="form-row">
+              <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="auto"></div>
+            </div>
+          {% endif %}
+          <button type="submit" class="btn">提交邀请码申请</button>
+        </form>
+        {% if turnstile_site_key %}
+          <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
         {% endif %}
-        <button type="submit" class="btn">轻敲谷门</button>
-      </form>
-      {% if turnstile_site_key %}
-        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
       {% endif %}
     {% endif %}
-  {% endif %}
+  </section>
 </div>
+
+<script>
+(function () {
+  var btn = document.getElementById('toggle-creator-apply');
+  var panel = document.getElementById('creator-apply-panel');
+  if (!btn || !panel) return;
+  btn.addEventListener('click', function () {
+    var willShow = panel.hidden;
+    panel.hidden = !willShow;
+    btn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
+    if (willShow) {
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      var emailInput = panel.querySelector('input[type="email"]');
+      if (emailInput) {
+        try { emailInput.focus(); } catch (err) {}
+      }
+    }
+  });
+})();
+</script>
 {% endblock %}

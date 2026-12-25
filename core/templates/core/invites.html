@@ -64,11 +64,19 @@
     </div>
   {% elif not user.invite_unlocked and not user.is_staff %}
     <div class="sandbox-banner" style="margin-top:12px;">
-      <strong>晋升为 L2「布丁耕者」即可解锁邀请权（上限 {{ l2_cap }} 枚）与谷林 2 棵活树名额：</strong>
-      <ul style="margin:6px 0 0;padding-left:20px;">
-        <li>正式入住满 {{ l2_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l2_days }} 天</strong>）</li>
-        <li>收获至少 {{ l2_thankers }} 位不同谷民的热茶赞赏（当前：<strong>{{ unique_thankers }} / {{ l2_thankers }} 位</strong>）</li>
-      </ul>
+      {% if user.is_player %}
+        <strong>晋升为 L2「资深试玩官」即可解锁老友邀请权（上限 {{ l2_cap }} 枚）：</strong>
+        <ul style="margin:6px 0 0;padding-left:20px;">
+          <li>正式入住满 {{ l2_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l2_days }} 天</strong>）</li>
+          <li>获种树人采纳 ≥ {{ player_l2_adopted }} 次有效反馈，或收获 ≥ {{ l2_thankers }} 位不同谷民热茶（当前：有效反馈 <strong>{{ adopted_feedback_count }} / {{ player_l2_adopted }}</strong>，热茶 <strong>{{ unique_thankers }} / {{ l2_thankers }} 位</strong>）</li>
+        </ul>
+      {% else %}
+        <strong>晋升为 L2「进阶种树人」即可解锁老友邀请权（上限 {{ l2_cap }} 枚）与谷林 2 棵活树名额：</strong>
+        <ul style="margin:6px 0 0;padding-left:20px;">
+          <li>正式入住满 {{ l2_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l2_days }} 天</strong>）</li>
+          <li>收获至少 {{ l2_thankers }} 位不同谷民的浇水或热茶赞赏（当前：<strong>{{ unique_supporters }} / {{ l2_thankers }} 位</strong>）</li>
+        </ul>
+      {% endif %}
     </div>
   {% elif user.is_staff %}
     <p class="help" style="margin-top:10px;">
@@ -82,12 +90,21 @@
 
   {% if user.invite_unlocked and not is_l3 and not user.is_staff and not user.invite_revoked %}
     <div class="sandbox-banner" style="margin-top:12px;">
-      <strong>晋升为 L3「布丁老农」可解锁社区 <code>[标记]</code> 过滤权、主页「我的作品」展柜与谷林 3 棵活树名额：</strong>
-      <ul style="margin:6px 0 0;padding-left:20px;">
-        <li>正式入住满 {{ l3_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l3_days }} 天</strong>）</li>
-        <li>累计收获 ≥ {{ l3_thanks }} 杯热茶，且来自至少 {{ l3_thankers }} 位不同谷民（当前：<strong>{{ total_thanks }} / {{ l3_thanks }} 杯</strong>，<strong>{{ unique_thankers }} / {{ l3_thankers }} 位</strong>）</li>
-        <li>无违规记录（当前：<strong>{% if has_violation %}存在违规记录{% else %}零违规 ✓{% endif %}</strong>）</li>
-      </ul>
+      {% if user.is_player %}
+        <strong>晋升为 L3「首席试玩官」可解锁社区 <code>[标记]</code> 过滤权与主页「最爱推荐」展柜：</strong>
+        <ul style="margin:6px 0 0;padding-left:20px;">
+          <li>正式入住满 {{ l3_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l3_days }} 天</strong>）</li>
+          <li>累计获采纳 ≥ {{ player_l3_adopted }} 次有效反馈，或累计收获 ≥ {{ l3_thanks }} 杯热茶且来自 ≥ {{ l3_thankers }} 位不同谷民（当前：有效反馈 <strong>{{ adopted_feedback_count }} / {{ player_l3_adopted }}</strong>，热茶 <strong>{{ total_thanks }} / {{ l3_thanks }}</strong>）</li>
+          <li>无违规记录（当前：<strong>{% if has_violation %}存在违规记录{% else %}零违规 ✓{% endif %}</strong>）</li>
+        </ul>
+      {% else %}
+        <strong>晋升为 L3「资深种树人」可解锁社区 <code>[标记]</code> 过滤权、主页「代表作品」展柜与谷林 3 棵活树名额：</strong>
+        <ul style="margin:6px 0 0;padding-left:20px;">
+          <li>正式入住满 {{ l3_days }} 天（当前：<strong>{{ settled_days_int }} / {{ l3_days }} 天</strong>）</li>
+          <li>累计收获 ≥ {{ l3_thanks }} 次浇水/热茶，且来自至少 {{ l3_thankers }} 位不同谷民（当前：<strong>{{ total_support }} / {{ l3_thanks }} 次</strong>，<strong>{{ unique_supporters }} / {{ l3_thankers }} 位</strong>）</li>
+          <li>无违规记录（当前：<strong>{% if has_violation %}存在违规记录{% else %}零违规 ✓{% endif %}</strong>）</li>
+        </ul>
+      {% endif %}
     </div>
   {% endif %}
 

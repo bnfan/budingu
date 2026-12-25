@@ -1,17 +1,22 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{{ member.username }} · 布丁谷{% endblock %}
+{% block title %}{{ member.username }}（{{ member.role_label }}） · 布丁谷{% endblock %}
 
 {% block page_layout %}
 <div class="profile-center">
   <article class="card">
     <div class="card-head">
-      <div style="display:flex;align-items:center;gap:10px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <span class="author-token" style="width:40px;height:40px;margin:0;">
           <img src="{{ member.avatar_url }}" alt="{{ member.username }}">
         </span>
-        <strong style="font-size:16.5px;">{{ member.username }}</strong>
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:16.5px;">{{ member.username }}</strong>
+            <span class="role-badge role-badge-{{ member.role }}">{% if member.is_player %}🎮{% else %}🌱{% endif %} {{ member.role_label }}</span>
+          </div>
+        </div>
       </div>
       {% if user == member %}
         <a class="btn btn-ghost btn-sm" href="{% url 'profile_edit' %}">编辑资料</a>
@@ -21,7 +26,7 @@
     <div class="card-pad">
       <dl class="hn-profile-dl">
         <div class="hn-profile-row">
-          <dt>会员类型</dt>
+          <dt>当前等级</dt>
           <dd style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
             {% if member.staff_role_label %}
               <span class="post-tag post-tag-show">{{ member.staff_role_label }}</span>
@@ -37,82 +42,140 @@
 
         <div class="hn-profile-row">
           <dt>热茶往来</dt>
-          <dd style="display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);">
+          <dd style="display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);flex-wrap:wrap;">
             <img class="px-icon" src="{% static 'icons/teacup-lit.svg' %}" alt="">
             <span>收到 <strong>{{ total_thanks }}</strong></span>
             <span class="meta-dot">·</span>
             <span>送出 <strong>{{ given_thanks }}</strong></span>
+            {% if member.is_creator and total_received_waters %}
+              <span class="meta-dot">·</span>
+              <span>收获浇水 <strong>{{ total_received_waters }}</strong></span>
+            {% endif %}
           </dd>
         </div>
 
         {% if member.invited_by %}
           <div class="hn-profile-row">
-            <dt>邀请人</dt>
+            <dt>推荐人</dt>
             <dd><a href="{% url 'profile' member.invited_by.username %}" style="text-decoration:underline;">{{ member.invited_by.username }}</a></dd>
           </div>
         {% endif %}
 
         {% if member.working_on %}
           <div class="hn-profile-row">
-            <dt>最近折腾</dt>
+            <dt>{% if member.is_player %}最近在玩{% else %}最近打磨{% endif %}</dt>
             <dd>{{ member.working_on }}</dd>
           </div>
         {% endif %}
 
-        {% if active_trees or archived_trees %}
+        {% if member.is_player and not member.is_staff and not member.is_superuser %}
+          <!-- Player-exclusive Playtester Archive -->
           <div class="hn-profile-row">
-            <dt>谷林项目树</dt>
-            <dd style="display:flex;flex-direction:column;gap:8px;">
-              {% for t in active_trees %}
-                <a class="profile-tree-card" href="{% url 'tree_detail' t.pk %}">
-                  <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
-                  <div style="min-width:0;flex:1;">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <strong>{{ t.name }}</strong>
-                      <span class="tree-stage-badge stage-{{ t.stage }}">{{ t.get_stage_display }}</span>
-                      {% if t.is_mystic %}<span class="tree-mystic-badge">神秘树</span>{% endif %}
-                    </div>
-                    <div class="help" style="margin:2px 0 0;">{{ t.tagline }}</div>
-                  </div>
-                </a>
-              {% endfor %}
-              {% if user == member and can_plant_more_trees %}
-                <div>
-                  <a href="{% url 'tree_plant' %}" class="help" style="color:var(--maple);text-decoration:underline;margin:0;">+ 去谷林再种一棵树（已种 {{ active_trees|length }}/{{ max_active_trees }} 棵）&rarr;</a>
-                </div>
-              {% endif %}
-              {% if archived_trees %}
-                <div style="display:flex;flex-direction:column;gap:6px;">
-                  {% for t in archived_trees %}
-                    <a class="profile-tree-card" style="opacity:0.82;" href="{% url 'tree_detail' t.pk %}">
-                      <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
-                      <div style="min-width:0;flex:1;">
-                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                          <span>{{ t.name }}</span>
-                          <span class="tree-stage-badge stage-withered">{{ t.get_stage_display }}</span>
-                        </div>
-                        {% if t.epitaph %}
-                          <div class="help" style="margin:2px 0 0;">“{{ t.epitaph }}”</div>
-                        {% endif %}
+            <dt>试玩战绩</dt>
+            <dd style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono);">
+              <span class="adopted-badge">★ 获采纳有效反馈 {{ adopted_feedback_count }} 次</span>
+              <span class="meta-pill">浇过水 {{ watered_trees_count }} 款游戏</span>
+            </dd>
+          </div>
+
+          {% if adopted_notes %}
+            <div class="hn-profile-row">
+              <dt>高光反馈</dt>
+              <dd style="display:flex;flex-direction:column;gap:8px;">
+                {% for note in adopted_notes %}
+                  <a class="profile-tree-card" href="{% url 'tree_detail' note.tree_id %}#note-{{ note.pk }}">
+                    <img class="px-tree-img" src="{{ note.tree.icon_url }}" alt="">
+                    <div style="min-width:0;flex:1;">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <strong>{{ note.tree.name }}</strong>
+                        <span class="adopted-badge">★ 树主已采纳</span>
                       </div>
-                    </a>
-                  {% endfor %}
-                </div>
-              {% endif %}
-            </dd>
-          </div>
-        {% elif user == member %}
-          <div class="hn-profile-row">
-            <dt>谷林项目树</dt>
-            <dd>
-              <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">去谷林种下你的第一棵项目树 &rarr;</a>
-            </dd>
-          </div>
+                      <div class="help" style="margin:3px 0 0;">{{ note.body_md|truncatechars:80 }}</div>
+                    </div>
+                  </a>
+                {% endfor %}
+              </dd>
+            </div>
+          {% endif %}
+
+          {% if recent_watered_trees %}
+            <div class="hn-profile-row">
+              <dt>最近浇水</dt>
+              <dd style="display:flex;flex-wrap:wrap;gap:6px;">
+                {% for t in recent_watered_trees %}
+                  <a class="member-chip" href="{% url 'tree_detail' t.pk %}">
+                    <img class="px-tree-img" src="{{ t.icon_url }}" alt="" style="width:16px;height:16px;">
+                    <span>{{ t.name }}</span>
+                  </a>
+                {% endfor %}
+              </dd>
+            </div>
+          {% elif user == member %}
+            <div class="hn-profile-row">
+              <dt>开始试玩</dt>
+              <dd>
+                <a href="{% url 'forest' %}?playable=1" style="color:var(--maple);text-decoration:underline;">去谷林挑一款小游戏试玩、浇水并写反馈 &rarr;</a>
+              </dd>
+            </div>
+          {% endif %}
+        {% else %}
+          <!-- Creator Game Trees -->
+          {% if active_trees or archived_trees %}
+            <div class="hn-profile-row">
+              <dt>益智游戏树</dt>
+              <dd style="display:flex;flex-direction:column;gap:8px;">
+                {% for t in active_trees %}
+                  <a class="profile-tree-card" href="{% url 'tree_detail' t.pk %}">
+                    <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
+                    <div style="min-width:0;flex:1;">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <strong>{{ t.name }}</strong>
+                        <span class="tree-stage-badge stage-{{ t.stage }}">{{ t.get_stage_display }}</span>
+                        <span class="meta-pill">{{ t.get_genre_display }}</span>
+                        {% if t.is_mystic %}<span class="tree-mystic-badge">神秘树</span>{% endif %}
+                      </div>
+                      <div class="help" style="margin:2px 0 0;">{{ t.tagline }}</div>
+                    </div>
+                  </a>
+                {% endfor %}
+                {% if user == member and can_plant_more_trees %}
+                  <div>
+                    <a href="{% url 'tree_plant' %}" class="help" style="color:var(--maple);text-decoration:underline;margin:0;">+ 去谷林再种一棵游戏树（已种 {{ active_trees|length }}/{{ max_active_trees }} 棵）&rarr;</a>
+                  </div>
+                {% endif %}
+                {% if archived_trees %}
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    {% for t in archived_trees %}
+                      <a class="profile-tree-card" style="opacity:0.82;" href="{% url 'tree_detail' t.pk %}">
+                        <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
+                        <div style="min-width:0;flex:1;">
+                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span>{{ t.name }}</span>
+                            <span class="tree-stage-badge stage-withered">{{ t.get_stage_display }}</span>
+                          </div>
+                          {% if t.epitaph %}
+                            <div class="help" style="margin:2px 0 0;">“{{ t.epitaph }}”</div>
+                          {% endif %}
+                        </div>
+                      </a>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </dd>
+            </div>
+          {% elif user == member %}
+            <div class="hn-profile-row">
+              <dt>益智游戏树</dt>
+              <dd>
+                <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">去谷林种下你的第一棵游戏树 &rarr;</a>
+              </dd>
+            </div>
+          {% endif %}
         {% endif %}
 
         {% if member.can_showcase_project and member.showcase_name %}
           <div class="hn-profile-row">
-            <dt>我的作品</dt>
+            <dt>{% if member.is_player %}最爱推荐{% else %}代表作品{% endif %}</dt>
             <dd>
               <div class="showcase-card">
                 {% if member.showcase_url %}

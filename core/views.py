@@ -2,6 +2,7 @@ from datetime import timedelta
 import ipaddress
 import json
 import logging
+from pathlib import Path
 import time
 import urllib.error
 import urllib.parse
@@ -215,10 +216,16 @@ def _render_feed(request, *, feed: str, default_sort: str = "hot"):
     if sort not in ("hot", "latest"):
         sort = default_sort
     q = request.GET.get("q", "").strip()
+    kind_filter = request.GET.get("kind", "all").strip()
+    valid_kinds = {code for code, _ in Post.KIND_CHOICES}
+    if kind_filter not in valid_kinds:
+        kind_filter = "all"
 
     qs = _base_post_queryset()
     if q:
         qs = qs.filter(Q(title__icontains=q) | Q(body_md__icontains=q))
+    if kind_filter != "all":
+        qs = qs.filter(kind=kind_filter)
 
     if sort == "latest":
         items = qs.order_by("-created_at")
@@ -232,13 +239,36 @@ def _render_feed(request, *, feed: str, default_sort: str = "hot"):
     page_obj = paginator.get_page(request.GET.get("page"))
     _attach_user_reactions(page_obj.object_list, request.user)
 
+    featured_playable_trees = []
+    if feed == "home" and not q and kind_filter == "all" and page_obj.number == 1:
+        candidates = list(
+            ProjectTree.objects.select_related("owner")
+            .exclude(stage=ProjectTree.STAGE_WITHERED)
+            .filter(url_locked=False)
+            .filter(
+                Q(play_slug__gt="")
+                | (
+                    Q(play_mode__in=[ProjectTree.PLAY_WEB_HOSTED, ProjectTree.PLAY_WEB_EXTERNAL])
+                    & Q(url__gt="")
+                )
+            )
+            .order_by("-stage_updated_at", "-water_count", "-created_at")[:12]
+        )
+        hosted = [t for t in candidates if t.play_slug and not t.is_mystic]
+        external = [t for t in candidates if not t.play_slug and t.is_web_playable]
+        featured_playable_trees = (hosted + external)[:4]
+        _attach_tree_water_state(featured_playable_trees, request.user)
+
     return render(
         request,
         "core/index.html",
         {
             "feed": feed,
             "active_sort": sort,
+            "kind_filter": kind_filter,
+            "post_kind_choices": Post.KIND_CHOICES,
             "page_obj": page_obj,
+            "featured_playable_trees": featured_playable_trees,
         },
     )
 
@@ -809,8 +839,20 @@ def register(request):
     if request.user.is_authenticated:
         return redirect("home")
 
+    open_registration = getattr(settings, "OPEN_REGISTRATION", True)
+    turnstile_site_key = getattr(settings, "TURNSTILE_SITE_KEY", "")
+    turnstile_secret_key = getattr(settings, "TURNSTILE_SECRET_KEY", "")
+    turnstile_enabled = bool(open_registration and turnstile_site_key and turnstile_secret_key)
+
     initial = {}
+    raw_role = request.GET.get("role", "").strip().lower()
     raw_code = request.GET.get("code", "").strip().upper()
+    if raw_role in (User.ROLE_CREATOR, User.ROLE_PLAYER):
+        initial["role"] = raw_role
+    elif raw_code or not open_registration:
+        initial["role"] = User.ROLE_CREATOR
+    else:
+        initial["role"] = User.ROLE_PLAYER
     if raw_code:
         initial["invite_code"] = raw_code
         linked_knock = (
@@ -826,55 +868,85 @@ def register(request):
             initial["email"] = linked_knock.email
 
     if request.method == "POST":
-        form = InviteRegisterForm(request.POST)
+        form = InviteRegisterForm(request.POST, open_registration=open_registration)
         if form.is_valid():
-            now = timezone.now()
-            with transaction.atomic():
-                invite = InviteCode.objects.select_for_update().get(pk=form._invite_obj.pk)
-                inviter = (
-                    User.objects.select_for_update().filter(pk=invite.created_by_id).first()
-                    if invite.created_by_id
-                    else None
-                )
-                if not invite.is_valid:
-                    form.add_error("invite_code", "该邀请码已被使用或已过期。")
-                elif (
-                    inviter is not None
-                    and not inviter.is_staff
-                    and (
-                        not inviter.is_active
-                        or inviter.invite_revoked
-                        or inviter.is_invite_frozen
-                        or inviter.invite_quota <= 0
-                    )
-                ):
-                    form.add_error("invite_code", "该邀请码对应的邀请额度已失效。")
+            invite_obj = getattr(form, "_invite_obj", None)
+            # When registering openly without an invite code, verify Turnstile if configured.
+            if invite_obj is None and turnstile_enabled:
+                cf_token = (request.POST.get("cf-turnstile-response") or "").strip()
+                if not _verify_turnstile_token(cf_token, _get_client_ip(request)):
+                    form.add_error(None, "请完成下方人机验证后再提交注册。")
+            if not form.errors:
+                now = timezone.now()
+                if invite_obj is not None:
+                    with transaction.atomic():
+                        invite = InviteCode.objects.select_for_update().get(pk=invite_obj.pk)
+                        inviter = (
+                            User.objects.select_for_update().filter(pk=invite.created_by_id).first()
+                            if invite.created_by_id
+                            else None
+                        )
+                        if not invite.is_valid:
+                            form.add_error("invite_code", "该邀请码已被使用或已过期。")
+                        elif (
+                            inviter is not None
+                            and not inviter.is_staff
+                            and (
+                                not inviter.is_active
+                                or inviter.invite_revoked
+                                or inviter.is_invite_frozen
+                                or inviter.invite_quota <= 0
+                            )
+                        ):
+                            form.add_error("invite_code", "该邀请码对应的邀请额度已失效。")
+                        else:
+                            user = form.save(commit=False)
+                            user.role = form.cleaned_data["role"]
+                            user.invited_by = inviter
+                            user.save()
+                            invite.used_by = user
+                            invite.used_at = now
+                            invite.save(update_fields=["used_by", "used_at"])
+                            if inviter is not None and inviter.invite_quota > 0:
+                                inviter.invite_quota -= 1
+                                inviter.save(update_fields=["invite_quota"])
+                                if not inviter.is_staff and inviter.invite_quota == 0:
+                                    InviteCode.objects.filter(
+                                        created_by=inviter,
+                                        used_by__isnull=True,
+                                        expires_at__gt=now,
+                                    ).update(expires_at=now)
+                            login(request, user)
+                            welcome_hint = (
+                                "去谷林挑一款小游戏试玩、写反馈升级试玩官吧！"
+                                if user.is_player
+                                else "欢迎来谷林种下你的第一棵游戏树！"
+                            )
+                            messages.success(request, f"欢迎入谷，{user.username}（{user.role_label}）！{welcome_hint}")
+                            return redirect("home")
                 else:
                     user = form.save(commit=False)
-                    user.invited_by = inviter
+                    user.role = form.cleaned_data["role"]
                     user.save()
-                    invite.used_by = user
-                    invite.used_at = now
-                    invite.save(update_fields=["used_by", "used_at"])
-                    if inviter is not None and inviter.invite_quota > 0:
-                        inviter.invite_quota -= 1
-                        inviter.save(update_fields=["invite_quota"])
-                        if not inviter.is_staff and inviter.invite_quota == 0:
-                            InviteCode.objects.filter(
-                                created_by=inviter,
-                                used_by__isnull=True,
-                                expires_at__gt=now,
-                            ).update(expires_at=now)
                     login(request, user)
-                    messages.success(request, f"欢迎入谷，{user.username}！")
+                    welcome_hint = (
+                        "去谷林挑一款小游戏试玩、写反馈升级试玩官吧！"
+                        if user.is_player
+                        else "欢迎来谷林种下你的第一棵游戏树！"
+                    )
+                    messages.success(request, f"欢迎入谷，{user.username}（{user.role_label}）！{welcome_hint}")
                     return redirect("home")
     else:
-        form = InviteRegisterForm(initial=initial)
+        form = InviteRegisterForm(initial=initial, open_registration=open_registration)
 
     return render(
         request,
         "core/register.html",
-        {"form": form},
+        {
+            "form": form,
+            "open_registration": open_registration,
+            "turnstile_site_key": turnstile_site_key if turnstile_enabled else "",
+        },
     )
 
 
@@ -912,6 +984,30 @@ def profile(request, username: str):
     active_trees = [t for t in member_trees if t.is_active]
     archived_trees = [t for t in member_trees if t.is_archived]
     max_active_trees = member.max_active_trees
+
+    adopted_feedback_count = member.adopted_feedback_count()
+    watered_trees_count = member.watered_trees_count()
+    adopted_notes = []
+    recent_watered_trees = []
+    if member.is_player:
+        adopted_notes = list(
+            TreeNote.objects.filter(author=member, is_folded=False, is_adopted=True)
+            .exclude(tree__owner=member)
+            .select_related("tree", "tree__owner")
+            .order_by("-adopted_at", "-created_at")[:8]
+        )
+        seen_tids = set()
+        for row in (
+            TreeWater.objects.filter(user=member)
+            .select_related("tree", "tree__owner")
+            .order_by("-created_at")[:30]
+        ):
+            if row.tree_id not in seen_tids:
+                seen_tids.add(row.tree_id)
+                recent_watered_trees.append(row.tree)
+                if len(recent_watered_trees) >= 6:
+                    break
+
     return render(
         request,
         "core/profile.html",
@@ -921,11 +1017,16 @@ def profile(request, username: str):
             "comments_count": comments_count,
             "total_thanks": total_thanks,
             "given_thanks": given_thanks,
+            "total_received_waters": member.total_received_waters(),
             "active_tree": active_trees[0] if active_trees else None,
             "active_trees": active_trees,
             "archived_trees": archived_trees,
             "max_active_trees": max_active_trees,
             "can_plant_more_trees": len(active_trees) < max_active_trees,
+            "adopted_feedback_count": adopted_feedback_count,
+            "watered_trees_count": watered_trees_count,
+            "adopted_notes": adopted_notes,
+            "recent_watered_trees": recent_watered_trees,
         },
     )
 
@@ -1136,6 +1237,11 @@ def invites(request):
             "settled_days_int": int(request.user.settled_days),
             "unique_thankers": request.user.unique_thankers_count(),
             "total_thanks": request.user.total_received_thanks(),
+            "unique_supporters": request.user.unique_supporters_count(),
+            "total_support": request.user.total_received_support(),
+            "adopted_feedback_count": request.user.adopted_feedback_count(),
+            "player_l2_adopted": getattr(settings, "PLAYER_L2_ADOPTED_FEEDBACK", 5),
+            "player_l3_adopted": getattr(settings, "PLAYER_L3_ADOPTED_FEEDBACK", 15),
             "has_violation": request.user.has_moderation_violation(),
             "l2_days": getattr(settings, "L2_SETTLED_DAYS", 10),
             "l2_thankers": getattr(settings, "L2_UNIQUE_THANKERS", 5),
@@ -1188,6 +1294,7 @@ def notifications(request):
     prev_read_at = request.user.notifications_read_at
     comment_items = list(request.user.reply_notifications_queryset()[:120])
     tree_note_items = list(request.user.tree_note_notifications_queryset()[:120])
+    adopted_items = list(request.user.adopted_feedback_notifications_queryset()[:120])
 
     merged = []
     for c in comment_items:
@@ -1207,6 +1314,15 @@ def notifications(request):
                 "created_at": n.created_at,
                 "is_unread": prev_read_at is None or n.created_at > prev_read_at,
                 "tree_note": n,
+            }
+        )
+    for a in adopted_items:
+        merged.append(
+            {
+                "kind": "adopted_note",
+                "created_at": a.adopted_at or a.created_at,
+                "is_unread": prev_read_at is None or (a.adopted_at or a.created_at) > prev_read_at,
+                "tree_note": a,
             }
         )
     merged.sort(key=lambda item: item["created_at"], reverse=True)
@@ -1398,15 +1514,41 @@ def _tree_note_rate_limit_error(user) -> str | None:
 
 
 def forest(request):
-    """谷林 (/forest/)：每位谷民正在种的项目树与归档枯木林。"""
+    """谷林 (/forest/)：按益智类型、浏览器直玩与生命阶段浏览所有益智游戏树。"""
     hide_threshold = getattr(settings, "FLAG_HIDE_THRESHOLD", 3)
     stage_filter = request.GET.get("stage", "all").strip()
     valid_stages = set(TREE_STAGE_MAP.keys())
     if stage_filter not in valid_stages:
         stage_filter = "all"
 
+    genre_filter = request.GET.get("genre", "all").strip()
+    valid_genres = {code for code, _ in ProjectTree.GENRE_CHOICES}
+    if genre_filter not in valid_genres:
+        genre_filter = "all"
+
+    source_filter = request.GET.get("source", "all").strip()
+    valid_sources = {code for code, _ in ProjectTree.SOURCE_CHOICES}
+    if source_filter not in valid_sources:
+        source_filter = "all"
+
+    playable_only = request.GET.get("playable", "").strip() == "1"
+
+    base_qs = ProjectTree.objects.all()
+    if genre_filter != "all":
+        base_qs = base_qs.filter(genre=genre_filter)
+    if source_filter != "all":
+        base_qs = base_qs.filter(source_kind=source_filter)
+    if playable_only:
+        base_qs = base_qs.filter(url_locked=False).filter(
+            Q(play_slug__gt="")
+            | (
+                Q(play_mode__in=[ProjectTree.PLAY_WEB_HOSTED, ProjectTree.PLAY_WEB_EXTERNAL])
+                & Q(url__gt="")
+            )
+        )
+
     raw_counts = dict(
-        ProjectTree.objects.values("stage")
+        base_qs.values("stage")
         .annotate(total=Count("id"))
         .values_list("stage", "total")
     )
@@ -1424,7 +1566,7 @@ def forest(request):
     ]
 
     qs = (
-        ProjectTree.objects.select_related("owner")
+        base_qs.select_related("owner")
         .annotate(
             visible_posts_count=Count(
                 "posts",
@@ -1451,18 +1593,23 @@ def forest(request):
     )
 
     my_active_trees = []
-    my_max_active_trees = 1
+    my_max_active_trees = 0
     if request.user.is_authenticated:
         request.user.try_unlock_invites()
-        my_active_trees = list(
-            ProjectTree.objects.filter(owner=request.user)
-            .exclude(stage=ProjectTree.STAGE_WITHERED)
-            .order_by("-stage_updated_at", "-created_at")
-        )
         my_max_active_trees = request.user.max_active_trees
+        if my_max_active_trees > 0:
+            my_active_trees = list(
+                ProjectTree.objects.filter(owner=request.user)
+                .exclude(stage=ProjectTree.STAGE_WITHERED)
+                .order_by("-stage_updated_at", "-created_at")
+            )
     my_active_tree = my_active_trees[0] if my_active_trees else None
     my_active_trees_count = len(my_active_trees)
-    can_plant_more = request.user.is_authenticated and my_active_trees_count < my_max_active_trees
+    can_plant_more = (
+        request.user.is_authenticated
+        and my_max_active_trees > 0
+        and my_active_trees_count < my_max_active_trees
+    )
 
     return render(
         request,
@@ -1471,6 +1618,11 @@ def forest(request):
             "feed": "forest",
             "page_obj": page_obj,
             "stage_filter": stage_filter,
+            "genre_filter": genre_filter,
+            "source_filter": source_filter,
+            "playable_only": playable_only,
+            "genre_choices": ProjectTree.GENRE_CHOICES,
+            "source_choices": ProjectTree.SOURCE_CHOICES,
             "stage_tabs": stage_tabs,
             "my_active_tree": my_active_tree,
             "my_active_trees": my_active_trees,
@@ -1486,8 +1638,15 @@ def forest(request):
 
 @login_required
 def tree_plant(request):
-    """种下一棵项目树 (/forest/plant/)：L1 最多 1 棵、L2 最多 2 棵、L3/站长最多 3 棵活树，归档一棵补一棵。"""
+    """种下一棵益智游戏树 (/forest/plant/)：仅种树人可种，L1=1 / L2=2 / L3=3 棵活树，归档一棵补一棵。"""
     request.user.try_unlock_invites()
+    if request.user.is_player and not (request.user.is_staff or request.user.is_superuser):
+        messages.info(
+            request,
+            "你当前是「试玩官」身份，专注试玩益智作品、浇水并写反馈升级试玩官；如需发布原创游戏树，可使用另一邮箱注册「种树人」账号。",
+        )
+        return redirect("forest")
+
     max_active_trees = request.user.max_active_trees
     existing_trees = list(
         ProjectTree.objects.filter(owner=request.user)
@@ -1501,7 +1660,7 @@ def tree_plant(request):
             messages.info(
                 request,
                 f"你当前是「{request.user.member_tier_label}」，最多同时种 1 棵活树（正在种「{first_tree.name}」）。"
-                f"满 {first_tree.min_archive_days} 天归档后可补种新树，晋升 L2 布丁耕者可同时种 2 棵、L3 布丁老农可种 3 棵。",
+                f"满 {first_tree.min_archive_days} 天归档后可补种新树，晋升进阶种树人可同时种 2 棵、资深种树人可种 3 棵。",
             )
             return redirect("tree_detail", pk=first_tree.pk)
         messages.info(
@@ -1511,7 +1670,7 @@ def tree_plant(request):
         return redirect("forest")
 
     if request.method == "POST":
-        form = ProjectTreePlantForm(request.POST)
+        form = ProjectTreePlantForm(request.POST, user=request.user)
         if form.is_valid():
             note = form.cleaned_data.get("note", "")
             with transaction.atomic():
@@ -1541,7 +1700,7 @@ def tree_plant(request):
             messages.success(request, f"已在谷林种下「{tree.name}」！发帖时可以关联它来记录成长年轮。")
             return redirect("tree_detail", pk=tree.pk)
     else:
-        form = ProjectTreePlantForm()
+        form = ProjectTreePlantForm(user=request.user)
 
     return render(
         request,
@@ -1653,7 +1812,7 @@ def tree_edit(request, pk: int):
     prev_species_label = tree.get_species_display()
 
     if request.method == "POST":
-        form = ProjectTreeEditForm(request.POST, instance=tree)
+        form = ProjectTreeEditForm(request.POST, instance=tree, user=request.user)
         if form.is_valid():
             with transaction.atomic():
                 updated = form.save()
@@ -1673,10 +1832,10 @@ def tree_edit(request, pk: int):
                     f"「{updated.name}」已从神秘树揭幕为「{updated.get_species_display()}」，并记入成长年轮！",
                 )
             else:
-                messages.success(request, "项目树信息已更新。")
+                messages.success(request, "益智游戏树信息已更新。")
             return redirect("tree_detail", pk=tree.pk)
     else:
-        form = ProjectTreeEditForm(instance=tree)
+        form = ProjectTreeEditForm(instance=tree, user=request.user)
 
     return render(
         request,
@@ -1804,6 +1963,10 @@ def tree_water(request, pk: int):
     if status == "silent":
         return HttpResponseForbidden("新客静默期内暂不能浇水。")
 
+    if status == "ok":
+        tree.owner.try_unlock_invites()
+        request.user.try_unlock_invites()
+
     tree.watered_today = status in ("ok", "already")
     mode = request.POST.get("mode", "detail").strip()
     water_notice = ""
@@ -1869,6 +2032,38 @@ def tree_note_create(request, pk: int):
 
 @login_required
 @require_POST
+def tree_note_adopt(request, pk: int):
+    """树主将一条非本人的试玩反馈采纳为「有效反馈」（计入试玩官升级路线）。"""
+    note = get_object_or_404(TreeNote.objects.select_related("tree", "author"), pk=pk)
+    if note.tree.owner_id != request.user.id:
+        return HttpResponseForbidden("仅该作品树的种树人可以采纳试玩反馈。")
+    if note.author_id == request.user.id:
+        return HttpResponseForbidden("不能采纳自己发布的留言。")
+    if note.is_folded:
+        return HttpResponseForbidden("已折叠的留言不能采纳。")
+
+    now = timezone.now()
+    if note.is_adopted:
+        note.is_adopted = False
+        note.adopted_at = None
+        note.save(update_fields=["is_adopted", "adopted_at"])
+    else:
+        note.is_adopted = True
+        note.adopted_at = now
+        note.save(update_fields=["is_adopted", "adopted_at"])
+        note.author.try_unlock_invites()
+
+    if request.htmx:
+        return render(
+            request,
+            "partials/tree_note_adopt_btn.html",
+            {"note": note, "is_owner": True},
+        )
+    return redirect(f"{note.tree.get_absolute_url()}#note-{note.pk}")
+
+
+@login_required
+@require_POST
 def tree_note_delete(request, pk: int):
     """删除树下留言（仅留言作者或站长可操作）。"""
     note = get_object_or_404(TreeNote, pk=pk)
@@ -1878,6 +2073,70 @@ def tree_note_delete(request, pk: int):
     note.delete()
     messages.info(request, "已删除该条树下留言。")
     return redirect(f"/forest/{tree_pk}/#notes")
+
+
+@require_GET
+def play_game(request, slug: str):
+    """站内直玩游乐场外壳 (/play/<slug>/)：零登录沉浸游玩 + 无剧透提示 + 下一款交叉导流。"""
+    games_root = (Path(settings.BASE_DIR) / "static" / "games").resolve()
+    game_index = (games_root / slug / "index.html").resolve()
+    try:
+        is_safe = game_index.is_relative_to(games_root)
+    except ValueError:
+        is_safe = False
+    if not is_safe or not game_index.is_file():
+        raise Http404("未找到对应的站内益智小游戏")
+
+    tree = (
+        ProjectTree.objects.select_related("owner")
+        .filter(play_slug=slug, url_locked=False)
+        .first()
+    )
+    if tree and tree.is_mystic:
+        tree = None
+
+    next_candidates = (
+        ProjectTree.objects.select_related("owner")
+        .exclude(stage=ProjectTree.STAGE_WITHERED)
+        .filter(url_locked=False)
+        .filter(
+            Q(play_slug__gt="")
+            | (
+                Q(play_mode__in=[ProjectTree.PLAY_WEB_HOSTED, ProjectTree.PLAY_WEB_EXTERNAL])
+                & Q(url__gt="")
+            )
+        )
+        .order_by("-stage_updated_at", "-water_count")
+    )
+    if tree:
+        next_candidates = next_candidates.exclude(pk=tree.pk)
+    else:
+        next_candidates = next_candidates.exclude(play_slug=slug)
+    next_game = next(
+        (t for t in next_candidates[:12] if t.is_web_playable),
+        None,
+    )
+
+    hint_post = None
+    if tree:
+        hint_post = (
+            _base_post_queryset()
+            .filter(tree=tree, kind=Post.KIND_HINT)
+            .order_by("-created_at")
+            .first()
+        )
+
+    return render(
+        request,
+        "core/play_game.html",
+        {
+            "slug": slug,
+            "game_iframe_src": f"{settings.STATIC_URL}games/{slug}/index.html",
+            "tree": tree,
+            "next_game": next_game,
+            "hint_post": hint_post,
+        },
+    )
 
 
 @require_GET

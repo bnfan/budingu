@@ -135,11 +135,13 @@ TREE_WATER_DAILY_LIMIT = int(os.environ.get("TREE_WATER_DAILY_LIMIT", "10"))
 L2_SETTLED_DAYS = int(os.environ.get("L2_SETTLED_DAYS", "10"))
 L2_UNIQUE_THANKERS = int(os.environ.get("L2_UNIQUE_THANKERS", "5"))
 L2_INVITE_CAP = int(os.environ.get("L2_INVITE_CAP", "1"))
+PLAYER_L2_ADOPTED_FEEDBACK = int(os.environ.get("PLAYER_L2_ADOPTED_FEEDBACK", "5"))
 
 L3_SETTLED_DAYS = int(os.environ.get("L3_SETTLED_DAYS", "30"))
 L3_MIN_THANKS = int(os.environ.get("L3_MIN_THANKS", "30"))
 L3_UNIQUE_THANKERS = int(os.environ.get("L3_UNIQUE_THANKERS", "10"))
 L3_INVITE_CAP = int(os.environ.get("L3_INVITE_CAP", "1"))
+PLAYER_L3_ADOPTED_FEEDBACK = int(os.environ.get("PLAYER_L3_ADOPTED_FEEDBACK", "15"))
 
 ACTIVE_MEMBER_SETTLED_DAYS = int(os.environ.get("ACTIVE_MEMBER_SETTLED_DAYS", "7"))
 ACTIVE_MEMBER_MIN_DAYS = int(os.environ.get("ACTIVE_MEMBER_MIN_DAYS", "3"))
@@ -158,6 +160,7 @@ KNOCK_COOLDOWN_DAYS = int(os.environ.get("KNOCK_COOLDOWN_DAYS", "30"))
 KNOCK_EMAIL_COOLDOWN_LIMIT = int(os.environ.get("KNOCK_EMAIL_COOLDOWN_LIMIT", "2"))
 KNOCK_IP_DAILY_LIMIT = int(os.environ.get("KNOCK_IP_DAILY_LIMIT", "2"))
 KNOCK_MIN_SUBMIT_SECONDS = int(os.environ.get("KNOCK_MIN_SUBMIT_SECONDS", "4"))
+OPEN_REGISTRATION = os.environ.get("OPEN_REGISTRATION", "1") == "1"
 KNOCK_OPEN = os.environ.get("KNOCK_OPEN", "1") == "1"
 TRUST_CLOUDFLARE_HEADERS = os.environ.get("TRUST_CLOUDFLARE_HEADERS", "0" if DEBUG else "1") == "1"
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
@@ -185,4 +188,4 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
-    X_FRAME_OPTIONS = "DENY"
+    X_FRAME_OPTIONS = "SAMEORIGIN"

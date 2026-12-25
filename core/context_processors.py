@@ -77,8 +77,9 @@ def site_sidebar(request):
     unread_notifications_count = 0
     user_active_tree = None
     user_active_trees_count = 0
-    user_max_active_trees = 1
+    user_max_active_trees = 0
     user_can_plant_tree = False
+    user_adopted_feedback_count = 0
     if request.user.is_authenticated:
         user_counts = {
             "posts": Post.objects.filter(author=request.user, is_draft=False).count(),
@@ -90,15 +91,18 @@ def site_sidebar(request):
             ).count(),
         }
         unread_notifications_count = request.user.unread_notifications_count()
-        user_active_trees = list(
-            ProjectTree.objects.filter(owner=request.user)
-            .exclude(stage=ProjectTree.STAGE_WITHERED)
-            .order_by("-stage_updated_at", "-created_at")
-        )
-        user_active_tree = user_active_trees[0] if user_active_trees else None
-        user_active_trees_count = len(user_active_trees)
         user_max_active_trees = request.user.max_active_trees
-        user_can_plant_tree = user_active_trees_count < user_max_active_trees
+        if user_max_active_trees > 0:
+            user_active_trees = list(
+                ProjectTree.objects.filter(owner=request.user)
+                .exclude(stage=ProjectTree.STAGE_WITHERED)
+                .order_by("-stage_updated_at", "-created_at")
+            )
+            user_active_tree = user_active_trees[0] if user_active_trees else None
+            user_active_trees_count = len(user_active_trees)
+            user_can_plant_tree = user_active_trees_count < user_max_active_trees
+        if request.user.is_player:
+            user_adopted_feedback_count = request.user.adopted_feedback_count()
 
     season, logo_path, season_label = resolve_maple_season(request)
 
@@ -112,6 +116,8 @@ def site_sidebar(request):
         "sidebar_user_active_trees_count": user_active_trees_count,
         "sidebar_user_max_active_trees": user_max_active_trees,
         "sidebar_user_can_plant_tree": user_can_plant_tree,
+        "sidebar_player_adopted_count": user_adopted_feedback_count,
+        "open_registration": getattr(settings, "OPEN_REGISTRATION", True),
         "unread_notifications_count": unread_notifications_count,
         "search_query": request.GET.get("q", "").strip(),
         "maple_season": season,

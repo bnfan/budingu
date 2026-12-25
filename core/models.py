@@ -75,6 +75,20 @@ def email_is_registered(email: str) -> bool:
 
 
 class User(AbstractUser):
+    ROLE_CREATOR = "creator"
+    ROLE_PLAYER = "player"
+    ROLE_CHOICES = [
+        (ROLE_CREATOR, "种树人"),
+        (ROLE_PLAYER, "试玩官"),
+    ]
+
+    role = models.CharField(
+        max_length=16,
+        choices=ROLE_CHOICES,
+        default=ROLE_CREATOR,
+        db_index=True,
+        verbose_name="社区身份",
+    )
     invited_by = models.ForeignKey(
         "self",
         null=True,
@@ -84,7 +98,7 @@ class User(AbstractUser):
         verbose_name="邀请人",
     )
     invite_quota = models.PositiveIntegerField(default=0, verbose_name="剩余邀请额度")
-    invite_unlocked = models.BooleanField(default=False, verbose_name="已晋升 L2 布丁耕者")
+    invite_unlocked = models.BooleanField(default=False, verbose_name="已晋升 L2")
     invite_rewarded_inviter = models.BooleanField(default=False, verbose_name="已触发伯乐返码")
     invite_frozen_until = models.DateTimeField(null=True, blank=True, verbose_name="发码冻结截止")
     last_invite_refill_at = models.DateTimeField(null=True, blank=True, verbose_name="上次保底补码时间")
@@ -145,6 +159,18 @@ class User(AbstractUser):
         return f"{host}{path}" if host else self.website_url
 
     @property
+    def is_creator(self) -> bool:
+        return self.role == self.ROLE_CREATOR
+
+    @property
+    def is_player(self) -> bool:
+        return self.role == self.ROLE_PLAYER
+
+    @property
+    def role_label(self) -> str:
+        return "试玩官" if self.is_player else "种树人"
+
+    @property
     def staff_role_label(self) -> str:
         if not self.is_active:
             return ""
@@ -155,21 +181,42 @@ class User(AbstractUser):
         return ""
 
     @property
+    def tier_level(self) -> int:
+        """Numeric trust ladder level (0=silent, 1=L1, 2=L2, 3=L3)."""
+        if not self.is_active:
+            return 0
+        if self.is_in_silent_period:
+            return 0
+        if self.is_l3_cultivator():
+            return 3
+        if self.is_staff or self.is_superuser:
+            return 2 if self.is_l2_qualified() else 1
+        if self.invite_unlocked and not self.invite_revoked and not self.is_invite_frozen:
+            return 2
+        return 1
+
+    @property
     def member_tier_label(self) -> str:
-        """Contribution-based membership tier (applies equally to staff/founder and regular members)."""
+        """Role-specific contribution tier:
+        - Creator (种树人): 见习种树人 (L1) -> 进阶种树人 (L2) -> 资深种树人 (L3)
+        - Player (试玩官): 见习试玩官 (L1) -> 资深试玩官 (L2) -> 首席试玩官 (L3)
+        """
         if not self.is_active:
             return "已封禁"
         if self.is_in_silent_period:
-            return "布丁新客"
-        if self.is_l3_cultivator():
-            return "布丁老农"
-        if self.is_staff or self.is_superuser:
-            if self.is_l2_qualified():
-                return "布丁耕者"
-            return "布丁小农"
-        if self.invite_unlocked and not self.invite_revoked and not self.is_invite_frozen:
-            return "布丁耕者"
-        return "布丁小农"
+            return "见习新客"
+        lvl = self.tier_level
+        if self.is_player:
+            if lvl >= 3:
+                return "首席试玩官"
+            if lvl == 2:
+                return "资深试玩官"
+            return "见习试玩官"
+        if lvl >= 3:
+            return "资深种树人"
+        if lvl == 2:
+            return "进阶种树人"
+        return "见习种树人"
 
     @property
     def member_type_label(self) -> str:
@@ -295,6 +342,63 @@ class User(AbstractUser):
         )
         return post_given + comment_given
 
+    def adopted_feedback_count(self) -> int:
+        """Number of non-self TreeNotes authored by this user and adopted by tree owners."""
+        return (
+            TreeNote.objects.filter(author_id=self.pk, is_folded=False, is_adopted=True)
+            .exclude(tree__owner_id=self.pk)
+            .count()
+        )
+
+    def watered_trees_count(self) -> int:
+        """Distinct trees watered by this user."""
+        return TreeWater.objects.filter(user_id=self.pk).values("tree_id").distinct().count()
+
+    def unique_waterers_count(self) -> int:
+        """Distinct non-self members who watered this user's trees."""
+        return (
+            TreeWater.objects.filter(tree__owner_id=self.pk)
+            .exclude(user_id=self.pk)
+            .values("user_id")
+            .distinct()
+            .count()
+        )
+
+    def total_received_waters(self) -> int:
+        """Cumulative non-self waters received across all of this user's trees."""
+        return TreeWater.objects.filter(tree__owner_id=self.pk).exclude(user_id=self.pk).count()
+
+    def unique_supporters_count(self) -> int:
+        """Distinct non-self supporters across 热茶 and tree watering (Creator progression)."""
+        post_thankers = set(
+            Reaction.objects.filter(
+                post__author_id=self.pk,
+                post__is_draft=False,
+                kind=Reaction.KIND_THANK,
+            )
+            .exclude(user_id=self.pk)
+            .values_list("user_id", flat=True)
+        )
+        comment_thankers = set(
+            CommentThank.objects.filter(
+                comment__author_id=self.pk,
+                comment__is_folded=False,
+                comment__post__is_draft=False,
+            )
+            .exclude(user_id=self.pk)
+            .values_list("user_id", flat=True)
+        )
+        waterers = set(
+            TreeWater.objects.filter(tree__owner_id=self.pk)
+            .exclude(user_id=self.pk)
+            .values_list("user_id", flat=True)
+        )
+        return len(post_thankers | comment_thankers | waterers)
+
+    def total_received_support(self) -> int:
+        """Cumulative non-self 热茶 + tree waters received (Creator progression)."""
+        return self.total_received_thanks() + self.total_received_waters()
+
     def active_interaction_days(self) -> int:
         """Count of distinct local calendar days with positive site interactions."""
         timestamps = []
@@ -313,6 +417,12 @@ class User(AbstractUser):
         )
         timestamps.extend(
             Comment.objects.filter(author_id=self.pk, is_folded=False).values_list("created_at", flat=True)
+        )
+        timestamps.extend(
+            TreeWater.objects.filter(user_id=self.pk).values_list("created_at", flat=True)
+        )
+        timestamps.extend(
+            TreeNote.objects.filter(author_id=self.pk, is_folded=False).values_list("created_at", flat=True)
         )
         return len({timezone.localtime(ts).date() for ts in timestamps if ts is not None})
 
@@ -360,21 +470,35 @@ class User(AbstractUser):
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
         min_days = getattr(settings, "L2_SETTLED_DAYS", 10)
+        if self.settled_days < min_days:
+            return False
         min_thankers = getattr(settings, "L2_UNIQUE_THANKERS", 5)
-        return self.settled_days >= min_days and self.unique_thankers_count() >= min_thankers
+        if self.is_player:
+            min_adopted = getattr(settings, "PLAYER_L2_ADOPTED_FEEDBACK", 5)
+            return self.adopted_feedback_count() >= min_adopted or self.unique_thankers_count() >= min_thankers
+        return self.unique_supporters_count() >= min_thankers
 
     def is_l3_cultivator(self) -> bool:
-        """L3 布丁老农: 30d settled + >=30 thanks from >=10 unique thankers + no moderation violations."""
+        """Dual-track L3 qualification (30d settled + clean record):
+        - Creator (资深种树人): >=30 thanks/waters from >=10 unique supporters
+        - Player (首席试玩官): >=15 adopted feedbacks OR (>=30 thanks from >=10 unique thankers)
+        """
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
         min_days = getattr(settings, "L3_SETTLED_DAYS", 30)
+        if self.settled_days < min_days or self.has_moderation_violation():
+            return False
         min_thanks = getattr(settings, "L3_MIN_THANKS", 30)
         min_thankers = getattr(settings, "L3_UNIQUE_THANKERS", 10)
+        if self.is_player:
+            min_adopted = getattr(settings, "PLAYER_L3_ADOPTED_FEEDBACK", 15)
+            return self.adopted_feedback_count() >= min_adopted or (
+                self.total_received_thanks() >= min_thanks
+                and self.unique_thankers_count() >= min_thankers
+            )
         return (
-            self.settled_days >= min_days
-            and self.total_received_thanks() >= min_thanks
-            and self.unique_thankers_count() >= min_thankers
-            and not self.has_moderation_violation()
+            self.total_received_support() >= min_thanks
+            and self.unique_supporters_count() >= min_thankers
         )
 
     def has_recent_activity(self, days: int = 30) -> bool:
@@ -390,6 +514,8 @@ class User(AbstractUser):
             .exists()
             or Post.objects.filter(author_id=self.pk, is_draft=False, created_at__gte=since).exists()
             or Comment.objects.filter(author_id=self.pk, is_folded=False, created_at__gte=since).exists()
+            or TreeWater.objects.filter(user_id=self.pk, created_at__gte=since).exists()
+            or TreeNote.objects.filter(author_id=self.pk, is_folded=False, created_at__gte=since).exists()
         )
 
     def try_fallback_refill_invite(self) -> bool:
@@ -472,8 +598,10 @@ class User(AbstractUser):
 
     @property
     def max_active_trees(self) -> int:
-        """Tiered active project-tree quota in 谷林: L1=1, L2=2, L3/staff=3 (global max 3)."""
+        """Tiered active game-tree quota for Creators (种树人): L1=1, L2=2, L3/staff=3. Players (试玩官) = 0."""
         if not self.is_active:
+            return 0
+        if self.is_player and not (self.is_staff or self.is_superuser):
             return 0
         if self.is_staff or self.is_superuser or self.is_l3_cultivator():
             return 3
@@ -621,13 +749,29 @@ class User(AbstractUser):
             .order_by("-created_at")
         )
 
+    def adopted_feedback_notifications_queryset(self):
+        """Feedback notes by this user that were adopted by a tree owner."""
+        return (
+            TreeNote.objects.filter(
+                is_folded=False,
+                author_id=self.pk,
+                is_adopted=True,
+                adopted_at__isnull=False,
+            )
+            .exclude(tree__owner_id=self.pk)
+            .select_related("tree", "tree__owner")
+            .order_by("-adopted_at")
+        )
+
     def unread_notifications_count(self) -> int:
         reply_qs = self.reply_notifications_queryset()
         tree_qs = self.tree_note_notifications_queryset()
+        adopted_qs = self.adopted_feedback_notifications_queryset()
         if self.notifications_read_at:
             reply_qs = reply_qs.filter(created_at__gt=self.notifications_read_at)
             tree_qs = tree_qs.filter(created_at__gt=self.notifications_read_at)
-        return reply_qs.count() + tree_qs.count()
+            adopted_qs = adopted_qs.filter(adopted_at__gt=self.notifications_read_at)
+        return reply_qs.count() + tree_qs.count() + adopted_qs.count()
 
 
 class InviteCode(models.Model):
@@ -773,19 +917,99 @@ class ProjectTree(models.Model):
     STAGE_CHOICES = TREE_STAGE_CHOICES
     SPECIES_CHOICES = TREE_SPECIES_CHOICES
 
+    GENRE_LOGIC = "logic"
+    GENRE_SPATIAL = "spatial"
+    GENRE_RULE = "rule"
+    GENRE_DEDUCTION = "deduction"
+    GENRE_WORD = "word"
+    GENRE_MATH = "math"
+    GENRE_CASUAL = "casual"
+    GENRE_CHOICES = [
+        (GENRE_LOGIC, "逻辑推演"),
+        (GENRE_SPATIAL, "空间推箱"),
+        (GENRE_RULE, "规则探索"),
+        (GENRE_DEDUCTION, "推理侦探"),
+        (GENRE_WORD, "文字密码"),
+        (GENRE_MATH, "数学几何"),
+        (GENRE_CASUAL, "轻量脑洞"),
+    ]
+
+    PLAY_WEB_HOSTED = "web_hosted"
+    PLAY_WEB_EXTERNAL = "web_external"
+    PLAY_DESKTOP = "desktop"
+    PLAY_MOBILE = "mobile"
+    PLAY_CONCEPT = "concept"
+    PLAY_MODE_CHOICES = [
+        (PLAY_WEB_HOSTED, "站内直玩"),
+        (PLAY_WEB_EXTERNAL, "浏览器直玩"),
+        (PLAY_DESKTOP, "桌面 / 主机"),
+        (PLAY_MOBILE, "移动端"),
+        (PLAY_CONCEPT, "开发中原型"),
+    ]
+
+    DIFFICULTY_EASY = "easy"
+    DIFFICULTY_MEDIUM = "medium"
+    DIFFICULTY_HARD = "hard"
+    DIFFICULTY_CHOICES = [
+        (DIFFICULTY_EASY, "轻松"),
+        (DIFFICULTY_MEDIUM, "烧脑"),
+        (DIFFICULTY_HARD, "硬核"),
+    ]
+
+    SOURCE_ORIGINAL = "original"
+    SOURCE_CURATED = "curated"
+    SOURCE_CHOICES = [
+        (SOURCE_ORIGINAL, "谷民原创"),
+        (SOURCE_CURATED, "精选收录"),
+    ]
+
     owner = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         related_name="project_trees",
-        verbose_name="树主",
+        verbose_name="种树人",
     )
-    name = models.CharField(max_length=20, verbose_name="项目名称")
-    tagline = models.CharField(max_length=60, verbose_name="一句话简介")
-    url = models.URLField(blank=True, verbose_name="项目 / 仓库链接")
+    name = models.CharField(max_length=20, verbose_name="游戏 / 项目名称")
+    tagline = models.CharField(max_length=60, verbose_name="一句话玩法简介")
+    url = models.URLField(blank=True, verbose_name="试玩 / 项目链接")
     url_locked = models.BooleanField(
         default=False,
-        verbose_name="对外隐藏项目链接（加锁）",
+        verbose_name="对外隐藏试玩链接（加锁）",
         help_text="勾选后除树主本人外，其他人只能看到「链接已保密」锁标，看不到真实地址。",
+    )
+    genre = models.CharField(
+        max_length=16,
+        choices=GENRE_CHOICES,
+        default=GENRE_LOGIC,
+        db_index=True,
+        verbose_name="益智类型",
+    )
+    play_mode = models.CharField(
+        max_length=16,
+        choices=PLAY_MODE_CHOICES,
+        default=PLAY_WEB_EXTERNAL,
+        db_index=True,
+        verbose_name="游玩方式",
+    )
+    play_slug = models.SlugField(
+        max_length=40,
+        blank=True,
+        default="",
+        verbose_name="站内直玩标识（slug）",
+        help_text="填写后将直通 /play/<slug>/ 站内游乐场（对应 static/games/<slug>/index.html）。",
+    )
+    difficulty = models.CharField(
+        max_length=16,
+        choices=DIFFICULTY_CHOICES,
+        default=DIFFICULTY_MEDIUM,
+        verbose_name="烧脑程度",
+    )
+    source_kind = models.CharField(
+        max_length=16,
+        choices=SOURCE_CHOICES,
+        default=SOURCE_ORIGINAL,
+        db_index=True,
+        verbose_name="来源类型",
     )
     species = models.CharField(
         max_length=16,
@@ -903,6 +1127,32 @@ class ProjectTree(models.Model):
         return f"已生长第 {days + 1} 天"
 
     @property
+    def is_curated(self) -> bool:
+        return self.source_kind == self.SOURCE_CURATED
+
+    @property
+    def is_web_playable(self) -> bool:
+        if self.url_locked or self.is_mystic:
+            return False
+        if self.play_slug:
+            return True
+        return self.play_mode in (self.PLAY_WEB_HOSTED, self.PLAY_WEB_EXTERNAL) and bool(self.url)
+
+    @property
+    def public_play_href(self) -> str:
+        if self.url_locked or self.is_mystic:
+            return ""
+        if self.play_slug:
+            return reverse("play_game", args=[self.play_slug])
+        if self.url and self.play_mode != self.PLAY_CONCEPT:
+            return self.url
+        return ""
+
+    @property
+    def play_opens_new_tab(self) -> bool:
+        return not bool(self.play_slug)
+
+    @property
     def stage_index(self) -> int:
         order = [item["id"] for item in TREE_STAGES]
         try:
@@ -910,17 +1160,14 @@ class ProjectTree(models.Model):
         except ValueError:
             return 0
 
-    def save(self, *args, **kwargs):
-        if is_mystic_species(self.species):
-            self.url_locked = True
-        super().save(*args, **kwargs)
-
     def clean(self):
         super().clean()
         if not (self.name or "").strip():
-            raise ValidationError({"name": "请填写项目名称。"})
+            raise ValidationError({"name": "请填写作品名称。"})
         if not (self.tagline or "").strip():
-            raise ValidationError({"tagline": "请用一句话介绍你的项目。"})
+            raise ValidationError({"tagline": "请用一句话介绍玩法亮点。"})
+        if self.owner_id and self.owner.is_player and not (self.owner.is_staff or self.owner.is_superuser):
+            raise ValidationError("试玩官账号不能在谷林种树，如需发布原创作品请使用种树人账号。")
         if self.owner_id and self.stage != self.STAGE_WITHERED:
             was_already_active = False
             if self.pk:
@@ -957,19 +1204,16 @@ class ProjectTree(models.Model):
                         )
                     }
                 )
-        if self.owner_id and self.stage != self.STAGE_WITHERED:
-            conflict = ProjectTree.objects.filter(owner_id=self.owner_id).exclude(
-                stage=self.STAGE_WITHERED
-            )
-            if self.pk:
-                conflict = conflict.exclude(pk=self.pk)
-            if conflict.exists():
-                raise ValidationError("你当前已经有一棵正在生长的树，归档为枯木后才能种下新树。")
 
     def save(self, *args, **kwargs):
         self.name = (self.name or "").strip()
         self.tagline = (self.tagline or "").strip()
         self.epitaph = (self.epitaph or "").strip()
+        self.play_slug = (self.play_slug or "").strip()
+        if is_mystic_species(self.species):
+            self.url_locked = True
+        if self.play_slug and not self.url_locked and self.play_mode == self.PLAY_WEB_EXTERNAL:
+            self.play_mode = self.PLAY_WEB_HOSTED
         if self.stage == self.STAGE_WITHERED:
             if self.archived_at is None:
                 self.archived_at = timezone.now()
@@ -1091,7 +1335,13 @@ class TreeNote(models.Model):
         related_name="tree_notes",
         verbose_name="留言谷民",
     )
-    body_md = models.TextField(max_length=300, verbose_name="树下留言 (Markdown)")
+    body_md = models.TextField(max_length=300, verbose_name="试玩反馈 / 树下留言 (Markdown)")
+    is_adopted = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name="树主已采纳为有效反馈",
+    )
+    adopted_at = models.DateTimeField(null=True, blank=True, verbose_name="采纳时间")
     is_folded = models.BooleanField(default=False, db_index=True, verbose_name="已折叠")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="留言时间")
 
@@ -1109,6 +1359,19 @@ class TreeNote(models.Model):
 
 
 class Post(models.Model):
+    KIND_DISCUSS = "discuss"
+    KIND_PLAYTEST = "playtest"
+    KIND_HINT = "hint"
+    KIND_DESIGN = "design"
+    KIND_REVIEW = "review"
+    KIND_CHOICES = [
+        (KIND_DISCUSS, "综合讨论"),
+        (KIND_PLAYTEST, "求试玩"),
+        (KIND_HINT, "无剧透提示"),
+        (KIND_DESIGN, "设计拆解"),
+        (KIND_REVIEW, "评测安利"),
+    ]
+
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -1121,7 +1384,14 @@ class Post(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="posts",
-        verbose_name="关联谷林项目树",
+        verbose_name="关联益智游戏树",
+    )
+    kind = models.CharField(
+        max_length=16,
+        choices=KIND_CHOICES,
+        default=KIND_DISCUSS,
+        db_index=True,
+        verbose_name="帖子类型",
     )
     title = models.CharField(max_length=160, verbose_name="标题")
     url = models.URLField(blank=True, verbose_name="作品 / 参考链接")

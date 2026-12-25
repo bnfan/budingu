@@ -519,7 +519,7 @@ class CoreModelAndFlowTests(TestCase):
             },
         )
         self.assertEqual(bad_chars_reg.status_code, 200)
-        self.assertContains(bad_chars_reg, "3–20 位英文字母")
+        self.assertContains(bad_chars_reg, "3–15 位英文字母")
 
         case_dup_reg = self.client.post(
             reverse("register"),
@@ -555,7 +555,7 @@ class CoreModelAndFlowTests(TestCase):
         long_prof = self.client.post(reverse("profile_edit"), {"working_on": "折" * 31})
         self.assertContains(long_prof, "30 个字以内")
         self.assertEqual(charlie.invited_by_id, self.alice.pk)
-        self.assertEqual(charlie.member_type_label, "布丁小农")
+        self.assertEqual(charlie.member_type_label, "见习种树人")
         fresh_invite.refresh_from_db()
         self.assertFalse(fresh_invite.is_valid)
         self.assertEqual(fresh_invite.used_by_id, charlie.pk)
@@ -623,7 +623,7 @@ class CoreModelAndFlowTests(TestCase):
             reverse("register"),
             {
                 "invite_code": knock_invite.code,
-                "username": "knocker_dev",
+                "username": "knockerdev",
                 "email": "knocker_dev@example.com",
                 "password1": "VeryStrongPass!2026",
                 "password2": "VeryStrongPass!2026",
@@ -635,19 +635,19 @@ class CoreModelAndFlowTests(TestCase):
         self.client.logout()
         used_prefill = self.client.get(f"{reverse('register')}?code={knock_invite.code}")
         self.assertNotContains(used_prefill, pending_knock.email)
-        self.client.force_login(User.objects.get(username="knocker_dev"))
-        knocker = User.objects.get(username="knocker_dev")
+        self.client.force_login(User.objects.get(username="knockerdev"))
+        knocker = User.objects.get(username="knockerdev")
         self.assertEqual(knocker.invited_by_id, self.staff.pk)
         self.staff.refresh_from_db()
         self.assertEqual(self.staff.invite_quota, staff_quota_before - 1)
         knocker_prof = self.client.get(reverse("profile", args=[knocker.username]))
-        self.assertContains(knocker_prof, "邀请人")
+        self.assertContains(knocker_prof, "推荐人")
         self.assertContains(knocker_prof, self.staff.username)
         self.assertNotContains(knocker_prof, "入谷方式")
         tree_resp = self.client.get(reverse("invite_tree"))
-        self.assertContains(tree_resp, "knocker_dev")
+        self.assertContains(tree_resp, "knockerdev")
         root_usernames = [node["user"].username for node in tree_resp.context["tree_roots"]]
-        self.assertNotIn("knocker_dev", root_usernames)
+        self.assertNotIn("knockerdev", root_usernames)
 
     def test_fetch_radar_seed_demo_is_idempotent(self):
         call_command("fetch_radar", seed_demo=True)
@@ -704,13 +704,13 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(resp, "首页排序算法")
         self.assertContains(resp, "(热茶数 + 1) ÷ (发布小时数 + 2)")
         self.assertContains(resp, "种一棵树最好的机会是十年前，其次是现在。")
-        self.assertContains(resp, "谢谢你看到这里。欢迎来到布丁谷，一起交流种树心得。")
+        self.assertContains(resp, "双身份与独立升级路线")
         self.assertContains(resp, "冷启动期暂不设静默期")
-        self.assertNotContains(resp, "L0 布丁新客")
+        self.assertNotContains(resp, "L0 见习新客")
 
         with override_settings(NEW_MEMBER_SILENT_HOURS=24):
             resp_silent = self.client.get(reverse("about"))
-            self.assertContains(resp_silent, "L0 布丁新客")
+            self.assertContains(resp_silent, "L0 见习新客")
 
     def test_invite_tree_and_member_numbers(self):
         resp = self.client.get(reverse("invite_tree"))
@@ -723,10 +723,10 @@ class CoreModelAndFlowTests(TestCase):
 
         profile_resp = self.client.get(reverse("profile", args=[self.staff.username]))
         self.assertEqual(profile_resp.status_code, 200)
-        self.assertContains(profile_resp, "会员类型")
+        self.assertContains(profile_resp, "当前等级")
         self.assertContains(profile_resp, "站长")
-        self.assertContains(profile_resp, "布丁小农")
-        self.assertEqual(self.staff.member_type_label, "站长 · 布丁小农")
+        self.assertContains(profile_resp, "见习种树人")
+        self.assertEqual(self.staff.member_type_label, "站长 · 见习种树人")
         self.assertContains(profile_resp, "入谷时间")
         self.assertContains(profile_resp, "热茶往来")
         self.assertContains(profile_resp, "收到")
@@ -759,7 +759,7 @@ class CoreModelAndFlowTests(TestCase):
 
         # Newbie (L0 新客) cannot thank posts or comments (403), but CAN bookmark (200)
         self.client.force_login(newbie)
-        self.assertEqual(newbie.member_type_label, "布丁新客")
+        self.assertEqual(newbie.member_type_label, "见习新客")
         self.assertEqual(
             self.client.post(
                 reverse("toggle_reaction", args=[post.pk, Reaction.KIND_THANK]),
@@ -895,7 +895,7 @@ class CoreModelAndFlowTests(TestCase):
             used_by=self.bob,
             used_at=timezone.now() - timedelta(days=5),
         )
-        self.assertEqual(self.bob.member_type_label, "布丁小农")
+        self.assertEqual(self.bob.member_type_label, "见习种树人")
         self.assertEqual(self.bob.invite_quota, 0)
         self.assertFalse(self.bob.invite_unlocked)
 
@@ -936,14 +936,14 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(c_resp, "teacup-lit.svg")
         self.bob.refresh_from_db()
         self.assertFalse(self.bob.invite_unlocked)
-        self.assertEqual(self.bob.member_type_label, "布丁小农")
+        self.assertEqual(self.bob.member_type_label, "见习种树人")
 
-        # 5th distinct thanker -> unlocks L2 布丁耕者 (quota=1); inviter refill requires 活跃谷民
+        # 5th distinct thanker -> unlocks L2 进阶种树人 (quota=1); inviter refill requires 活跃谷民
         Reaction.toggle(thankers[4], p_bob, Reaction.KIND_THANK)
         self.bob.refresh_from_db()
         self.alice.refresh_from_db()
         self.assertTrue(self.bob.invite_unlocked)
-        self.assertEqual(self.bob.member_type_label, "布丁耕者")
+        self.assertEqual(self.bob.member_type_label, "进阶种树人")
         self.assertEqual(self.bob.invite_quota, 1)
         self.assertFalse(self.bob.invite_rewarded_inviter)
         self.assertEqual(self.alice.invite_quota, 0)
@@ -993,7 +993,7 @@ class CoreModelAndFlowTests(TestCase):
             if u.pk != self.alice.pk:
                 Reaction.toggle(u, alice_posts[0], Reaction.KIND_THANK)
         self.alice.refresh_from_db()
-        self.assertEqual(self.alice.member_type_label, "布丁老农")
+        self.assertEqual(self.alice.member_type_label, "资深种树人")
         self.assertTrue(self.alice.is_l3_cultivator())
         self.assertEqual(self.alice.invite_cap, 1)
         self.assertTrue(self.alice.can_flag_posts)
@@ -1013,7 +1013,7 @@ class CoreModelAndFlowTests(TestCase):
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.showcase_name, "BudCLI")
         prof_resp = self.client.get(reverse("profile", args=[self.alice.username]))
-        self.assertContains(prof_resp, "我的作品")
+        self.assertContains(prof_resp, "代表作品")
         self.assertContains(prof_resp, "BudCLI")
         self.assertContains(prof_resp, "极简本地 AI 命令行工具")
 
@@ -1895,9 +1895,10 @@ class CoreModelAndFlowTests(TestCase):
             self.client.get(reverse("tree_icon_svg", args=["maple", "unknown"])).status_code, 404
         )
 
-        # Nav places 谷林 to the right of 沙盒
+        # Nav places 谷林 right after 首页, before 沙盒
         nav_html = self.client.get(reverse("home")).content.decode("utf-8")
-        self.assertLess(nav_html.index(">沙盒<"), nav_html.index(">谷林<"))
+        self.assertLess(nav_html.index(">首页<"), nav_html.index(">谷林<"))
+        self.assertLess(nav_html.index(">谷林<"), nav_html.index(">沙盒<"))
 
         today = timezone.localdate()
 
@@ -2022,7 +2023,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(detail_resp, "成树 · 上线")
         self.assertContains(detail_resp, "解锁")
         profile_resp = self.client.get(reverse("profile", args=[self.alice.username]))
-        self.assertContains(profile_resp, "谷林项目树")
+        self.assertContains(profile_resp, "益智游戏树")
         self.assertContains(profile_resp, "BudNote")
 
         # 6. Archive blocked when started_on is < 7 days ago
@@ -2516,8 +2517,8 @@ class CoreModelAndFlowTests(TestCase):
                 },
             )
 
-        # 1. L1 布丁小农 (bob): max 1 active tree
-        self.assertEqual(self.bob.member_tier_label, "布丁小农")
+        # 1. L1 见习种树人 (bob): max 1 active tree
+        self.assertEqual(self.bob.member_tier_label, "见习种树人")
         self.assertEqual(self.bob.max_active_trees, 1)
         self.client.force_login(self.bob)
         r1 = plant_tree("BobTree1")
@@ -2542,8 +2543,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertRedirects(r2, reverse("tree_detail", args=[bob_t2.pk]))
         self.assertEqual(self.bob.active_trees_count(), 1)
 
-        # 2. L2 布丁耕者 (alice): max 2 active trees
-        self.assertEqual(self.alice.member_tier_label, "布丁耕者")
+        # 2. L2 进阶种树人 (alice): max 2 active trees
+        self.assertEqual(self.alice.member_tier_label, "进阶种树人")
         self.assertEqual(self.alice.max_active_trees, 2)
         self.client.force_login(self.alice)
         plant_tree("AliceTree1")
@@ -2616,5 +2617,340 @@ class CoreModelAndFlowTests(TestCase):
             for v in voters[:10]:
                 Reaction.toggle(v, p, Reaction.KIND_THANK)
         l3_user.refresh_from_db()
-        self.assertEqual(l3_user.member_tier_label, "布丁老农")
+        self.assertEqual(l3_user.member_tier_label, "资深种树人")
         self.assertEqual(l3_user.max_active_trees, 3)
+
+
+class PuzzleCommunityV1Tests(TestCase):
+    def setUp(self):
+        old = timezone.now() - timedelta(days=35)
+        self.creator = User.objects.create_user(
+            username="maker_one",
+            email="maker@example.com",
+            password="strong-password-123",
+            role=User.ROLE_CREATOR,
+            date_joined=old,
+            invite_unlocked=True,
+            invite_quota=1,
+        )
+        self.player = User.objects.create_user(
+            username="tester_one",
+            email="tester@example.com",
+            password="strong-password-123",
+            role=User.ROLE_PLAYER,
+            date_joined=old,
+        )
+
+    def test_markdown_spoiler_syntax_and_xss_safety(self):
+        md = (
+            "第 3 关思路：||把箱子先推到右上角||，然后 ||**反转重力**||。\n\n"
+            "代码里保留原文：`||not_spoiler||`\n\n"
+            "防 XSS：||<script>alert(1)</script>安全提示||"
+        )
+        rendered = render_markdown(md)
+        self.assertIn('class="spoiler"', rendered)
+        self.assertIn(">把箱子先推到右上角</span>", rendered)
+        self.assertIn("<strong>反转重力</strong></span>", rendered)
+        self.assertIn("<code>||not_spoiler||</code>", rendered)
+        self.assertNotIn("<script>", rendered)
+        self.assertIn("安全提示</span>", rendered)
+
+    def test_dual_role_open_and_invite_only_registration(self):
+        # Open registration (default): player can sign up directly without invite code
+        with override_settings(OPEN_REGISTRATION=True, TURNSTILE_SITE_KEY="", TURNSTILE_SECRET_KEY=""):
+            # Underscore, hyphen, and >15 chars are rejected (3-15 letters and digits only)
+            for bad_name in ("new_player", "new-player", "abcdefghijklmnop"):
+                bad_resp = self.client.post(
+                    reverse("register"),
+                    {
+                        "role": User.ROLE_PLAYER,
+                        "username": bad_name,
+                        "email": "newplayer@example.com",
+                        "password1": "StrongPass123!",
+                        "password2": "StrongPass123!",
+                    },
+                )
+                self.assertEqual(bad_resp.status_code, 200)
+                self.assertContains(bad_resp, "仅支持 3–15 位英文字母和数字")
+
+            resp = self.client.post(
+                reverse("register"),
+                {
+                    "role": User.ROLE_PLAYER,
+                    "username": "newplayer99",
+                    "email": "newplayer@example.com",
+                    "password1": "StrongPass123!",
+                    "password2": "StrongPass123!",
+                },
+            )
+            self.assertRedirects(resp, reverse("home"))
+            new_player = User.objects.get(username="newplayer99")
+            self.assertTrue(new_player.is_player)
+            self.assertEqual(new_player.member_tier_label, "见习试玩官")
+            self.assertEqual(new_player.max_active_trees, 0)
+
+            # Even with OPEN_REGISTRATION=True, Creator (种树人) MUST supply a valid invite code
+            self.client.logout()
+            creator_no_code = self.client.post(
+                reverse("register"),
+                {
+                    "role": User.ROLE_CREATOR,
+                    "username": "nocodecreator",
+                    "email": "nocodecreator@example.com",
+                    "password1": "StrongPass123!",
+                    "password2": "StrongPass123!",
+                },
+            )
+            self.assertEqual(creator_no_code.status_code, 200)
+            self.assertContains(creator_no_code, "种树人实行审核邀请制，必须填写邀请码")
+            self.assertFalse(User.objects.filter(username="nocodecreator").exists())
+
+            # Unified entry points to 敲门入谷, which routes players to direct signup & creators to knock form
+            home_anon = self.client.get(reverse("home"))
+            self.assertContains(home_anon, "敲门入谷")
+            knock_page = self.client.get(reverse("knock"))
+            self.assertContains(knock_page, "试玩官（Player）")
+            self.assertContains(knock_page, "种树人（Creator）")
+            self.assertContains(knock_page, "邀请码申请")
+            self.assertContains(knock_page, "已有邀请码，直接注册")
+            self.assertContains(knock_page, f"{reverse('register')}?role=player")
+            self.assertContains(knock_page, f"{reverse('register')}?role=creator")
+
+            # Player can ALSO optionally use a friend's invite code to join the invite tree
+            player_inv = InviteCode.objects.create(created_by=self.creator, note="邀请试玩官老友")
+            player_with_code = self.client.post(
+                reverse("register"),
+                {
+                    "role": User.ROLE_PLAYER,
+                    "invite_code": player_inv.code,
+                    "username": "invitedplayer",
+                    "email": "invitedplayer@example.com",
+                    "password1": "StrongPass123!",
+                    "password2": "StrongPass123!",
+                },
+            )
+            self.assertRedirects(player_with_code, reverse("home"))
+            inv_player = User.objects.get(username="invitedplayer")
+            self.assertTrue(inv_player.is_player)
+            self.assertEqual(inv_player.invited_by_id, self.creator.pk)
+
+        # Invite-only mode: even players cannot register without a code
+        self.client.logout()
+        self.creator.invite_quota = 2
+        self.creator.save(update_fields=["invite_quota"])
+        with override_settings(OPEN_REGISTRATION=False):
+            blocked = self.client.post(
+                reverse("register"),
+                {
+                    "role": User.ROLE_PLAYER,
+                    "username": "nocodeuser",
+                    "email": "nocode@example.com",
+                    "password1": "StrongPass123!",
+                    "password2": "StrongPass123!",
+                },
+            )
+            self.assertEqual(blocked.status_code, 200)
+            self.assertFalse(User.objects.filter(username="nocodeuser").exists())
+
+            # With valid invite code, creator registers and links inviter
+            inv = InviteCode.objects.create(created_by=self.creator, note="邀请新种树人")
+            ok = self.client.post(
+                reverse("register"),
+                {
+                    "role": User.ROLE_CREATOR,
+                    "invite_code": inv.code,
+                    "username": "invitedmaker",
+                    "email": "invitedmaker@example.com",
+                    "password1": "StrongPass123!",
+                    "password2": "StrongPass123!",
+                },
+            )
+            self.assertRedirects(ok, reverse("home"))
+            invited_maker = User.objects.get(username="invitedmaker")
+            self.assertTrue(invited_maker.is_creator)
+            self.assertEqual(invited_maker.invited_by_id, self.creator.pk)
+
+    def test_player_cannot_plant_and_upgrades_via_adopted_feedback(self):
+        from django.core.exceptions import ValidationError
+
+        # Player cannot plant via GET/POST or model clean()
+        self.client.force_login(self.player)
+        self.assertRedirects(self.client.get(reverse("tree_plant")), reverse("forest"))
+        self.assertRedirects(
+            self.client.post(
+                reverse("tree_plant"),
+                {
+                    "name": "PlayerIllegalTree",
+                    "tagline": "试玩官不能种树",
+                    "started_on": timezone.localdate().isoformat(),
+                    "species": "maple",
+                    "stage": ProjectTree.STAGE_SEED,
+                },
+            ),
+            reverse("forest"),
+        )
+        self.assertEqual(ProjectTree.objects.count(), 0)
+        illegal = ProjectTree(owner=self.player, name="Bad", tagline="No", species="maple")
+        with self.assertRaises(ValidationError):
+            illegal.clean()
+
+        # Creator plants a puzzle game tree
+        tree = ProjectTree.objects.create(
+            owner=self.creator,
+            name="折叠迷宫",
+            tagline="每一步翻转相邻格子的极简空间解谜",
+            genre=ProjectTree.GENRE_SPATIAL,
+            play_mode=ProjectTree.PLAY_WEB_EXTERNAL,
+            difficulty=ProjectTree.DIFFICULTY_HARD,
+            url="https://example.com/fold-maze",
+            stage=ProjectTree.STAGE_SAPLING,
+        )
+
+        # Player leaves 5 feedback notes; non-owner cannot adopt
+        notes = [
+            TreeNote.objects.create(
+                tree=tree,
+                author=self.player,
+                body_md=f"第 {i + 1} 关反馈：||出口开关藏在左下角||，提示太弱建议加一点视觉引导。",
+            )
+            for i in range(15)
+        ]
+        self.assertEqual(
+            self.client.post(reverse("tree_note_adopt", args=[notes[0].pk])).status_code,
+            403,
+        )
+
+        # Creator cannot adopt own note
+        own_note = TreeNote.objects.create(tree=tree, author=self.creator, body_md="更新了第 3 关。")
+        self.client.force_login(self.creator)
+        self.assertEqual(
+            self.client.post(reverse("tree_note_adopt", args=[own_note.pk])).status_code,
+            403,
+        )
+
+        # Adopt 5 notes -> player upgrades from L1 见习试玩官 to L2 资深试玩官 (quota=1)
+        self.assertEqual(self.player.member_tier_label, "见习试玩官")
+        for n in notes[:5]:
+            resp = self.client.post(
+                reverse("tree_note_adopt", args=[n.pk]),
+                HTTP_HX_REQUEST="true",
+            )
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, "有效反馈")
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.adopted_feedback_count(), 5)
+        self.assertTrue(self.player.invite_unlocked)
+        self.assertEqual(self.player.member_tier_label, "资深试玩官")
+        self.assertEqual(self.player.max_active_trees, 0)
+
+        # Player receives unread adoption notification and sees archive on profile
+        self.assertGreaterEqual(self.player.unread_notifications_count(), 5)
+        self.client.force_login(self.player)
+        notif_resp = self.client.get(reverse("notifications"))
+        self.assertContains(notif_resp, "采纳了你的试玩反馈")
+        prof_resp = self.client.get(reverse("profile", args=[self.player.username]))
+        self.assertContains(prof_resp, "资深试玩官")
+        self.assertContains(prof_resp, "获采纳有效反馈 5 次")
+        self.assertNotContains(prof_resp, "去谷林种下你的第一棵游戏树")
+
+        # Adopt up to 15 notes -> player upgrades to L3 首席试玩官
+        self.client.force_login(self.creator)
+        for n in notes[5:]:
+            self.client.post(reverse("tree_note_adopt", args=[n.pk]))
+        self.player.refresh_from_db()
+        self.assertTrue(self.player.is_l3_cultivator())
+        self.assertEqual(self.player.member_tier_label, "首席试玩官")
+        self.assertTrue(self.player.can_flag_posts)
+        self.assertTrue(self.player.can_showcase_project)
+        self.assertEqual(self.player.max_active_trees, 0)
+
+    def test_puzzle_filters_home_strip_post_kind_and_play_shell(self):
+        from pathlib import Path
+        import shutil
+        from django.conf import settings
+
+        playable_ext = ProjectTree.objects.create(
+            owner=self.creator,
+            name="光束反射",
+            tagline="3 分钟上手的光学逻辑推演",
+            genre=ProjectTree.GENRE_LOGIC,
+            play_mode=ProjectTree.PLAY_WEB_EXTERNAL,
+            difficulty=ProjectTree.DIFFICULTY_EASY,
+            url="https://example.com/beam",
+            stage=ProjectTree.STAGE_GROWN,
+        )
+        curated_spatial = ProjectTree.objects.create(
+            owner=self.creator,
+            name="星辰推箱",
+            tagline="海外精选免费空间推箱神作",
+            genre=ProjectTree.GENRE_SPATIAL,
+            play_mode=ProjectTree.PLAY_WEB_HOSTED,
+            play_slug="test-puzzle-demo",
+            difficulty=ProjectTree.DIFFICULTY_HARD,
+            source_kind=ProjectTree.SOURCE_CURATED,
+            stage=ProjectTree.STAGE_GROWN,
+        )
+        mystic_secret = ProjectTree.objects.create(
+            owner=self.creator,
+            name="代号零号",
+            tagline="保密开发中的神秘机制",
+            species="starlight",
+            genre=ProjectTree.GENRE_RULE,
+            play_mode=ProjectTree.PLAY_WEB_EXTERNAL,
+            url="https://secret.example.com/hidden",
+            stage=ProjectTree.STAGE_SPROUT,
+        )
+
+        # Home page renders playable strip and excludes mystic tree secret URL
+        home_resp = self.client.get(reverse("home"))
+        self.assertEqual(home_resp.status_code, 200)
+        self.assertContains(home_resp, "浏览器直玩 · 精选益智")
+        self.assertContains(home_resp, "星辰推箱")
+        self.assertContains(home_resp, "光束反射")
+        self.assertNotContains(home_resp, "https://secret.example.com/hidden")
+
+        # Forest filters: playable=1, genre=spatial, source=curated
+        f_playable = self.client.get(f"{reverse('forest')}?playable=1")
+        self.assertContains(f_playable, "光束反射")
+        self.assertContains(f_playable, "星辰推箱")
+        self.assertNotContains(f_playable, "代号零号")
+
+        f_spatial = self.client.get(f"{reverse('forest')}?genre=spatial&source=curated")
+        self.assertContains(f_spatial, "星辰推箱")
+        self.assertNotContains(f_spatial, "光束反射")
+
+        # Post kind badge & filtering
+        hint_post = Post.objects.create(
+            author=self.creator,
+            tree=curated_spatial,
+            kind=Post.KIND_HINT,
+            title="星辰推箱第 7 关无剧透渐进提示",
+            body_md="提示 1：观察右下角；提示 2：||先把蓝色箱子顶到墙边||，其余步骤就能自然解开。",
+        )
+        Post.objects.create(
+            author=self.player,
+            kind=Post.KIND_REVIEW,
+            title="光束反射通关评测",
+            body_md="这是一款非常克制且优雅的光学益智小游戏，前十关教学丝滑，后五关惊喜连连。",
+        )
+        hint_feed = self.client.get(f"{reverse('home')}?kind=hint")
+        self.assertContains(hint_feed, "星辰推箱第 7 关无剧透渐进提示")
+        self.assertNotContains(hint_feed, "光束反射通关评测")
+
+        # /play/<slug>/ shell: 404 when missing, 200 with shell + hint link + next game when present
+        self.assertEqual(self.client.get(reverse("play_game", args=["nonexistent-game"])).status_code, 404)
+
+        game_dir = Path(settings.BASE_DIR) / "static" / "games" / "test-puzzle-demo"
+        try:
+            game_dir.mkdir(parents=True, exist_ok=True)
+            (game_dir / "index.html").write_text("<!doctype html><html><body>demo</body></html>", encoding="utf-8")
+            play_resp = self.client.get(reverse("play_game", args=["test-puzzle-demo"]))
+            self.assertEqual(play_resp.status_code, 200)
+            self.assertContains(play_resp, "星辰推箱")
+            self.assertContains(play_resp, "/static/games/test-puzzle-demo/index.html")
+            self.assertContains(play_resp, reverse("post_detail", args=[hint_post.pk]))
+            self.assertContains(play_resp, "下一款：光束反射")
+        finally:
+            if game_dir.exists():
+                shutil.rmtree(game_dir)
+

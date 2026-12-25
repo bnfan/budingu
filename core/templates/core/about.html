@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}关于布丁谷 · budingu.com{% endblock %}
+{% block title %}关于布丁谷 · 益智 Web 小游戏开发社区{% endblock %}
 
 {% block content %}
 <article class="card card-pad about-article">
@@ -9,7 +9,7 @@
     <img class="brand-logo" src="{% static maple_logo_path %}" alt="布丁谷{{ maple_season_label }}" style="width:36px;height:36px;">
     <div>
       <h1 style="margin:0;font-size:22px;">关于布丁谷</h1>
-      <div class="help" style="margin:2px 0 0;">About · budingu.com</div>
+      <div class="help" style="margin:2px 0 0;">About · budingu.com · 益智 Web 小游戏开发社区</div>
     </div>
   </div>
 
@@ -17,65 +17,64 @@
     <blockquote class="about-tree-quote" style="margin-bottom:16px;">
       <p style="margin:0;"><strong>种一棵树最好的机会是十年前，其次是现在。</strong></p>
     </blockquote>
-    <p>我（本站 ID：<a href="{% url 'profile' 'bud' %}">bud</a>）曾经是一个程序开发者，从互联网 1.0、2.0 一路走到移动互联网，网站、APP、游戏都折腾过。如今 AI 让一个人也能从零做出完整作品，公域却越来越吵——满屏都是流量焦虑、换皮矩阵和成功学，反倒很难找到一个安静的角落，和真正在打磨小作品的人认真聊聊细节。</p>
-    <p>做作品就像种一棵树。给还在认真打磨小工具、小游戏、小网站等个人作品的「数字手艺人」建一个真诚交流的小社区，就是布丁谷（budingu.com）的出发点。“布丁”取自“布衣与白丁”，意思是普通的创作者；域名 budingu 恰好还能拆成 bud-in-gu，bud 是老友的意思。希望住进这个山谷的每个人，都能在这里遇到几个愿意认真试玩你的半成品、给两句真话的老友。</p>
+    <p>布丁谷（budingu.com）是一个纯粹、低噪音的 <strong>益智 Web 小游戏开发与试玩社区</strong>。AI 让一个人几周内就能做出一款机制精巧的 Web 益智小游戏，但独立创作者依然缺懂行的试玩反馈，爱动脑的玩家依然难找无广告、有巧思的烧脑小游戏。</p>
+    <p>做一款益智游戏就像种一棵树——从第一条规则的「播种」、可玩原型的「抽芽」、收集反馈调手感的「树苗」，到上线「成树」、收获口碑「结果」，或是验证后体面归档成「枯木」。“布丁”取自“布衣与白丁”，域名 budingu 也恰好拆成 bud-in-gu（老友在山谷）。希望每个爱设计谜题或爱解谜的人，都能在这里遇到聊得来的老友。</p>
 
-    <h2 style="font-size:17px;margin:24px 0 10px;">内容规则</h2>
-    <p style="margin-bottom:6px;"><strong>受欢迎的内容：</strong></p>
-    <ul style="margin:0 0 14px;padding-left:20px;">
-      <li>自己亲手做的小工具、小游戏、小网站或个人项目（哪怕还在早期）</li>
-      <li>亲身踩过的坑、玩法与设计打磨细节、真实复盘与收获心得</li>
-      <li>AI 回答不好、需要真人经验权衡的问题</li>
-      <li>可以拓展谷友认知的好作品、好工具或行业动态</li>
-    </ul>
+    <h2 style="font-size:17px;margin:24px 0 10px;">双身份与独立升级路线</h2>
+    <p>为了保持角色纯粹、不混搅，布丁谷在注册时分为 <strong>种树人（创作者）</strong> 与 <strong>试玩官（玩家）</strong> 两种身份，<strong>注册后不可切换</strong>（如想同时体验另一种身份，可用另一邮箱单独注册账号）。两种身份各自拥有完整的 3 级成长路线：</p>
 
-    <p style="margin-bottom:6px;"><strong>不欢迎的内容：</strong></p>
-    <ul style="margin:0 0 14px;padding-left:20px;">
-      <li><strong>纯硬广与引流帖：</strong>禁止纯拉人头的推广贴（欢迎分享自己的产品，但请以真诚交流、复盘或求反馈为主）</li>
-      <li><strong>AI 灌水内容：</strong>禁止直接复制粘贴 AI 生成的水帖或敷衍回复</li>
-      <li><strong>低信噪比内容：</strong>无营养的情绪宣泄、灌水贴或伸手党提问</li>
-    </ul>
-
-    <h2 style="font-size:17px;margin:24px 0 10px;">信任阶梯</h2>
-    <p>所有正式成员在发帖上彼此平等（每日上限一律为 1 篇、回复不限）。随着入谷沉淀与真实贡献，系统会自动解锁更多社区共建权限：</p>
+    <p style="margin-bottom:6px;"><strong>🌱 种树人路线（创作者）：</strong></p>
     <ul style="margin:0 0 14px;padding-left:20px;">
       {% if silent_hours %}
-        <li><strong>L0 布丁新客：</strong>入谷 {{ silent_hours }} 小时内（静默期），仅可在「沙盒」发言；主区可阅读与收藏，暂不能发帖、回复或递热茶。</li>
-        <li><strong>L1 布丁小农：</strong>通过 {{ silent_hours }} 小时静默期即正式入住，主区每日可发 1 篇帖子、回复不限、可递热茶与收藏，谷林最多可同时种 <strong>1 棵</strong>活树，暂无邀请权。</li>
-      {% else %}
-        <li><strong>L1 布丁小农：</strong>注册入谷即正式入住（冷启动期暂不设静默期），主区每日可发 1 篇帖子、回复不限、可递热茶与收藏，谷林最多可同时种 <strong>1 棵</strong>活树，暂无邀请权。</li>
+        <li><strong>L0 见习新客：</strong>入谷 {{ silent_hours }} 小时内（静默期），仅可在「沙盒」热身发言；主区可阅读、试玩与收藏，暂不能发帖、回复或递热茶。</li>
       {% endif %}
-      <li><strong>L2 布丁耕者：</strong>正式入住满 10 天，且收获至少 5 位不同谷民的热茶赞赏，即自动解锁邀请权，谷林可同时种 <strong>2 棵</strong>活树。</li>
-      <li><strong>L3 布丁老农：</strong>正式入住满 30 天，累计收获 ≥ 30 杯热茶（来自至少 10 位不同谷民）且无违规记录，即解锁社区 <code>[标记]</code> 自动过滤权限（1 票）、主页「我的作品」展柜，谷林可同时种 <strong>3 棵</strong>活树（每人上限 3 棵，归档一棵补一棵）。</li>
+      <li><strong>L1 见习种树人：</strong>{% if silent_hours %}通过静默期即正式入住{% else %}注册即正式入住（冷启动期暂不设静默期）{% endif %}，可在谷林同时种 <strong>1 棵</strong>活游戏树（含保密「神秘树」）、发帖与回复、采纳试玩官的有效反馈。</li>
+      <li><strong>L2 进阶种树人：</strong>正式入住满 10 天，且收获至少 5 位不同谷民的浇水或热茶赞赏，自动解锁老友邀请权，谷林可同时种 <strong>2 棵</strong>活树，并可收录「精选收录」外部佳作。</li>
+      <li><strong>L3 资深种树人：</strong>正式入住满 30 天，累计收获 ≥ 30 次浇水/热茶（来自 ≥ 10 位不同谷民）且零违规，解锁社区 <code>[标记]</code> 自动过滤权、主页「代表作品」展柜，谷林最多可同时种 <strong>3 棵</strong>活树（归档一棵补一棵）。</li>
     </ul>
 
-    <h2 style="font-size:17px;margin:24px 0 10px;">邀请机制</h2>
-    <p>社区采用邀请制，且每个人的上级邀请关系在 <a href="{% url 'invite_tree' %}">家族树</a> 公开可见。采用邀请制绝不是为了打造精英俱乐部，相反，这里加入的都是彼此平等的个人创作者。邀请制的唯一目的，是抵御垃圾信息，建立最基本的信任。</p>
+    <p style="margin-bottom:6px;"><strong>🎮 试玩官路线（玩家）：</strong></p>
     <ul style="margin:0 0 14px;padding-left:20px;">
-      <li><strong>额度与返码：</strong>晋升为 L2「布丁耕者」后解锁邀请权（持码上限 1 枚）。受邀朋友成为活跃谷民（满 7 天、至少 3 个活跃日、送出 ≥ 3 杯热茶且发言无违规），系统立即补回 1 枚额度；若对方暂未活跃，距上次发码满 15 天且本人近期有正常活跃，也会自动保底补回 1 枚。</li>
-      <li><strong>单码有效期：</strong>老谷民生成的邀请码 24 小时内有效；超时未被使用或手动点击「作废」后自动失效，不扣除额度，可随时重新生成。</li>
-      <li><strong>邀请者责任：</strong>邀请关系在家族树公开可见，请尽量邀请你真正了解的朋友。若受邀账号在入谷 30 天内因垃圾广告或恶意攻击被封禁，邀请人不会被封号，但邀请功能将自动进入 30 天冷静期（到期自动恢复）。严禁有偿买卖或公开转售邀请码，一经查实，买卖双方账号同步封禁。</li>
-      <li><strong>敲门通道：</strong>暂未认识老谷民的朋友，也可通过 <a href="{% url 'knock' %}">敲门入谷</a> 提交简短自我介绍（同一邮箱 30 天内限提交 2 次）。</li>
+      <li><strong>L1 见习试玩官：</strong>注册即得，畅玩全站益智作品、每日给最多 10 棵活树浇水催更、在作品树下写试玩反馈、发评测与无剧透求助帖（试玩官不可种树）。</li>
+      <li><strong>L2 资深试玩官：</strong>正式入住满 10 天，且累计获种树人采纳 ≥ 5 次「有效反馈」（或收获 ≥ 5 位不同谷民热茶），自动解锁老友邀请权与资深试玩官徽章。</li>
+      <li><strong>L3 首席试玩官：</strong>正式入住满 30 天，累计获采纳 ≥ 15 次「有效反馈」（或累计收获 ≥ 30 杯热茶且来自 ≥ 10 位不同谷民）且零违规，解锁社区 <code>[标记]</code> 自动过滤权与主页「最爱推荐」展柜。</li>
     </ul>
 
-    <h2 style="font-size:17px;margin:24px 0 10px;">发帖规则</h2>
-    <p>正式入住后，所有成员每日最多可发布 1 篇帖子（回复数量不限）。沙盒是一个供大家热身与排版测试的临时区，系统每小时自动清理一次，仅保留过去 24 小时内的内容，超时将被彻底删除且无法恢复。</p>
+    <h2 style="font-size:17px;margin:24px 0 10px;">防剧透礼仪与内容规则</h2>
+    <p style="margin-bottom:6px;"><strong>防剧透遮罩：</strong>讨论谜题解法、隐藏机制或关键反转时，请务必使用 <code>||剧透内容||</code> 语法将其遮罩（点击即可展开），把顿悟的快乐留给还没通关的人。</p>
+    <p style="margin-bottom:6px;"><strong>受欢迎的内容：</strong></p>
+    <ul style="margin:0 0 14px;padding-left:20px;">
+      <li>浏览器直玩的原创益智 Web Demo 求试玩、调难度曲线与拍砖</li>
+      <li>关卡设计拆解、谜题求解器验关经验、AI 辅助开发踩坑与真实复盘</li>
+      <li>有具体卡关点与顿悟体验的走心试玩报告、无剧透渐进提示与冷门神作评测</li>
+    </ul>
+    <p style="margin-bottom:6px;"><strong>不欢迎的内容：</strong></p>
+    <ul style="margin:0 0 14px;padding-left:20px;">
+      <li><strong>无遮罩剧透与恶意引战：</strong>直接剧透谜题核心答案、人身攻击或敷衍灌水</li>
+      <li><strong>纯硬广与换皮垃圾站：</strong>禁止与益智游戏无关的引流贴、买量软文或直接粘贴的 AI 水帖</li>
+    </ul>
+
+    <h2 style="font-size:17px;margin:24px 0 10px;">入谷方式、邀请机制与家族树</h2>
+    <p>全站浏览与试玩免登录开放，所有入谷入口统一在 <a href="{% url 'knock' %}">敲门入谷</a>：</p>
+    <ul style="margin:0 0 14px;padding-left:20px;">
+      <li><strong>试玩官（注册制）：</strong>{% if open_registration %}开放自助注册，无需邀请码即可直接入谷；若填写老谷民邀请码，也将计入公开的 <a href="{% url 'invite_tree' %}">家族树</a>。{% else %}当前暂未开放自由注册，请凭邀请码注册。{% endif %}</li>
+      <li><strong>种树人（审核邀请制）：</strong>必须凭有效邀请码注册（由老谷民发放，或在 <a href="{% url 'knock' %}">敲门入谷</a> 提交作品介绍，经守谷人审核通过后发送至邮箱）。</li>
+      <li><strong>邀请责任：</strong>严禁有偿买卖邀请码；若受邀账号在入谷 30 天内因垃圾广告被封，邀请人将自动进入 30 天发码冷静期。</li>
+    </ul>
 
     <h2 style="font-size:17px;margin:24px 0 10px;">首页排序算法</h2>
-    <p>为了让每一位谷民都能一眼看懂首页排名，布丁谷采用公开、透明的线性热度速率公式：</p>
+    <p>首页讨论区采用公开、透明的线性热度速率公式：</p>
     <pre><code>热度分 = (热茶数 + 1) ÷ (发布小时数 + 2)</code></pre>
     <ul style="margin:0 0 14px;padding-left:20px;">
-      <li><strong>完全透明：</strong>排名只取决于列表上公开可见的「热茶数」与「发布时间」，没有任何隐藏权重。「收藏」仅归个人私密管理，不影响公开排序。</li>
-      <li><strong>自然流转：</strong>直观理解就是帖子平均每小时收获热茶的速率——新帖天然拥有展示窗口，收到热茶越多的好内容停留越久，随时间推移平滑沉底。</li>
-      <li><strong>自动过滤：</strong>若某篇帖子收到 2 位不同「布丁老农」的 <code>[标记]</code>，其热度分将自动降为原来的 20%（快速沉底）；累计收到 3 次 <code>[标记]</code> 将自动从首页与最新流隐藏。</li>
+      <li><strong>完全透明：</strong>排名只取决于「热茶数」与「发布时间」，没有任何隐藏权重。「收藏」仅归个人私密管理。</li>
+      <li><strong>社区共治：</strong>若某篇帖子收到 2 位不同 L3 居民的 <code>[标记]</code>，热度分自动降为 20%；累计收到 3 次 <code>[标记]</code> 将自动隐藏。</li>
     </ul>
 
     <h2 style="font-size:17px;margin:24px 0 10px;">技术与运行</h2>
-    <p>布丁谷采用极简的单体架构（Django + SQLite + HTMX），托管在一台普通的 VPS 上。保持较低的运行成本，是为了确保这个小社区能够长期健康地存在下去。</p>
-    <p>本站源码已基于 MIT 协议开源在 <a href="https://github.com/bnfan/budingu" target="_blank" rel="noopener noreferrer">GitHub</a>，欢迎围观、自托管或提交改进。</p>
+    <p>布丁谷采用极简的单体架构（Django + SQLite + HTMX），托管在一台普通的 VPS 上，源码已基于 MIT 协议开源在 <a href="https://github.com/bnfan/budingu" target="_blank" rel="noopener noreferrer">GitHub</a>。</p>
 
     <blockquote class="about-tree-quote about-tree-quote-end" style="margin-top:20px;">
-      <p style="margin:0;"><strong>谢谢你看到这里。欢迎来到布丁谷，一起交流种树心得。</strong></p>
+      <p style="margin:0;"><strong>谢谢你看到这里。欢迎来到布丁谷——无论你是来种下新谜题，还是来拆解好脑洞。</strong></p>
     </blockquote>
   </div>
 </article>

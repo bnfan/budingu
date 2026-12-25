@@ -18,14 +18,14 @@
     {% if is_edit %}
       可修正错别字、Markdown 排版或补充参考链接；超过 {{ edit_window_minutes }} 分钟后帖子内容将锁定。
     {% else %}
-      正文至少 {{ min_body_chars }} 字，欢迎分享你亲手做的小工具/小游戏/小网站、真实踩坑复盘，或需要真人经验权衡的问题。
+      正文至少 {{ min_body_chars }} 字，欢迎发 Web 益智游戏求试玩、关卡拆解、冷门神作评测，或使用 <code>||剧透内容||</code> 写无剧透渐进提示。
     {% endif %}
   </p>
 
   {% if limit_reached %}
     <div class="sandbox-banner">
       你过去 24 小时内已发布 {{ daily_used }} 篇主帖，达到每日上限（{{ daily_limit }} 篇）。为保持高信噪比，请稍作沉淀后再来分享，或者先去
-      <a href="{% url 'sandbox' %}" style="color:var(--maple);font-weight:600;"><u>谷口沙盒</u></a>
+      <a href="{% url 'sandbox' %}" style="color:var(--maple);font-weight:600;"><u>沙盒</u></a>
       随便写写。
     </div>
   {% else %}
@@ -33,13 +33,18 @@
       {% csrf_token %}
       {{ form.non_field_errors }}
       <div class="form-row">
+        <label for="{{ form.kind.id_for_label }}">帖子类型</label>
+        {{ form.kind }}
+        {{ form.kind.errors }}
+      </div>
+      <div class="form-row">
         <label for="{{ form.title.id_for_label }}">标题（最多 30 字）</label>
         {{ form.title }}
         {{ form.title.errors }}
       </div>
       <div class="form-row">
         <div class="emote-field-head">
-          <label for="{{ form.body_md.id_for_label }}">正文（支持 Markdown，至少 {{ min_body_chars }} 字）</label>
+          <label for="{{ form.body_md.id_for_label }}">正文（支持 Markdown 与 <code>||防剧透遮罩||</code>，至少 {{ min_body_chars }} 字）</label>
           {% include "partials/emote_picker.html" %}
         </div>
         {{ form.body_md }}

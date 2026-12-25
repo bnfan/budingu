@@ -8,7 +8,7 @@
   <div class="card-head">
     <div>
       <strong style="font-size:15.5px;">我的提醒</strong>
-      <span class="help" style="margin-left:6px;">有人回应了你的帖子、评论或在你的项目树下留了言</span>
+      <span class="help" style="margin-left:6px;">有人回应了你的帖子/评论、在游戏树下留了反馈，或采纳了你的有效反馈</span>
     </div>
     <a class="btn btn-ghost btn-sm" href="{% url 'home' %}">回到首页</a>
   </div>
@@ -50,6 +50,39 @@
                 </div>
 
                 <div class="md-body">{{ comment.body_html }}</div>
+              </div>
+            </div>
+          </li>
+          {% endwith %}
+        {% elif item.kind == 'adopted_note' %}
+          {% with note=item.tree_note %}
+          <li class="sandbox-note {% if item.is_unread %}notify-unread{% endif %}">
+            <div class="media-row">
+              <a class="author-token feed-avatar" href="{% url 'profile' note.tree.owner.username %}" title="{{ note.tree.owner.username }}">
+                <img src="{{ note.tree.owner.avatar_url }}" alt="{{ note.tree.owner.username }}">
+              </a>
+
+              <div class="media-body">
+                <div class="comment-meta" style="margin-bottom:4px;">
+                  <a href="{% url 'profile' note.tree.owner.username %}"><strong>{{ note.tree.owner.username }}</strong></a>
+                  <span>采纳了你的试玩反馈</span>
+                  <span class="adopted-badge">★ 有效反馈 +1</span>
+                  <span class="meta-dot">·</span>
+                  <span>{{ item.created_at|timesince }}前</span>
+                  {% if item.is_unread %}
+                    <span class="post-tag" style="color:var(--maple);border-color:var(--maple-border);background:var(--surface);">新</span>
+                  {% endif %}
+                </div>
+
+                <div style="font-size:13px;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                  <span>来自游戏树</span>
+                  <a href="{% url 'tree_detail' note.tree_id %}#note-{{ note.pk }}" style="color:var(--ink);font-weight:600;display:inline-flex;align-items:center;gap:4px;">
+                    <img class="px-tree-img" src="{{ note.tree.icon_url }}" alt="" style="width:15px;height:15px;">
+                    <span>{{ note.tree.name }}</span>
+                  </a>
+                </div>
+
+                <div class="md-body">{{ note.body_html }}</div>
               </div>
             </div>
           </li>

@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{% if is_edit %}编辑项目树{% else %}种下一棵树{% endif %} · 谷林 · 布丁谷{% endblock %}
+{% block title %}{% if is_edit %}编辑益智游戏树{% else %}种下益智游戏树{% endif %} · 谷林 · 布丁谷{% endblock %}
 
 {% block content %}
 <div class="box">
   <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-    <h2 style="margin:0;">{% if is_edit %}编辑「{{ tree.name }}」{% else %}在谷林种下一棵树{% endif %}</h2>
-    <a class="help" href="{% if is_edit %}{% url 'tree_detail' tree.pk %}{% else %}{% url 'forest' %}{% endif %}" style="margin:0;">&larr; 返回{% if is_edit %}树详情{% else %}谷林{% endif %}</a>
+    <h2 style="margin:0;">{% if is_edit %}编辑「{{ tree.name }}」{% else %}在谷林种下一棵游戏树{% endif %}</h2>
+    <a class="help" href="{% if is_edit %}{% url 'tree_detail' tree.pk %}{% else %}{% url 'forest' %}{% endif %}" style="margin:0;">&larr; 返回{% if is_edit %}作品详情{% else %}谷林{% endif %}</a>
   </div>
 
   {% if not is_edit %}
     <div class="sandbox-banner" style="margin-bottom:16px;">
-      <strong>种树规则：</strong>L1 布丁小农最多同时种 <strong>1 棵</strong>活树、L2 布丁耕者 <strong>2 棵</strong>、L3 布丁老农 <strong>3 棵</strong>（当前已种 {{ active_trees_count }}/{{ max_active_trees }} 棵，每人上限 3 棵）；「枯木 · 归档」日期须大于等于「播种 · 启动」日期 <strong>{{ min_archive_days }} 天</strong>，归档一棵即可补种一棵。<br>
-      <span style="color:var(--muted);">不想过早暴露项目？下方可选 <strong>神秘树</strong>（奇幻画风，支持用代号种树并对项目链接加锁保密），等准备好上线时再随时切换为公开树揭幕。</span>
+      <strong>种树人规则：</strong>见习种树人最多同时种 <strong>1 棵</strong>活树、进阶种树人 <strong>2 棵</strong>、资深种树人 <strong>3 棵</strong>（当前已种 {{ active_trees_count }}/{{ max_active_trees }} 棵，上限 3 棵）；「枯木 · 归档」日期须大于等于「播种 · 启动」日期 <strong>{{ min_archive_days }} 天</strong>，归档一棵即可补种一棵。<br>
+      <span style="color:var(--muted);">早期原型不想过早暴露地址？下方可选 <strong>神秘树</strong>（对试玩链接加锁保密），准备好公开内测时随时切回公开树揭幕。</span>
     </div>
   {% endif %}
 
@@ -22,21 +22,53 @@
     {{ form.non_field_errors }}
 
     <div class="form-row">
-      <label for="{{ form.name.id_for_label }}">项目名称（最多 20 字，保密项目可先填代号）</label>
+      <label for="{{ form.name.id_for_label }}">作品名称（最多 20 字，保密原型可先填代号）</label>
       {{ form.name }}
       {{ form.name.errors }}
     </div>
 
     <div class="form-row">
-      <label for="{{ form.tagline.id_for_label }}">一句话简介（最多 60 字）</label>
+      <label for="{{ form.tagline.id_for_label }}">一句话玩法简介（最多 60 字）</label>
       {{ form.tagline }}
       {{ form.tagline.errors }}
     </div>
 
+    <div class="tree-inline-form" style="margin-bottom:14px;">
+      <div class="form-row" style="margin:0;flex:1;min-width:140px;">
+        <label for="{{ form.genre.id_for_label }}">益智类型</label>
+        {{ form.genre }}
+        {{ form.genre.errors }}
+      </div>
+      <div class="form-row" style="margin:0;flex:1;min-width:140px;">
+        <label for="{{ form.play_mode.id_for_label }}">游玩方式</label>
+        {{ form.play_mode }}
+        {{ form.play_mode.errors }}
+      </div>
+      <div class="form-row" style="margin:0;flex:1;min-width:120px;">
+        <label for="{{ form.difficulty.id_for_label }}">烧脑程度</label>
+        {{ form.difficulty }}
+        {{ form.difficulty.errors }}
+      </div>
+      {% if form.source_kind %}
+        <div class="form-row" style="margin:0;flex:1;min-width:130px;">
+          <label for="{{ form.source_kind.id_for_label }}">来源类型</label>
+          {{ form.source_kind }}
+          {{ form.source_kind.errors }}
+        </div>
+      {% endif %}
+    </div>
+
     <div class="form-row">
-      <label for="{{ form.url.id_for_label }}">项目 / 仓库链接（选填）</label>
+      <label for="{{ form.url.id_for_label }}">试玩 / 作品链接（选填，填写且不加锁时卡片将显示「▶ 立即试玩」）</label>
       {{ form.url }}
       {{ form.url.errors }}
+      {% if form.play_slug %}
+        <div style="margin-top:10px;">
+          <label for="{{ form.play_slug.id_for_label }}">{{ form.play_slug.label }}</label>
+          {{ form.play_slug }}
+          {{ form.play_slug.errors }}
+        </div>
+      {% endif %}
       <div class="tree-lock-option" id="tree-lock-option" style="margin-top:8px;">
         <label class="check-row" for="{{ form.url_locked.id_for_label }}" style="margin:0;">
           {{ form.url_locked }}

@@ -2,10 +2,47 @@
 {% load static %}
 
 {% block title %}
-  {% if feed == 'bookmarks' %}我的收藏{% elif feed == 'latest' %}最新{% else %}首页{% endif %} · 布丁谷
+  {% if feed == 'bookmarks' %}我的收藏{% elif feed == 'latest' %}最新讨论{% else %}首页 · 益智 Web 小游戏开发社区{% endif %} · 布丁谷
 {% endblock %}
 
 {% block content %}
+{% if feed == 'home' and featured_playable_trees %}
+<section class="card play-strip-card">
+  <div class="card-head">
+    <div>
+      <strong style="font-size:15px;">&#9654; 浏览器直玩 · 精选益智</strong>
+      <span class="help" style="margin-left:6px;">免登录即点即玩，玩完欢迎给作者留条试玩反馈</span>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'forest' %}?playable=1">全部可玩 &rarr;</a>
+  </div>
+  <div class="play-strip-grid">
+    {% for tree in featured_playable_trees %}
+      <article class="play-mini-card">
+        <a class="forest-icon-frame stage-{{ tree.stage }}" style="width:46px;height:46px;flex-shrink:0;" href="{% url 'tree_detail' tree.pk %}" title="{{ tree.name }}">
+          <img class="px-tree-img" src="{{ tree.icon_url }}" alt="{{ tree.get_species_display }}" style="width:32px;height:32px;">
+        </a>
+        <div class="play-mini-body">
+          <div class="play-mini-head">
+            <a class="play-mini-title" href="{% url 'tree_detail' tree.pk %}">{{ tree.name }}</a>
+            <span class="meta-pill">{{ tree.get_genre_display }}</span>
+            <span class="meta-pill {% if tree.difficulty == 'hard' %}meta-pill-hard{% endif %}">{{ tree.get_difficulty_display }}</span>
+          </div>
+          <p class="play-mini-tagline">{{ tree.tagline }}</p>
+          <div class="play-mini-actions">
+            <a
+              class="play-now-btn"
+              href="{{ tree.public_play_href }}"
+              {% if tree.play_opens_new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+            >&#9654; 立即试玩</a>
+            <a class="help" href="{% url 'tree_detail' tree.pk %}#notes" style="margin:0;">反馈 / 详情 &rarr;</a>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <div class="card">
   <div class="card-head">
     <div>
@@ -13,11 +50,11 @@
         <strong style="font-size:15.5px;">我的收藏</strong>
         <span class="help" style="margin-left:6px;">你私密保存下来的好内容</span>
       {% elif feed == 'latest' %}
-        <strong style="font-size:15.5px;">最新</strong>
+        <strong style="font-size:15.5px;">最新讨论</strong>
         <span class="help" style="margin-left:6px;">按发布时间倒序，不错过谷里的每一篇新帖</span>
       {% else %}
-        <strong style="font-size:15.5px;">首页</strong>
-        <span class="help" style="margin-left:6px;">按热茶与时间自动排序，看看谷里正在聊什么</span>
+        <strong style="font-size:15.5px;">谷内热议</strong>
+        <span class="help" style="margin-left:6px;">求试玩、关卡拆解、无剧透提示与益智评测</span>
       {% endif %}
     </div>
 
@@ -32,19 +69,31 @@
     </div>
   </div>
 
+  {% if feed == 'home' or feed == 'latest' %}
+    <div class="forest-filter-bar" style="padding:8px 14px;">
+      <a class="filter-pill {% if kind_filter == 'all' or not kind_filter %}active{% endif %}" href="{{ request.path }}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}">全部</a>
+      {% for code, label in post_kind_choices %}
+        <a class="filter-pill {% if kind_filter == code %}active{% endif %}" href="{{ request.path }}?kind={{ code }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   {% if page_obj.object_list %}
     <ul class="post-list">
       {% for post in page_obj %}
         <li class="post-row">
-          <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}">
+          <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}（{{ post.author.role_label }}）">
             <img src="{{ post.author.avatar_url }}" alt="{{ post.author.username }}">
           </a>
 
           <div class="post-main">
             <div class="post-title-line">
+              {% if post.kind != 'discuss' %}
+                <span class="post-kind-badge post-kind-{{ post.kind }}">{{ post.get_kind_display }}</span>
+              {% endif %}
               <a class="post-title" href="{% url 'post_detail' post.pk %}">{{ post.title }}</a>
               {% if post.tree %}
-                <a class="post-tree-chip" href="{% url 'tree_detail' post.tree.pk %}" title="所属谷林项目树：{{ post.tree.name }}（{{ post.tree.get_stage_display }}）">
+                <a class="post-tree-chip" href="{% url 'tree_detail' post.tree.pk %}" title="关联益智游戏树：{{ post.tree.name }}（{{ post.tree.get_stage_display }}）">
                   <img class="px-tree-img" src="{{ post.tree.icon_url }}" alt="">
                   <span>{{ post.tree.name }}</span>
                 </a>
@@ -56,6 +105,7 @@
 
             <div class="post-meta">
               <a href="{% url 'profile' post.author.username %}">{{ post.author.username }}</a>
+              <span class="role-badge role-badge-{{ post.author.role }}" style="font-size:10px;padding:0 5px;">{{ post.author.role_label }}</span>
               <span class="meta-dot">·</span>
               <span>{{ post.created_at|timesince }}前</span>
               <span class="meta-dot">·</span>
@@ -71,24 +121,24 @@
     <nav class="pager">
       <div>
         {% if page_obj.has_previous %}
-          <a href="?page={{ page_obj.previous_page_number }}{% if active_sort %}&sort={{ active_sort }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">&larr; 上一页</a>
+          <a href="?page={{ page_obj.previous_page_number }}{% if kind_filter and kind_filter != 'all' %}&kind={{ kind_filter }}{% endif %}{% if active_sort %}&sort={{ active_sort }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">&larr; 上一页</a>
         {% endif %}
       </div>
       <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
       <div>
         {% if page_obj.has_next %}
-          <a href="?page={{ page_obj.next_page_number }}{% if active_sort %}&sort={{ active_sort }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">下一页 &rarr;</a>
+          <a href="?page={{ page_obj.next_page_number }}{% if kind_filter and kind_filter != 'all' %}&kind={{ kind_filter }}{% endif %}{% if active_sort %}&sort={{ active_sort }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">下一页 &rarr;</a>
         {% endif %}
       </div>
     </nav>
   {% else %}
     <div class="card-pad">
-      {% if search_query %}
+      {% if feed == 'bookmarks' %}
+        <p class="help" style="margin:0;">你还没有收藏过任何帖子，遇到好玩的益智拆解或无剧透提示时可以随手点「收藏」。</p>
+      {% elif search_query %}
         <p class="help" style="margin:0;">没有找到包含 “{{ search_query }}” 的帖子。</p>
-      {% elif feed == 'bookmarks' %}
-        <p class="help" style="margin:0;">你还没有收藏任何帖子。</p>
       {% else %}
-        <p class="help" style="margin:0;">谷里暂时还没有帖子，来做第一个发帖的人吧。</p>
+        <p class="help" style="margin:0;">这里还很安静，成为第一个发帖或去谷林逛逛的人吧。</p>
       {% endif %}
     </div>
   {% endif %}

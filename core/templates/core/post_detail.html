@@ -2,6 +2,9 @@
 {% load static %}
 
 {% block title %}{{ post.title }} · 布丁谷{% endblock %}
+{% block meta_description %}{{ post.title }}（{{ post.get_kind_display }}）— 来自布丁谷益智 Web 小游戏开发社区。{% endblock %}
+{% block og_title %}{{ post.title }} · 布丁谷{% endblock %}
+{% block og_description %}{{ post.body_md|truncatechars:110 }}{% endblock %}
 
 {% block content %}
 <article class="card card-pad">
@@ -13,13 +16,19 @@
       </div>
     {% endif %}
 
-    <h1>{{ post.title }}</h1>
+    <h1>
+      {% if post.kind != 'discuss' %}
+        <span class="post-kind-badge post-kind-{{ post.kind }}" style="font-size:12px;vertical-align:2px;">{{ post.get_kind_display }}</span>
+      {% endif %}
+      {{ post.title }}
+    </h1>
 
     <div class="post-meta">
-      <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}">
+      <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}（{{ post.author.role_label }}）">
         <img src="{{ post.author.avatar_url }}" alt="{{ post.author.username }}">
       </a>
       <a href="{% url 'profile' post.author.username %}"><strong>{{ post.author.username }}</strong></a>
+      <span class="role-badge role-badge-{{ post.author.role }}" style="font-size:10px;padding:0 5px;">{{ post.author.member_tier_label }}</span>
       {% if post.author.working_on %}
         <span class="meta-dot">·</span>
         <span>{{ post.author.working_on }}</span>
@@ -48,12 +57,20 @@
 
   {% if post.tree %}
     <div class="ref-link-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <span class="help" style="margin:0;">谷林项目树：</span>
+      <span class="help" style="margin:0;">关联益智游戏树：</span>
       <a href="{% url 'tree_detail' post.tree.pk %}" style="display:inline-flex;align-items:center;gap:5px;font-weight:600;">
         <img class="px-tree-img" src="{{ post.tree.icon_url }}" alt="" style="width:18px;height:18px;">
         <span>{{ post.tree.name }}</span>
       </a>
       <span class="tree-stage-badge stage-{{ post.tree.stage }}">{{ post.tree.get_stage_display }}</span>
+      {% if post.tree.public_play_href %}
+        <a
+          class="play-now-btn"
+          style="margin-left:auto;"
+          href="{{ post.tree.public_play_href }}"
+          {% if post.tree.play_opens_new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+        >&#9654; 立即试玩</a>
+      {% endif %}
     </div>
   {% endif %}
 

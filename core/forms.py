@@ -27,6 +27,12 @@ class _TreeChoiceField(forms.ModelChoiceField):
 
 
 class PostForm(forms.ModelForm):
+    kind = forms.ChoiceField(
+        choices=Post.KIND_CHOICES,
+        required=False,
+        initial=Post.KIND_DISCUSS,
+        label="帖子类型",
+    )
     human_confirm = forms.BooleanField(
         required=True,
         label="我确认这篇帖子不是直接粘贴的 AI 生成文",
@@ -41,31 +47,34 @@ class PostForm(forms.ModelForm):
 
     class Meta:
         model = Post
-        fields = ["title", "body_md", "url", "tree"]
+        fields = ["kind", "title", "body_md", "url", "tree"]
         widgets = {
+            "kind": forms.Select(),
             "title": forms.TextInput(
                 attrs={
                     "maxlength": 30,
-                    "placeholder": "用一句清晰的人话概括你要分享或讨论的内容（最多 30 字）",
+                    "placeholder": "用一句清晰的话概括你要分享的益智游戏、关卡设计或卡关问题（最多 30 字）",
                 }
             ),
             "body_md": forms.Textarea(
                 attrs={
                     "rows": 9,
                     "placeholder": (
-                        "支持 Markdown（至少 30 字）。欢迎分享：\n"
-                        "· 你亲手做出来的小工具、小游戏、小网站（哪怕还在早期）；\n"
-                        "· 亲身踩过的坑、设计细节、真实复盘或变现心得；\n"
-                        "· AI 回答不好、需要真人实战经验帮你权衡的问题。"
+                        "支持 Markdown 与 ||防剧透遮罩||（至少 30 字）。欢迎分享：\n"
+                        "· 你正在开发的 Web 益智游戏 Demo 求试玩与拍砖；\n"
+                        "· 关卡设计拆解、谜题灵感、AI 验关或开发踩坑复盘；\n"
+                        "· 冷门益智神作评测安利，或用 ||遮罩|| 写出的无剧透渐进提示。"
                     ),
                 }
             ),
-            "url": forms.URLInput(attrs={"placeholder": "https://...（选填，例如项目主页、GitHub 仓库或参考资料）"}),
+            "url": forms.URLInput(attrs={"placeholder": "https://...（选填，例如 Web 试玩地址、itch.io 或参考文章）"}),
         }
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if user is not None and getattr(user, "is_authenticated", False):
+        if user is not None and getattr(user, "is_authenticated", False) and (
+            user.is_creator or user.is_staff or user.is_superuser
+        ):
             qs = ProjectTree.objects.filter(owner=user).order_by("-stage_updated_at", "-created_at")
             if qs.exists():
                 self.fields["tree"].queryset = qs
@@ -73,6 +82,9 @@ class PostForm(forms.ModelForm):
                 self.fields.pop("tree", None)
         else:
             self.fields.pop("tree", None)
+
+    def clean_kind(self):
+        return (self.cleaned_data.get("kind") or "").strip() or Post.KIND_DISCUSS
 
     def clean_title(self):
         title = (self.cleaned_data.get("title") or "").strip()
@@ -95,6 +107,11 @@ class PostForm(forms.ModelForm):
 
 
 class PostEditForm(forms.ModelForm):
+    kind = forms.ChoiceField(
+        choices=Post.KIND_CHOICES,
+        required=False,
+        label="帖子类型",
+    )
     tree = _TreeChoiceField(
         queryset=ProjectTree.objects.none(),
         required=False,
@@ -104,7 +121,7 @@ class PostEditForm(forms.ModelForm):
 
     class Meta:
         model = Post
-        fields = ["title", "body_md", "url", "tree"]
+        fields = ["kind", "title", "body_md", "url", "tree"]
         widgets = PostForm.Meta.widgets
 
     def __init__(self, *args, user=None, **kwargs):
@@ -118,6 +135,11 @@ class PostEditForm(forms.ModelForm):
                 self.fields.pop("tree", None)
         else:
             self.fields.pop("tree", None)
+
+    def clean_kind(self):
+        return (self.cleaned_data.get("kind") or "").strip() or (
+            self.instance.kind if self.instance and self.instance.pk else Post.KIND_DISCUSS
+        )
 
     def clean_title(self):
         return PostForm.clean_title(self)
@@ -134,7 +156,7 @@ class CommentForm(forms.ModelForm):
             "body_md": forms.Textarea(
                 attrs={
                     "rows": 4,
-                    "placeholder": "写点有帮助的回复（支持 Markdown）……",
+                    "placeholder": "写点有帮助的回复（支持 Markdown，涉及谜题答案请用 ||剧透内容|| 遮罩）……",
                 }
             )
         }
@@ -152,12 +174,12 @@ class KnockRequestForm(forms.ModelForm):
         fields = ["email", "profile_url", "intro"]
         widgets = {
             "email": forms.EmailInput(attrs={"placeholder": "用于接收邀请码"}),
-            "profile_url": forms.TextInput(attrs={"placeholder": "你的作品链接、GitHub、itch.io、个人博客或社媒账号（选填）"}),
+            "profile_url": forms.TextInput(attrs={"placeholder": "你的益智小游戏试玩链接、itch.io、GitHub 或社媒账号（选填）"}),
             "intro": forms.Textarea(
                 attrs={
                     "rows": 4,
                     "maxlength": 200,
-                    "placeholder": "不用贴简历，聊聊你手头正在折腾的小项目、一个准备开工的怪念头，或者最近让你眼前一亮的小作品吧。",
+                    "placeholder": "不用贴简历，聊聊你最喜欢的一两款益智解谜游戏，或者你正在构思/开发的小游戏点子吧。",
                 }
             ),
         }
@@ -173,32 +195,39 @@ class KnockRequestForm(forms.ModelForm):
         return value
 
 
-USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$")
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9]{3,15}$")
 
 
 class InviteRegisterForm(UserCreationForm):
+    role = forms.ChoiceField(
+        choices=User.ROLE_CHOICES,
+        required=False,
+        initial=User.ROLE_CREATOR,
+        label="选择你的社区身份（注册后不可切换）",
+    )
     invite_code = forms.CharField(
         max_length=32,
+        required=True,
         label="邀请码",
         widget=forms.TextInput(attrs={"placeholder": "例如 BDG-XXXX-XXXX"}),
     )
     username = forms.CharField(
         min_length=3,
-        max_length=20,
+        max_length=150,
         label="用户 ID（公开显示与登录用，请勿填邮箱）",
         widget=forms.TextInput(
             attrs={
-                "placeholder": "例如：bud、dev_chen（3–20 位英文/数字/_/-）",
-                "pattern": "[A-Za-z0-9][A-Za-z0-9_-]{2,19}",
+                "placeholder": "例如：bud、puzzle99（3–15 位英文字母或数字）",
+                "pattern": "[A-Za-z0-9]{3,15}",
                 "minlength": 3,
-                "maxlength": 20,
+                "maxlength": 15,
                 "autocomplete": "off",
             }
         ),
         error_messages={
             "required": "请填写用户 ID。",
             "min_length": "用户 ID 至少需要 3 个字符。",
-            "max_length": "用户 ID 最多 20 个字符。",
+            "max_length": "用户 ID 最多 15 个字符。",
         },
     )
     email = forms.EmailField(
@@ -210,17 +239,37 @@ class InviteRegisterForm(UserCreationForm):
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ("username", "email")
+        fields = ("role", "username", "email")
+
+    def __init__(self, *args, open_registration: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.open_registration = open_registration
+        self._invite_obj = None
+        # Allow role-dependent validation in clean(): Creator always requires a code,
+        # while Player only requires a code when open_registration is disabled.
+        self.fields["invite_code"].required = False
+        self.fields["invite_code"].label = "邀请码（种树人必填 · 试玩官选填）"
+        self.fields["invite_code"].widget.attrs["placeholder"] = "种树人必填 BDG-XXXX-XXXX；试玩官选填"
+
+    def clean_role(self):
+        raw = (self.cleaned_data.get("role") or "").strip()
+        if not raw:
+            return User.ROLE_CREATOR
+        if raw not in (User.ROLE_CREATOR, User.ROLE_PLAYER):
+            raise forms.ValidationError("请选择有效的社区身份（种树人或试玩官）。")
+        return raw
 
     def clean_username(self):
         username = (self.cleaned_data.get("username") or "").strip()
         if "@" in username:
             raise forms.ValidationError(
-                "用户 ID 会公开显示在主页与发帖中，请勿使用邮箱，请另起一个 3–20 位的英文/数字 ID。"
+                "用户 ID 会公开显示在主页与发帖中，请勿使用邮箱，请另起一个 3–15 位的英文/数字 ID。"
             )
+        if len(username) > 15:
+            raise forms.ValidationError("用户 ID 最多 15 个字符，仅支持 3–15 位英文字母和数字。")
         if not USERNAME_PATTERN.match(username):
             raise forms.ValidationError(
-                "用户 ID 须为 3–20 位英文字母、数字、下划线（_）或短横线（-），且须以字母或数字开头。"
+                "用户 ID 仅支持 3–15 位英文字母和数字，请勿包含符号或空格。"
             )
         if User.objects.filter(username__iexact=username).exists():
             raise forms.ValidationError("该用户 ID 已被使用，请换一个。")
@@ -233,7 +282,10 @@ class InviteRegisterForm(UserCreationForm):
         return email
 
     def clean_invite_code(self):
-        raw_code = self.cleaned_data["invite_code"].strip().upper()
+        raw_code = (self.cleaned_data.get("invite_code") or "").strip().upper()
+        if not raw_code:
+            self._invite_obj = None
+            return ""
         try:
             invite = InviteCode.objects.get(code=raw_code)
         except InviteCode.DoesNotExist as exc:
@@ -242,6 +294,20 @@ class InviteRegisterForm(UserCreationForm):
             raise forms.ValidationError("该邀请码已被使用或已过期。")
         self._invite_obj = invite
         return raw_code
+
+    def clean(self):
+        cleaned = super().clean()
+        role = cleaned.get("role") or User.ROLE_CREATOR
+        invite_code = cleaned.get("invite_code") or ""
+        if not invite_code and "invite_code" not in self.errors:
+            if role == User.ROLE_CREATOR:
+                self.add_error(
+                    "invite_code",
+                    "种树人实行审核邀请制，必须填写邀请码；如暂无邀请码，请先前往「敲门入谷」提交申请。",
+                )
+            elif not self.open_registration:
+                self.add_error("invite_code", "当前暂未开放自由注册，请填写邀请码。")
+        return cleaned
 
 
 class ProfileEditForm(forms.ModelForm):
@@ -285,6 +351,12 @@ class ProfileEditForm(forms.ModelForm):
                 self.instance.normalized_avatar_config,
                 ensure_ascii=False,
             )
+            if self.instance.is_player:
+                self.fields["working_on"].label = "最近在玩什么益智游戏（必填，4–30 字）"
+                self.fields["working_on"].widget.attrs["placeholder"] = "例如：刚通关 Baba Is You，爱玩极简逻辑推箱"
+            else:
+                self.fields["working_on"].label = "最近在打磨什么益智游戏（必填，4–30 字）"
+                self.fields["working_on"].widget.attrs["placeholder"] = "例如：用 Web 写一个只有 1 条规则的极简解谜"
         if not can_showcase:
             for field_name in ("showcase_name", "showcase_tagline", "showcase_url"):
                 self.fields.pop(field_name, None)
@@ -333,14 +405,14 @@ class ProjectTreePlantForm(forms.ModelForm):
     url_locked = forms.BooleanField(
         required=False,
         initial=False,
-        label="对外隐藏项目链接（加锁保密，仅自己可见真实地址）",
+        label="对外隐藏试玩链接（加锁保密，仅自己可见真实地址）",
     )
     started_on = forms.DateField(
         required=True,
         initial=timezone.localdate,
         label="播种 · 启动日期",
         widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-        error_messages={"required": "请选择项目的播种 · 启动日期。"},
+        error_messages={"required": "请选择作品的播种 · 启动日期。"},
     )
     species = forms.ChoiceField(
         choices=TREE_SPECIES_CHOICES,
@@ -352,48 +424,110 @@ class ProjectTreePlantForm(forms.ModelForm):
         initial=ProjectTree.STAGE_SEED,
         label="当前生命阶段",
     )
+    genre = forms.ChoiceField(
+        choices=ProjectTree.GENRE_CHOICES,
+        required=False,
+        initial=ProjectTree.GENRE_LOGIC,
+        label="益智类型",
+    )
+    play_mode = forms.ChoiceField(
+        choices=ProjectTree.PLAY_MODE_CHOICES,
+        required=False,
+        initial=ProjectTree.PLAY_WEB_EXTERNAL,
+        label="游玩方式",
+    )
+    difficulty = forms.ChoiceField(
+        choices=ProjectTree.DIFFICULTY_CHOICES,
+        required=False,
+        initial=ProjectTree.DIFFICULTY_MEDIUM,
+        label="烧脑程度",
+    )
+    source_kind = forms.ChoiceField(
+        choices=ProjectTree.SOURCE_CHOICES,
+        required=False,
+        initial=ProjectTree.SOURCE_ORIGINAL,
+        label="来源类型",
+    )
+    play_slug = forms.SlugField(
+        required=False,
+        max_length=40,
+        label="站内直玩标识（仅管理员/自托管 Web 游戏使用）",
+        widget=forms.TextInput(attrs={"placeholder": "例如：flip-grid（对应 static/games/flip-grid/index.html）"}),
+    )
     note = forms.CharField(
         required=False,
         max_length=140,
         label="种树寄语（选填）",
         widget=forms.TextInput(
-            attrs={"placeholder": "例如：刚买好域名，准备用周末写出第一个可用原型"}
+            attrs={"placeholder": "例如：刚跑通前 5 关核心规则，欢迎试玩官来测难度曲线"}
         ),
     )
 
     class Meta:
         model = ProjectTree
-        fields = ["name", "tagline", "url", "url_locked", "started_on", "species", "stage"]
+        fields = [
+            "name",
+            "tagline",
+            "genre",
+            "play_mode",
+            "difficulty",
+            "source_kind",
+            "url",
+            "play_slug",
+            "url_locked",
+            "started_on",
+            "species",
+            "stage",
+        ]
         widgets = {
             "name": forms.TextInput(
-                attrs={"maxlength": 20, "placeholder": "例如：布丁谷 / BudCLI"}
+                attrs={"maxlength": 20, "placeholder": "例如：折叠回廊 / 极简推箱 v0.2"}
             ),
             "tagline": forms.TextInput(
-                attrs={"maxlength": 60, "placeholder": "用一句话讲清楚这个项目解决什么问题"}
+                attrs={"maxlength": 60, "placeholder": "用一句话讲清楚核心规则与好玩之处"}
             ),
             "url": forms.URLInput(
-                attrs={"placeholder": "https://...（选填，官网、Demo 或 GitHub 仓库）"}
+                attrs={"placeholder": "https://...（选填，浏览器试玩地址、itch.io 或 Steam 页）"}
             ),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
         today_str = timezone.localdate().isoformat()
         self.fields["started_on"].widget.attrs["max"] = today_str
         if not self.is_bound and not self.initial.get("started_on"):
             self.initial["started_on"] = today_str
+        is_staff = bool(user and (user.is_staff or user.is_superuser))
+        can_curate = is_staff or bool(user and user.tier_level >= 2)
+        if not is_staff:
+            self.fields.pop("play_slug", None)
+        if not can_curate:
+            self.fields.pop("source_kind", None)
 
     def clean_name(self):
         value = (self.cleaned_data.get("name") or "").strip()
         if not value:
-            raise forms.ValidationError("请填写项目名称。")
+            raise forms.ValidationError("请填写作品名称。")
         return value
 
     def clean_tagline(self):
         value = (self.cleaned_data.get("tagline") or "").strip()
         if not value:
-            raise forms.ValidationError("请用一句话介绍这个项目。")
+            raise forms.ValidationError("请用一句话介绍这个作品的玩法亮点。")
         return value
+
+    def clean_genre(self):
+        return (self.cleaned_data.get("genre") or "").strip() or ProjectTree.GENRE_LOGIC
+
+    def clean_play_mode(self):
+        return (self.cleaned_data.get("play_mode") or "").strip() or ProjectTree.PLAY_WEB_EXTERNAL
+
+    def clean_difficulty(self):
+        return (self.cleaned_data.get("difficulty") or "").strip() or ProjectTree.DIFFICULTY_MEDIUM
+
+    def clean_source_kind(self):
+        return (self.cleaned_data.get("source_kind") or "").strip() or ProjectTree.SOURCE_ORIGINAL
 
     def clean_started_on(self):
         value = self.cleaned_data.get("started_on")
@@ -414,38 +548,103 @@ class ProjectTreePlantForm(forms.ModelForm):
 class ProjectTreeEditForm(forms.ModelForm):
     url_locked = forms.BooleanField(
         required=False,
-        label="对外隐藏项目链接（加锁保密，仅自己可见真实地址）",
+        label="对外隐藏试玩链接（加锁保密，仅自己可见真实地址）",
     )
     started_on = forms.DateField(
         required=True,
         label="播种 · 启动日期",
         widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-        error_messages={"required": "请选择项目的播种 · 启动日期。"},
+        error_messages={"required": "请选择作品的播种 · 启动日期。"},
     )
     species = forms.ChoiceField(
         choices=TREE_SPECIES_CHOICES,
         label="选择树种",
     )
+    genre = forms.ChoiceField(
+        choices=ProjectTree.GENRE_CHOICES,
+        required=False,
+        label="益智类型",
+    )
+    play_mode = forms.ChoiceField(
+        choices=ProjectTree.PLAY_MODE_CHOICES,
+        required=False,
+        label="游玩方式",
+    )
+    difficulty = forms.ChoiceField(
+        choices=ProjectTree.DIFFICULTY_CHOICES,
+        required=False,
+        label="烧脑程度",
+    )
+    source_kind = forms.ChoiceField(
+        choices=ProjectTree.SOURCE_CHOICES,
+        required=False,
+        label="来源类型",
+    )
+    play_slug = forms.SlugField(
+        required=False,
+        max_length=40,
+        label="站内直玩标识（仅管理员/自托管 Web 游戏使用）",
+        widget=forms.TextInput(attrs={"placeholder": "例如：flip-grid"}),
+    )
 
     class Meta:
         model = ProjectTree
-        fields = ["name", "tagline", "url", "url_locked", "started_on", "species"]
+        fields = [
+            "name",
+            "tagline",
+            "genre",
+            "play_mode",
+            "difficulty",
+            "source_kind",
+            "url",
+            "play_slug",
+            "url_locked",
+            "started_on",
+            "species",
+        ]
         widgets = ProjectTreePlantForm.Meta.widgets
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
         self.fields["started_on"].widget.attrs["max"] = timezone.localdate().isoformat()
         if not self.is_bound and self.instance and self.instance.pk:
             if self.instance.started_on:
                 self.initial["started_on"] = self.instance.started_on.isoformat()
             if self.instance.is_mystic:
                 self.initial["url_locked"] = True
+        is_staff = bool(user and (user.is_staff or user.is_superuser))
+        can_curate = is_staff or bool(user and user.tier_level >= 2)
+        if not is_staff:
+            self.fields.pop("play_slug", None)
+        if not can_curate:
+            self.fields.pop("source_kind", None)
 
     def clean_name(self):
         return ProjectTreePlantForm.clean_name(self)
 
     def clean_tagline(self):
         return ProjectTreePlantForm.clean_tagline(self)
+
+    def clean_genre(self):
+        return (self.cleaned_data.get("genre") or "").strip() or (
+            self.instance.genre if self.instance and self.instance.pk else ProjectTree.GENRE_LOGIC
+        )
+
+    def clean_play_mode(self):
+        return (self.cleaned_data.get("play_mode") or "").strip() or (
+            self.instance.play_mode if self.instance and self.instance.pk else ProjectTree.PLAY_WEB_EXTERNAL
+        )
+
+    def clean_difficulty(self):
+        return (self.cleaned_data.get("difficulty") or "").strip() or (
+            self.instance.difficulty if self.instance and self.instance.pk else ProjectTree.DIFFICULTY_MEDIUM
+        )
+
+    def clean_source_kind(self):
+        return (self.cleaned_data.get("source_kind") or "").strip() or (
+            self.instance.source_kind if self.instance and self.instance.pk else ProjectTree.SOURCE_ORIGINAL
+        )
 
     def clean_started_on(self):
         return ProjectTreePlantForm.clean_started_on(self)
@@ -539,7 +738,7 @@ class TreeNoteForm(forms.ModelForm):
                 attrs={
                     "rows": 3,
                     "maxlength": 300,
-                    "placeholder": "在树下留一句试用体验、具体建议或鼓励吧（支持 Markdown，最多 300 字）……",
+                    "placeholder": "玩到了哪一关？最让你眼前一亮的顿悟瞬间是什么？在哪里卡壳或差点弃坑？（支持 Markdown 与 ||防剧透||，最多 300 字）",
                 }
             )
         }

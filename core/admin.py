@@ -29,6 +29,7 @@ from .models import (
 class UserAdmin(BaseUserAdmin):
     list_display = (
         "username",
+        "role",
         "invited_by",
         "invite_quota",
         "invite_unlocked",
@@ -37,7 +38,7 @@ class UserAdmin(BaseUserAdmin):
         "is_active",
         "date_joined",
     )
-    list_filter = ("is_staff", "is_active", "invite_unlocked", "invite_revoked")
+    list_filter = ("role", "is_staff", "is_active", "invite_unlocked", "invite_revoked")
     search_fields = ("username", "email", "working_on", "website_url")
     raw_id_fields = ("invited_by",)
     actions = ["ban_with_soft_accountability", "revoke_invites", "unfreeze_invites"]
@@ -46,6 +47,7 @@ class UserAdmin(BaseUserAdmin):
             "布丁谷资料与邀请树",
             {
                 "fields": (
+                    "role",
                     "invited_by",
                     "invite_quota",
                     "invite_unlocked",
@@ -351,6 +353,7 @@ class KnockRequestAdmin(admin.ModelAdmin):
 class PostAdmin(admin.ModelAdmin):
     list_display = (
         "title",
+        "kind",
         "author",
         "is_draft",
         "thanks_count",
@@ -359,7 +362,7 @@ class PostAdmin(admin.ModelAdmin):
         "flag_exempt",
         "created_at",
     )
-    list_filter = ("is_draft", "flag_exempt", "created_at")
+    list_filter = ("kind", "is_draft", "flag_exempt", "created_at")
     list_editable = ("is_draft", "flag_exempt")
     search_fields = ("title", "url", "body_md", "author__username")
     raw_id_fields = ("author", "tree")
@@ -454,16 +457,20 @@ class ProjectTreeAdmin(admin.ModelAdmin):
     list_display = (
         "name",
         "owner",
+        "genre",
+        "play_mode",
+        "difficulty",
+        "source_kind",
+        "play_slug",
         "species",
         "url_locked",
         "stage",
         "water_count",
         "started_on",
-        "archived_on",
         "stage_updated_at",
     )
-    list_filter = ("stage", "species", "url_locked", "created_at")
-    search_fields = ("name", "tagline", "epitaph", "url", "owner__username")
+    list_filter = ("genre", "play_mode", "difficulty", "source_kind", "stage", "species", "url_locked", "created_at")
+    search_fields = ("name", "tagline", "epitaph", "url", "play_slug", "owner__username")
     raw_id_fields = ("owner",)
     readonly_fields = ("created_at",)
     inlines = [TreeLogInline]
@@ -487,9 +494,9 @@ class TreeWaterAdmin(admin.ModelAdmin):
 
 @admin.register(TreeNote)
 class TreeNoteAdmin(admin.ModelAdmin):
-    list_display = ("short_body", "tree", "author", "is_folded", "created_at")
-    list_filter = ("is_folded", "created_at")
-    list_editable = ("is_folded",)
+    list_display = ("short_body", "tree", "author", "is_adopted", "is_folded", "created_at")
+    list_filter = ("is_adopted", "is_folded", "created_at")
+    list_editable = ("is_adopted", "is_folded")
     search_fields = ("body_md", "tree__name", "author__username")
     raw_id_fields = ("tree", "author")
 

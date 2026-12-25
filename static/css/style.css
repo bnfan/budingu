@@ -1929,13 +1929,448 @@ textarea { resize: vertical; }
   white-space: nowrap;
 }
 
+/* =========================================================================
+   Puzzle Community v1.0: Spoilers, Dual Roles, Playable Strip, Adoption, Play Shell
+   ========================================================================= */
+
+/* Native ||spoiler|| mask */
+.spoiler {
+  display: inline;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: transparent;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.spoiler * {
+  visibility: hidden;
+}
+.spoiler:hover {
+  opacity: 0.88;
+}
+.spoiler.is-revealed {
+  background: var(--maple-soft);
+  color: var(--ink);
+  user-select: text;
+}
+.spoiler.is-revealed * {
+  visibility: visible;
+}
+
+/* Role badges */
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.role-badge-creator {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: var(--green-border);
+}
+.role-badge-player {
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--blue);
+  border-color: rgba(37, 99, 235, 0.25);
+}
+
+/* Registration dual-role selector cards */
+.role-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.role-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 13px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.role-card input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.role-card:hover {
+  border-color: var(--maple);
+}
+.role-card.is-selected {
+  border-color: var(--maple);
+  background: var(--maple-soft);
+}
+.role-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.role-card-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* Post kind badges */
+.post-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  margin-right: 4px;
+  vertical-align: 1px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink-soft);
+}
+.post-kind-playtest {
+  background: var(--maple-soft);
+  color: var(--maple);
+  border-color: rgba(196, 75, 37, 0.28);
+}
+.post-kind-hint {
+  background: rgba(124, 58, 237, 0.08);
+  color: #7c3aed;
+  border-color: rgba(124, 58, 237, 0.24);
+}
+.post-kind-design {
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--blue);
+  border-color: rgba(37, 99, 235, 0.24);
+}
+.post-kind-review {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: var(--green-border);
+}
+
+/* Home playable puzzle showcase strip */
+.play-strip-card {
+  margin-bottom: 14px;
+}
+.play-strip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px 14px;
+}
+.play-mini-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.play-mini-body {
+  min-width: 0;
+  flex: 1;
+}
+.play-mini-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.play-mini-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+}
+.play-mini-tagline {
+  margin: 4px 0 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.play-mini-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.play-now-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--maple);
+  color: #fff !important;
+  text-decoration: none !important;
+  line-height: 1.45;
+}
+.play-now-btn:hover {
+  opacity: 0.9;
+}
+
+/* Forest / Puzzle Library filters & metadata pills */
+.forest-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg);
+}
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-decoration: none;
+}
+.filter-pill:hover {
+  border-color: var(--maple);
+  color: var(--maple);
+}
+.filter-pill.active {
+  background: var(--maple);
+  color: #fff;
+  border-color: var(--maple);
+}
+.filter-pill-play.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.tree-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+}
+.meta-pill-curated {
+  color: var(--blue);
+  border-color: rgba(37, 99, 235, 0.25);
+  background: rgba(37, 99, 235, 0.06);
+}
+.meta-pill-hard {
+  color: var(--maple);
+  border-color: rgba(196, 75, 37, 0.26);
+  background: var(--maple-soft);
+}
+
+/* Tree note adoption (有效反馈) */
+.adopt-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.adopted-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--green-bg);
+  color: var(--green);
+  border: 1px solid var(--green-border);
+}
+.adopt-btn {
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.adopt-btn:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+.adopt-btn.is-adopted {
+  color: var(--muted);
+  background: transparent;
+}
+
+/* Inline /play/<slug>/ fullscreen game shell */
+.play-shell-body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+}
+.play-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.play-topbar-left,
+.play-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.play-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.play-back-link:hover {
+  color: var(--maple);
+}
+.play-game-title {
+  font-size: 14.5px;
+}
+.play-stage-wrap {
+  flex: 1;
+  display: flex;
+  min-height: calc(100vh - 92px);
+}
+.play-stage-iframe {
+  width: 100%;
+  min-height: calc(100vh - 92px);
+  border: 0;
+  display: block;
+  background: var(--surface);
+}
+.play-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+/* Knock unified entry gate cards */
+.knock-gate-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.knock-gate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.knock-gate-player {
+  border-color: rgba(37, 99, 235, 0.25);
+}
+.knock-gate-creator {
+  border-color: var(--green-border);
+}
+.knock-gate-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.knock-gate-badge {
+  display: inline-flex;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--blue);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+}
+.knock-gate-badge-creator {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: var(--green-border);
+}
+.knock-gate-desc {
+  margin: 2px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  flex: 1;
+}
+.knock-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.knock-apply-panel {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-soft);
+}
+
 /* Responsive: collapse right sidebar below main content on mobile/tablet */
 @media (max-width: 880px) {
   .layout { grid-template-columns: 1fr; }
   .nav-search { display: none; }
 }
 @media (max-width: 640px) {
-  .forest-grid { grid-template-columns: 1fr; }
+  .forest-grid,
+  .play-strip-grid,
+  .role-picker,
+  .knock-gate-grid { grid-template-columns: 1fr; }
   .species-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tree-preview-strip,
   .tree-stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }

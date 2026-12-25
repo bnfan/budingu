@@ -4,7 +4,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}布丁谷 · budingu.com{% endblock %}</title>
+  <title>{% block title %}布丁谷 · 益智 Web 小游戏开发社区{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}布丁谷（budingu.com）是一个面向种树人（创作者）与试玩官（玩家）的益智 Web 小游戏开发社区：浏览器直玩独立益智作品、记录成长游戏树、无剧透防剧透讨论与深度试玩反馈。{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}布丁谷 · 益智 Web 小游戏开发社区{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}浏览器直玩烧脑 Web 益智小游戏，种下你的游戏树，和试玩官一起打磨好作品。{% endblock %}">
+  <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="{% static maple_logo_path %}">
   <link rel="alternate" type="application/rss+xml" title="布丁谷 · RSS" href="{% url 'rss_feed' %}">
   <script>
@@ -31,13 +35,13 @@
         <nav class="nav-links" aria-label="主导航">
           <a href="{% url 'home' %}" class="{% if feed == 'home' %}active{% endif %}">首页</a>
           <span class="nav-sep">·</span>
+          <a href="{% url 'forest' %}" class="{% if feed == 'forest' %}active{% endif %}">谷林</a>
+          <span class="nav-sep">·</span>
           <a href="{% url 'latest' %}" class="{% if feed == 'latest' %}active{% endif %}">最新</a>
           <span class="nav-sep">·</span>
           <a href="{% url 'recent_comments' %}" class="{% if feed == 'comments' %}active{% endif %}">回应</a>
           <span class="nav-sep">·</span>
           <a href="{% url 'sandbox' %}" class="{% if feed == 'sandbox' %}active{% endif %}">沙盒</a>
-          <span class="nav-sep">·</span>
-          <a href="{% url 'forest' %}" class="{% if feed == 'forest' %}active{% endif %}">谷林</a>
         </nav>
       </div>
 
@@ -90,7 +94,7 @@
   <footer class="wrap site-footer">
     <span>
       <img class="px-icon" src="{% static maple_logo_path %}" alt="">
-      布丁谷 budingu.com · 一个邀请制产品开发小社区
+      布丁谷 budingu.com · 益智 Web 小游戏开发社区
     </span>
     <span>
       <a href="{% url 'about' %}">关于</a> ·
@@ -109,6 +113,12 @@
         });
       }
       document.addEventListener('click', function (e) {
+        var spoiler = e.target.closest('.spoiler');
+        if (spoiler) {
+          var revealed = spoiler.classList.toggle('is-revealed');
+          spoiler.setAttribute('aria-expanded', revealed ? 'true' : 'false');
+          return;
+        }
         var toggle = e.target.closest('[data-emote-toggle]');
         if (toggle) {
           var wrap = toggle.closest('.emote-picker-wrap');
@@ -146,6 +156,11 @@
       });
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') closeAllEmotePopovers(null);
+        if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('spoiler')) {
+          e.preventDefault();
+          var revealed = e.target.classList.toggle('is-revealed');
+          e.target.setAttribute('aria-expanded', revealed ? 'true' : 'false');
+        }
       });
     })();
   </script>

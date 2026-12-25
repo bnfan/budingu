@@ -1,0 +1,86 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if tree %}{{ tree.name }} · 浏览器直玩{% else %}{{ slug }} · 试玩{% endif %} · 布丁谷</title>
+  <meta name="description" content="{% if tree %}{{ tree.tagline }} — 在布丁谷免费在线试玩并参与益智设计讨论。{% else %}布丁谷 Web 益智小游戏直玩游乐场。{% endif %}">
+  <meta property="og:title" content="{% if tree %}{{ tree.name }} · 布丁谷益智试玩{% else %}{{ slug }} · 布丁谷{% endif %}">
+  <meta property="og:description" content="{% if tree %}{{ tree.tagline }}{% else %}在布丁谷浏览器直玩有趣的独立益智小游戏{% endif %}">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="{% static maple_logo_path %}">
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('budingu-theme'); } catch (e) {}
+      var theme = (saved === 'dark' || saved === 'light')
+        ? saved
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v={{ css_version }}">
+</head>
+<body class="play-shell-body">
+  <header class="play-topbar">
+    <div class="play-topbar-left">
+      <a class="play-back-link" href="{% if tree %}{% url 'tree_detail' tree.pk %}{% else %}{% url 'forest' %}{% endif %}">
+        <img class="px-icon" src="{% static maple_logo_path %}" alt="">
+        <span>&larr; 布丁谷</span>
+      </a>
+      <span class="nav-sep">·</span>
+      <strong class="play-game-title">{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %}</strong>
+      {% if tree %}
+        <span class="post-tag" style="font-size:11px;">{{ tree.get_genre_display }}</span>
+        <span class="post-tag" style="font-size:11px;">{{ tree.get_difficulty_display }}</span>
+      {% endif %}
+    </div>
+
+    <div class="play-topbar-right">
+      {% if hint_post %}
+        <a class="btn btn-ghost btn-sm" href="{% url 'post_detail' hint_post.pk %}">无剧透提示</a>
+      {% endif %}
+      {% if tree %}
+        <a class="btn btn-ghost btn-sm" href="{% url 'tree_detail' tree.pk %}#notes">写试玩反馈</a>
+      {% endif %}
+      {% if next_game %}
+        <a
+          class="btn btn-sm"
+          href="{{ next_game.public_play_href }}"
+          {% if next_game.play_opens_new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+        >&#9654; 下一款：{{ next_game.name }}</a>
+      {% else %}
+        <a class="btn btn-sm" href="{% url 'forest' %}?playable=1">逛谷林</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="play-stage-wrap">
+    <iframe
+      class="play-stage-iframe"
+      src="{{ game_iframe_src }}"
+      title="{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %}"
+      allow="fullscreen; clipboard-write"
+      loading="eager"
+    ></iframe>
+  </main>
+
+  <footer class="play-footer">
+    <span>
+      {% if tree %}
+        作者：<a href="{% url 'profile' tree.owner.username %}" style="text-decoration:underline;">{{ tree.owner.username }}</a>
+        · {{ tree.tagline }}
+      {% else %}
+        布丁谷 · 益智 Web 小游戏开发社区
+      {% endif %}
+    </span>
+    <span>
+      {% if tree %}
+        <a href="{% url 'tree_detail' tree.pk %}">查看游戏树</a> ·
+      {% endif %}
+      <a href="{% url 'forest' %}?playable=1">更多浏览器直玩益智</a>
+    </span>
+  </footer>
+</body>
+</html>

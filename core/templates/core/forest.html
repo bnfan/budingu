@@ -8,34 +8,60 @@
   <div class="card-head">
     <div>
       <strong style="font-size:15.5px;">谷林</strong>
-      <span class="help" style="margin-left:6px;">记录项目从播种到枯木的一生 · 按信任阶梯最多可同时种 3 棵树</span>
+      <span class="help" style="margin-left:6px;">种树人在这里打磨 Web 益智作品，试玩官点开即玩、浇水并写反馈</span>
     </div>
 
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       {% if user.is_authenticated %}
         <span class="help" style="margin:0;font-family:var(--mono);" title="每人每天最多给 {{ water_daily_limit }} 棵不同的活树各浇 1 次水">今日浇水 {{ water_daily_used }}/{{ water_daily_limit }}</span>
-        {% if can_plant_more %}
+        {% if user.is_player and not user.is_staff and not user.is_superuser %}
+          <span class="role-badge role-badge-player">🎮 {{ user.member_tier_label }}</span>
+        {% elif can_plant_more %}
           {% if my_active_trees_count == 1 %}
             <a class="btn btn-ghost btn-sm" href="{% url 'tree_detail' my_active_tree.pk %}">我的树 ({{ my_active_trees_count }}/{{ my_max_active_trees }})</a>
           {% elif my_active_trees_count > 1 %}
             <a class="btn btn-ghost btn-sm" href="{% url 'profile' user.username %}">我的树 ({{ my_active_trees_count }}/{{ my_max_active_trees }})</a>
           {% endif %}
-          <a class="btn btn-sm" href="{% url 'tree_plant' %}">+ 种下一棵树</a>
+          <a class="btn btn-sm" href="{% url 'tree_plant' %}">+ 种下游戏树</a>
         {% elif my_active_trees_count == 1 %}
           <a class="btn btn-ghost btn-sm" href="{% url 'tree_detail' my_active_tree.pk %}">我的树：{{ my_active_tree.name }}</a>
         {% else %}
           <a class="btn btn-ghost btn-sm" href="{% url 'profile' user.username %}">我的树 ({{ my_active_trees_count }}/{{ my_max_active_trees }})</a>
         {% endif %}
       {% else %}
-        <a class="btn btn-ghost btn-sm" href="{% url 'login' %}?next={% url 'tree_plant' %}">登录后种树</a>
+        <a class="btn btn-ghost btn-sm" href="{% url 'knock' %}">敲门入谷</a>
       {% endif %}
     </div>
   </div>
 
+  <!-- Genre & Playable Quick Filters -->
+  <div class="forest-filter-bar" aria-label="按益智类型与游玩方式筛选">
+    <a
+      class="filter-pill filter-pill-play {% if playable_only %}active{% endif %}"
+      href="{% url 'forest' %}?{% if not playable_only %}playable=1{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}{% if source_filter != 'all' %}&source={{ source_filter }}{% endif %}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}"
+    >&#9654; 仅看浏览器直玩</a>
+    <a
+      class="filter-pill {% if genre_filter == 'all' %}active{% endif %}"
+      href="{% url 'forest' %}?{% if playable_only %}playable=1&{% endif %}{% if source_filter != 'all' %}source={{ source_filter }}&{% endif %}{% if stage_filter != 'all' %}stage={{ stage_filter }}{% endif %}"
+    >全部类型</a>
+    {% for code, label in genre_choices %}
+      <a
+        class="filter-pill {% if genre_filter == code %}active{% endif %}"
+        href="{% url 'forest' %}?genre={{ code }}{% if playable_only %}&playable=1{% endif %}{% if source_filter != 'all' %}&source={{ source_filter }}{% endif %}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}"
+      >{{ label }}</a>
+    {% endfor %}
+    {% if source_filter == 'curated' %}
+      <a class="filter-pill active" href="{% url 'forest' %}?{% if playable_only %}playable=1&{% endif %}{% if genre_filter != 'all' %}genre={{ genre_filter }}&{% endif %}{% if stage_filter != 'all' %}stage={{ stage_filter }}{% endif %}">精选收录 &times;</a>
+    {% else %}
+      <a class="filter-pill" href="{% url 'forest' %}?source=curated{% if playable_only %}&playable=1{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}">只看精选收录</a>
+    {% endif %}
+  </div>
+
+  <!-- Stage Tabs -->
   <div class="forest-tabs" role="tablist" aria-label="按生命阶段筛选">
     {% for tab in stage_tabs %}
       <a
-        href="{% if tab.id == 'all' %}{% url 'forest' %}{% else %}{% url 'forest' %}?stage={{ tab.id }}{% endif %}"
+        href="{% url 'forest' %}?{% if tab.id != 'all' %}stage={{ tab.id }}&{% endif %}{% if playable_only %}playable=1&{% endif %}{% if genre_filter != 'all' %}genre={{ genre_filter }}&{% endif %}{% if source_filter != 'all' %}source={{ source_filter }}{% endif %}"
         class="forest-tab {% if stage_filter == tab.id %}active{% endif %}"
       >
         <span>{{ tab.label }}</span>
@@ -57,12 +83,21 @@
               <a class="forest-tree-name" href="{% url 'tree_detail' tree.pk %}">{{ tree.name }}</a>
               <span class="tree-stage-badge stage-{{ tree.stage }}">{{ tree.get_stage_display }}</span>
               {% if tree.is_mystic %}
-                <span class="tree-mystic-badge" title="保密项目 · 神秘树">神秘树</span>
+                <span class="tree-mystic-badge" title="保密开发原型 · 神秘树">神秘树</span>
               {% endif %}
               {% if tree.has_locked_url %}
-                <span class="tree-lock-pill is-mini" title="该项目链接已加锁保密，暂不对外部公开">
+                <span class="tree-lock-pill is-mini" title="试玩地址已加锁保密，暂不对外部公开">
                   <img class="px-icon" src="{% static 'icons/lock.svg' %}" alt="链接已保密">
                 </span>
+              {% endif %}
+            </div>
+
+            <div class="tree-meta-pills">
+              <span class="meta-pill">{{ tree.get_genre_display }}</span>
+              <span class="meta-pill">{{ tree.get_play_mode_display }}</span>
+              <span class="meta-pill {% if tree.difficulty == 'hard' %}meta-pill-hard{% endif %}">{{ tree.get_difficulty_display }}</span>
+              {% if tree.is_curated %}
+                <span class="meta-pill meta-pill-curated">精选收录</span>
               {% endif %}
             </div>
 
@@ -73,19 +108,22 @@
             {% endif %}
 
             <div class="forest-card-meta">
+              {% if tree.public_play_href %}
+                <a
+                  class="play-now-btn"
+                  href="{{ tree.public_play_href }}"
+                  {% if tree.play_opens_new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+                >&#9654; 试玩</a>
+              {% endif %}
               <a class="forest-owner" href="{% url 'profile' tree.owner.username %}">
                 <img class="px-avatar" src="{{ tree.owner.avatar_url }}" alt="">
                 <span>{{ tree.owner.username }}</span>
               </a>
               <span class="meta-dot">·</span>
               <span>{{ tree.age_label }}</span>
-              {% if tree.visible_posts_count %}
-                <span class="meta-dot">·</span>
-                <a href="{% url 'tree_detail' tree.pk %}#timeline">{{ tree.visible_posts_count }} 帖</a>
-              {% endif %}
               {% if tree.visible_notes_count %}
                 <span class="meta-dot">·</span>
-                <a href="{% url 'tree_detail' tree.pk %}#notes">{{ tree.visible_notes_count }} 留言</a>
+                <a href="{% url 'tree_detail' tree.pk %}#notes">{{ tree.visible_notes_count }} 反馈</a>
               {% endif %}
               {% include "partials/tree_water_btn.html" with tree=tree mode="card" %}
             </div>
@@ -98,26 +136,26 @@
       <nav class="pager">
         <div>
           {% if page_obj.has_previous %}
-            <a href="?page={{ page_obj.previous_page_number }}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}">&larr; 上一页</a>
+            <a href="?page={{ page_obj.previous_page_number }}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}{% if playable_only %}&playable=1{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}{% if source_filter != 'all' %}&source={{ source_filter }}{% endif %}">&larr; 上一页</a>
           {% endif %}
         </div>
         <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
         <div>
           {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}">下一页 &rarr;</a>
+            <a href="?page={{ page_obj.next_page_number }}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}{% if playable_only %}&playable=1{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}{% if source_filter != 'all' %}&source={{ source_filter }}{% endif %}">下一页 &rarr;</a>
           {% endif %}
         </div>
       </nav>
     {% endif %}
   {% else %}
     <div class="card-pad">
-      {% if stage_filter == 'all' %}
-        <p class="help" style="margin:0 0 12px;">谷林刚开垦出来，还没有人种下第一棵树。</p>
-        {% if user.is_authenticated and can_plant_more %}
-          <a class="btn btn-sm" href="{% url 'tree_plant' %}">种下布丁谷的第一棵树</a>
+      {% if stage_filter == 'all' and genre_filter == 'all' and not playable_only and source_filter == 'all' %}
+        <p class="help" style="margin:0 0 12px;">谷林刚开垦出来，还没有种树人种下第一棵游戏树。</p>
+        {% if can_plant_more %}
+          <a class="btn btn-sm" href="{% url 'tree_plant' %}">种下布丁谷的第一棵益智游戏树</a>
         {% endif %}
       {% else %}
-        <p class="help" style="margin:0;">当前阶段还没有项目树，<a href="{% url 'forest' %}" style="color:var(--maple);"><u>查看全部谷林</u></a>。</p>
+        <p class="help" style="margin:0;">当前筛选条件下还没有益智游戏树，<a href="{% url 'forest' %}" style="color:var(--maple);text-decoration:underline;">查看全部</a>。</p>
       {% endif %}
     </div>
   {% endif %}

@@ -1,0 +1,20 @@
+<span id="adopt-slot-{{ note.pk }}" class="adopt-slot">
+  {% if note.is_adopted %}
+    <span class="adopted-badge" title="种树人已将该条反馈采纳为有效反馈，计入试玩官成长">★ 有效反馈</span>
+  {% endif %}
+  {% if is_owner and note.author_id != note.tree.owner_id %}
+    <form
+      class="inline-form"
+      method="post"
+      action="{% url 'tree_note_adopt' note.pk %}"
+      hx-post="{% url 'tree_note_adopt' note.pk %}"
+      hx-target="#adopt-slot-{{ note.pk }}"
+      hx-swap="outerHTML"
+    >
+      {% csrf_token %}
+      <button type="submit" class="adopt-btn {% if note.is_adopted %}is-adopted{% endif %}" title="{% if note.is_adopted %}取消采纳{% else %}标记为有效反馈，帮助该试玩官升级{% endif %}">
+        {% if note.is_adopted %}取消采纳{% else %}★ 采纳反馈{% endif %}
+      </button>
+    </form>
+  {% endif %}
+</span>

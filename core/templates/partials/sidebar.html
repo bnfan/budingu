@@ -8,11 +8,18 @@
         <img src="{{ user.avatar_url }}" alt="{{ user.username }}">
       </a>
       <div style="min-width:0;flex:1;">
-        <div style="font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;">
+        <div style="font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <a href="{% url 'profile' user.username %}">{{ user.username }}</a>
+          <span class="role-badge role-badge-{{ user.role }}">{{ user.member_tier_label }}</span>
         </div>
-        <div class="help" style="margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-          {{ user.working_on|default:"去个人资料写一句正在折腾的事" }}
+        <div class="help" style="margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          {% if user.working_on %}
+            {{ user.working_on }}
+          {% elif user.is_player %}
+            去资料写一句最近在玩的益智游戏
+          {% else %}
+            去资料写一句正在打磨的益智游戏
+          {% endif %}
         </div>
       </div>
       <form class="inline-form" method="post" action="{% url 'logout' %}" style="margin-left:auto;flex-shrink:0;">
@@ -39,7 +46,7 @@
     </div>
 
     {% if user.is_in_silent_period %}
-      <a class="btn btn-block" href="{% url 'sandbox' %}">去谷口沙盒热身</a>
+      <a class="btn btn-block" href="{% url 'sandbox' %}">去沙盒热身</a>
       <div class="help" style="margin-top:6px;">静默期剩余约 {{ user.silent_remaining_text }}</div>
     {% else %}
       <a class="btn btn-block" href="{% url 'post_create' %}">+ 发布新帖</a>
@@ -54,10 +61,15 @@
         {% endif %}
         <span>我的提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</span>
       </a>
-      {% if sidebar_user_active_trees_count == 1 %}
+      {% if user.is_player and not user.is_staff and not user.is_superuser %}
+        <a href="{% url 'forest' %}?playable=1">
+          <img class="px-icon" src="{% static 'icons/water-drop-lit.svg' %}" alt="">
+          <span>去试玩游戏</span>
+        </a>
+      {% elif sidebar_user_active_trees_count == 1 %}
         <a href="{% url 'tree_detail' sidebar_user_active_tree.pk %}">
           <img class="px-icon" src="{{ sidebar_user_active_tree.icon_url }}" alt="">
-          <span>我的树</span>
+          <span>我的游戏树</span>
         </a>
       {% elif sidebar_user_active_trees_count > 1 %}
         <a href="{% url 'profile' user.username %}">
@@ -67,7 +79,7 @@
       {% else %}
         <a href="{% url 'tree_plant' %}">
           <img class="px-icon" src="{% static 'icons/sprout.svg' %}" alt="">
-          <span>种一棵树</span>
+          <span>种下游戏树</span>
         </a>
       {% endif %}
       <a href="{% url 'profile_edit' %}">
@@ -76,7 +88,7 @@
       </a>
       <a href="{% url 'invites' %}">
         <img class="px-icon" src="{% static 'icons/key.svg' %}" alt="">
-        <span>发放邀请码</span>
+        <span>老友邀请</span>
       </a>
       {% if user.is_staff %}
         <a href="/admin/" style="color:var(--maple);">
@@ -93,7 +105,7 @@
       <div style="font-weight:700;font-size:15px;">你好啊，陌生的旅人！</div>
     </div>
     <p class="help" style="margin: 0 0 12px; line-height: 1.55;">
-      这里聚集着一群认真打磨小工具、小游戏、小网站的「数字手艺人」。茶刚沏好，如果手里也有个想慢慢种起来的小作品，欢迎敲门进来聊聊。
+      布丁谷是一个益智 Web 小游戏社区，在这里，你可以成为<strong>种树人（Creator）</strong>也可以成为<strong>试玩官（Player）</strong>，欢迎入住！
     </p>
     <div style="display:flex; gap:8px;">
       <a class="btn" style="flex:1;" href="{% url 'knock' %}">敲门入谷</a>
@@ -112,24 +124,24 @@
   </h3>
   <div style="display:flex;flex-direction:column;gap:6px;">
     <a class="side-board-link" href="{% url 'home' %}">
-      <span>首页 · 谷内热议</span>
+      <span>首页 · 谷内热点</span>
       <span style="font-family:var(--mono);font-size:11px;color:var(--maple);">HOT</span>
     </a>
+    <a class="side-board-link" href="{% url 'forest' %}">
+      <span>后山 · 谷林</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--green);">{{ sidebar_forest_count }} 款</span>
+    </a>
     <a class="side-board-link" href="{% url 'latest' %}">
-      <span>最新 · 按时间排序</span>
+      <span>最新 · 全部讨论</span>
       <span style="font-family:var(--mono);font-size:11px;color:var(--muted);">NEW</span>
     </a>
     <a class="side-board-link" href="{% url 'recent_comments' %}">
-      <span>回应 · 实时讨论</span>
+      <span>回应 · 实时交流</span>
       <span style="font-family:var(--mono);font-size:11px;color:var(--blue);">TALK</span>
     </a>
     <a class="side-board-link" href="{% url 'sandbox' %}">
       <span>谷口 · 沙盒</span>
       <span style="font-family:var(--mono);font-size:11px;color:var(--muted);">24h · {{ sidebar_sandbox_count }}</span>
-    </a>
-    <a class="side-board-link" href="{% url 'forest' %}">
-      <span>后山 · 谷林</span>
-      <span style="font-family:var(--mono);font-size:11px;color:var(--green);">{{ sidebar_forest_count }} 棵</span>
     </a>
     <a class="side-board-link" href="{% url 'invite_tree' %}">
       <span>小镇 · 家族树</span>
@@ -147,7 +159,7 @@
   <div class="side-stats-grid" style="margin-top:0;">
     <div class="stat-cell">
       <span class="stat-num">{{ sidebar_stats.members }}</span>
-      <span class="stat-label">谷民</span>
+      <span class="stat-label">居民</span>
     </div>
     <div class="stat-cell">
       <span class="stat-num">{{ sidebar_stats.posts }}</span>
@@ -155,7 +167,7 @@
     </div>
     <div class="stat-cell">
       <span class="stat-num">{{ sidebar_stats.comments }}</span>
-      <span class="stat-label">回复</span>
+      <span class="stat-label">回应</span>
     </div>
   </div>
 
@@ -163,7 +175,7 @@
     <div class="help" style="margin: 10px 0 6px;">最近入谷伙伴</div>
     <div class="member-chips">
       {% for m in sidebar_recent_members %}
-        <a class="member-chip" href="{% url 'profile' m.username %}">
+        <a class="member-chip" href="{% url 'profile' m.username %}" title="{{ m.username }} · {{ m.member_tier_label }}">
           <img class="px-avatar" src="{{ m.avatar_url }}" alt="">
           <span>{{ m.username }}</span>
         </a>
@@ -171,4 +183,3 @@
     </div>
   {% endif %}
 </div>
-
