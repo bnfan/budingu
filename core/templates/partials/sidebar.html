@@ -62,7 +62,7 @@
         <span>我的提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</span>
       </a>
       {% if user.is_player and not user.is_staff and not user.is_superuser %}
-        <a href="{% url 'forest' %}?playable=1">
+        <a href="{% url 'forest' %}">
           <img class="px-icon" src="{% static 'icons/water-drop-lit.svg' %}" alt="">
           <span>去试玩游戏</span>
         </a>

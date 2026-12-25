@@ -2931,13 +2931,12 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertContains(home_resp, "光束反射")
         self.assertNotContains(home_resp, "https://secret.example.com/hidden")
 
-        # Forest filters: playable=1, genre=spatial, source=curated
-        f_playable = self.client.get(f"{reverse('forest')}?playable=1")
-        self.assertContains(f_playable, "光束反射")
-        self.assertContains(f_playable, "星辰推箱")
-        self.assertNotContains(f_playable, "代号零号")
+        # Forest genre filter works cleanly and removed playable/curated filter pills stay absent
+        f_all = self.client.get(reverse("forest"))
+        self.assertNotContains(f_all, "仅看浏览器直玩")
+        self.assertNotContains(f_all, "只看精选收录")
 
-        f_spatial = self.client.get(f"{reverse('forest')}?genre=spatial&source=curated")
+        f_spatial = self.client.get(f"{reverse('forest')}?genre=spatial")
         self.assertContains(f_spatial, "星辰推箱")
         self.assertNotContains(f_spatial, "光束反射")
 

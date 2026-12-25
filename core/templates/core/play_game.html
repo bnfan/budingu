@@ -51,7 +51,7 @@
           {% if next_game.play_opens_new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
         >&#9654; 下一款：{{ next_game.name }}</a>
       {% else %}
-        <a class="btn btn-sm" href="{% url 'forest' %}?playable=1">逛谷林</a>
+        <a class="btn btn-sm" href="{% url 'forest' %}">逛谷林</a>
       {% endif %}
     </div>
   </header>
@@ -79,7 +79,7 @@
       {% if tree %}
         <a href="{% url 'tree_detail' tree.pk %}">查看游戏树</a> ·
       {% endif %}
-      <a href="{% url 'forest' %}?playable=1">更多浏览器直玩益智</a>
+      <a href="{% url 'forest' %}">更多益智作品</a>
     </span>
   </footer>
 </body>

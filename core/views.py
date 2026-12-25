@@ -1561,26 +1561,9 @@ def forest(request):
     if genre_filter not in valid_genres:
         genre_filter = "all"
 
-    source_filter = request.GET.get("source", "all").strip()
-    valid_sources = {code for code, _ in ProjectTree.SOURCE_CHOICES}
-    if source_filter not in valid_sources:
-        source_filter = "all"
-
-    playable_only = request.GET.get("playable", "").strip() == "1"
-
     base_qs = ProjectTree.objects.all()
     if genre_filter != "all":
         base_qs = base_qs.filter(genre=genre_filter)
-    if source_filter != "all":
-        base_qs = base_qs.filter(source_kind=source_filter)
-    if playable_only:
-        base_qs = base_qs.filter(url_locked=False).filter(
-            Q(play_slug__gt="")
-            | (
-                Q(play_mode__in=[ProjectTree.PLAY_WEB_HOSTED, ProjectTree.PLAY_WEB_EXTERNAL])
-                & Q(url__gt="")
-            )
-        )
 
     raw_counts = dict(
         base_qs.values("stage")
@@ -1654,10 +1637,7 @@ def forest(request):
             "page_obj": page_obj,
             "stage_filter": stage_filter,
             "genre_filter": genre_filter,
-            "source_filter": source_filter,
-            "playable_only": playable_only,
             "genre_choices": ProjectTree.GENRE_CHOICES,
-            "source_choices": ProjectTree.SOURCE_CHOICES,
             "stage_tabs": stage_tabs,
             "my_active_tree": my_active_tree,
             "my_active_trees": my_active_trees,

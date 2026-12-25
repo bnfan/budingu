@@ -34,34 +34,25 @@
     </div>
   </div>
 
-  <!-- Genre & Playable Quick Filters -->
-  <div class="forest-filter-bar" aria-label="按益智类型与游玩方式筛选">
-    <a
-      class="filter-pill filter-pill-play {% if playable_only %}active{% endif %}"
-      href="{% url 'forest' %}?{% if not playable_only %}playable=1{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}{% if source_filter != 'all' %}&source={{ source_filter }}{% endif %}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}"
-    >&#9654; 仅看浏览器直玩</a>
+  <!-- Genre Quick Filters -->
+  <div class="forest-filter-bar" aria-label="按益智类型筛选">
     <a
       class="filter-pill {% if genre_filter == 'all' %}active{% endif %}"
-      href="{% url 'forest' %}?{% if playable_only %}playable=1&{% endif %}{% if source_filter != 'all' %}source={{ source_filter }}&{% endif %}{% if stage_filter != 'all' %}stage={{ stage_filter }}{% endif %}"
+      href="{% url 'forest' %}{% if stage_filter != 'all' %}?stage={{ stage_filter }}{% endif %}"
     >全部类型</a>
     {% for code, label in genre_choices %}
       <a
         class="filter-pill {% if genre_filter == code %}active{% endif %}"
-        href="{% url 'forest' %}?genre={{ code }}{% if playable_only %}&playable=1{% endif %}{% if source_filter != 'all' %}&source={{ source_filter }}{% endif %}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}"
+        href="{% url 'forest' %}?genre={{ code }}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}"
       >{{ label }}</a>
     {% endfor %}
-    {% if source_filter == 'curated' %}
-      <a class="filter-pill active" href="{% url 'forest' %}?{% if playable_only %}playable=1&{% endif %}{% if genre_filter != 'all' %}genre={{ genre_filter }}&{% endif %}{% if stage_filter != 'all' %}stage={{ stage_filter }}{% endif %}">精选收录 &times;</a>
-    {% else %}
-      <a class="filter-pill" href="{% url 'forest' %}?source=curated{% if playable_only %}&playable=1{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}">只看精选收录</a>
-    {% endif %}
   </div>
 
   <!-- Stage Tabs -->
   <div class="forest-tabs" role="tablist" aria-label="按生命阶段筛选">
     {% for tab in stage_tabs %}
       <a
-        href="{% url 'forest' %}?{% if tab.id != 'all' %}stage={{ tab.id }}&{% endif %}{% if playable_only %}playable=1&{% endif %}{% if genre_filter != 'all' %}genre={{ genre_filter }}&{% endif %}{% if source_filter != 'all' %}source={{ source_filter }}{% endif %}"
+        href="{% url 'forest' %}{% if tab.id != 'all' and genre_filter != 'all' %}?stage={{ tab.id }}&genre={{ genre_filter }}{% elif tab.id != 'all' %}?stage={{ tab.id }}{% elif genre_filter != 'all' %}?genre={{ genre_filter }}{% endif %}"
         class="forest-tab {% if stage_filter == tab.id %}active{% endif %}"
       >
         <span>{{ tab.label }}</span>
@@ -136,20 +127,20 @@
       <nav class="pager">
         <div>
           {% if page_obj.has_previous %}
-            <a href="?page={{ page_obj.previous_page_number }}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}{% if playable_only %}&playable=1{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}{% if source_filter != 'all' %}&source={{ source_filter }}{% endif %}">&larr; 上一页</a>
+            <a href="?page={{ page_obj.previous_page_number }}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}">&larr; 上一页</a>
           {% endif %}
         </div>
         <div>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</div>
         <div>
           {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}{% if playable_only %}&playable=1{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}{% if source_filter != 'all' %}&source={{ source_filter }}{% endif %}">下一页 &rarr;</a>
+            <a href="?page={{ page_obj.next_page_number }}{% if stage_filter != 'all' %}&stage={{ stage_filter }}{% endif %}{% if genre_filter != 'all' %}&genre={{ genre_filter }}{% endif %}">下一页 &rarr;</a>
           {% endif %}
         </div>
       </nav>
     {% endif %}
   {% else %}
     <div class="card-pad">
-      {% if stage_filter == 'all' and genre_filter == 'all' and not playable_only and source_filter == 'all' %}
+      {% if stage_filter == 'all' and genre_filter == 'all' %}
         <p class="help" style="margin:0 0 12px;">谷林刚开垦出来，还没有种树人种下第一棵游戏树。</p>
         {% if can_plant_more %}
           <a class="btn btn-sm" href="{% url 'tree_plant' %}">种下布丁谷的第一棵益智游戏树</a>
