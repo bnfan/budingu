@@ -10,25 +10,59 @@
       <img class="brand-logo" src="{% static maple_logo_path %}" alt="{{ maple_season_label }}" style="width:26px;height:26px;">
       <div>
         <strong style="font-size:15.5px;">布丁谷家族树</strong>
-        <span class="help" style="margin-left:6px;">共 {{ total_members }} 位谷民 · 公开邀请脉络</span>
+        <span class="help" style="margin-left:6px;">共 {{ total_members }} 位谷民 · 种树家族 {{ creator_count }} · 玩官家族 {{ player_count }}</span>
       </div>
     </div>
     <a class="btn btn-ghost btn-sm" href="{% url 'knock' %}">敲门入谷</a>
   </div>
 
+  <div class="forest-filter-bar" aria-label="按家族筛选">
+    <a class="filter-pill {% if family_filter == 'all' %}active{% endif %}" href="{% url 'invite_tree' %}">全部家族 ({{ total_members }})</a>
+    <a class="filter-pill {% if family_filter == 'creator' %}active{% endif %}" href="{% url 'invite_tree' %}?family=creator">🌱 种树家族 ({{ creator_count }})</a>
+    <a class="filter-pill {% if family_filter == 'player' %}active{% endif %}" href="{% url 'invite_tree' %}?family=player">🎮 玩官家族 ({{ player_count }})</a>
+  </div>
+
   <div class="card-pad">
-    <p class="help" style="margin:0 0 14px;">
-      每一片叶子都是一位真实的人。邀请关系公开可见，既是一份信任背书，也是布丁谷慢慢生长的年轮。
+    <p class="help" style="margin:0 0 16px;">
+      每一片叶子都是一位真实的人。布丁谷的成员分为 <strong>种树家族</strong>（创作者）与 <strong>玩官家族</strong>（试玩官），公开呈现各自的信任与传承脉络。
     </p>
 
-    {% if tree_roots %}
-      <ul class="tree-root">
-        {% for node in tree_roots %}
-          {% include "partials/tree_node.html" with node=node %}
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="help" style="margin:0;">谷内尚未种下第一棵树。</p>
+    {% if family_filter == 'all' or family_filter == 'creator' %}
+      <section class="family-section">
+        <div class="family-section-head">
+          <strong style="font-size:14.5px;">🌱 种树家族</strong>
+          <span class="role-badge role-badge-creator">{{ creator_count }} 位种树人</span>
+          <span class="help" style="margin:0;">审核邀请制 · 谷林作品创作者脉络</span>
+        </div>
+        {% if creator_roots %}
+          <ul class="tree-root">
+            {% for node in creator_roots %}
+              {% include "partials/tree_node.html" with node=node %}
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="help" style="margin:6px 0 0;">种树家族尚未迎来第一位成员。</p>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    {% if family_filter == 'all' or family_filter == 'player' %}
+      <section class="family-section" {% if family_filter == 'all' %}style="margin-top:20px;padding-top:18px;border-top:1px dashed var(--border);"{% endif %}>
+        <div class="family-section-head">
+          <strong style="font-size:14.5px;">🎮 玩官家族</strong>
+          <span class="role-badge role-badge-player">{{ player_count }} 位试玩官</span>
+          <span class="help" style="margin:0;">开放注册制 · 益智游戏试玩与反馈脉络</span>
+        </div>
+        {% if player_roots %}
+          <ul class="tree-root">
+            {% for node in player_roots %}
+              {% include "partials/tree_node.html" with node=node %}
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="help" style="margin:6px 0 0;">玩官家族还没有第一位试玩官入谷，<a href="{% url 'register' %}?role=player" style="color:var(--maple);text-decoration:underline;">成为第一位试玩官 &rarr;</a></p>
+        {% endif %}
+      </section>
     {% endif %}
   </div>
 </div>

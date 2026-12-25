@@ -2734,6 +2734,28 @@ class PuzzleCommunityV1Tests(TestCase):
             self.assertTrue(inv_player.is_player)
             self.assertEqual(inv_player.invited_by_id, self.creator.pk)
 
+            # Invite tree splits cleanly into 种树家族 and 玩官家族 (with cross-family inviter note)
+            tree_all = self.client.get(reverse("invite_tree"))
+            self.assertContains(tree_all, "种树家族")
+            self.assertContains(tree_all, "玩官家族")
+            self.assertContains(tree_all, "maker_one")
+            self.assertContains(tree_all, "invitedplayer")
+            self.assertContains(tree_all, "推荐")
+            tree_creators = self.client.get(f"{reverse('invite_tree')}?family=creator")
+            self.assertEqual(tree_creators.context["family_filter"], "creator")
+            self.assertEqual(
+                {n["user"].username for n in tree_creators.context["creator_roots"]},
+                {"maker_one"},
+            )
+            self.assertNotContains(tree_creators, "开放注册制 · 益智游戏试玩与反馈脉络")
+            tree_players = self.client.get(f"{reverse('invite_tree')}?family=player")
+            self.assertEqual(tree_players.context["family_filter"], "player")
+            self.assertNotContains(tree_players, "审核邀请制 · 谷林作品创作者脉络")
+            self.assertEqual(
+                {n["user"].username for n in tree_players.context["player_roots"]},
+                {"tester_one", "newplayer99", "invitedplayer"},
+            )
+
         # Invite-only mode: even players cannot register without a code
         self.client.logout()
         self.creator.invite_quota = 2

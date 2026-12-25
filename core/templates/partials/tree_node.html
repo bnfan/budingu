@@ -7,11 +7,15 @@
     <a href="{% url 'profile' node.user.username %}" class="tree-member">
       <strong {% if not node.user.is_active %}style="text-decoration:line-through;color:var(--muted);"{% endif %}>{{ node.user.username }}</strong>
     </a>
+    <span class="role-badge role-badge-{{ node.user.role }}" style="font-size:10px;padding:0 5px;">{{ node.user.member_tier_label }}</span>
     {% if not node.user.is_active %}
       <span class="post-tag" style="color:var(--red);border-color:var(--red-border);background:var(--red-bg);">已封禁</span>
     {% endif %}
+    {% if node.cross_inviter %}
+      <span class="help" style="margin:0;font-size:11.5px;">（由 <a href="{% url 'profile' node.cross_inviter.username %}" style="text-decoration:underline;">{{ node.cross_inviter.username }}</a> 推荐）</span>
+    {% endif %}
     {% if node.descendant_count %}
-      <span class="tree-sprout" title="邀请脉络下共 {{ node.descendant_count }} 位谷民">
+      <span class="tree-sprout" title="本家族邀请脉络下共 {{ node.descendant_count }} 位成员">
         <img class="px-icon" src="{% static 'icons/sprout.svg' %}" alt="" style="width:13px;height:13px;vertical-align:-2px;">
         +{{ node.descendant_count }}
       </span>

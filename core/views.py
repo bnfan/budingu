@@ -1348,41 +1348,76 @@ def notifications(request):
 
 
 def invite_tree(request):
-    """布丁谷公开家族树 (/tree/)：以 #1 谷民为根的完整邀请脉络（违规封禁节点标灰公示）。"""
+    """布丁谷公开家族树 (/tree/)：分为「种树家族」与「玩官家族」两条独立脉络（违规封禁节点标灰公示）。"""
+    family_filter = request.GET.get("family", "all").strip().lower()
+    if family_filter not in ("all", "creator", "player"):
+        family_filter = "all"
+
     members = list(
-        User.objects.exclude(username="system_radar")
+        User.objects.select_related("invited_by")
+        .exclude(username="system_radar")
         .order_by("id")
     )
-    by_id = {u.pk: u for u in members}
-    children_map = {u.pk: [] for u in members}
-    roots = []
+    creator_members = [u for u in members if u.is_creator]
+    player_members = [u for u in members if u.is_player]
 
-    for u in members:
-        if u.invited_by_id and u.invited_by_id in by_id and u.invited_by_id != u.pk:
-            children_map[u.invited_by_id].append(u)
-        else:
-            roots.append(u)
+    def build_family_roots(subset):
+        by_id = {u.pk: u for u in subset}
+        children_map = {u.pk: [] for u in subset}
+        roots = []
 
-    def build_node(user_obj, depth=0, visited=None):
-        visited = visited or set()
-        if user_obj.pk in visited or depth > 20:
-            return {"user": user_obj, "children": [], "descendant_count": 0, "depth": depth}
-        next_visited = visited | {user_obj.pk}
-        kids = [build_node(child, depth + 1, next_visited) for child in children_map[user_obj.pk]]
-        descendants = sum(1 + k["descendant_count"] for k in kids)
-        return {
-            "user": user_obj,
-            "children": kids,
-            "descendant_count": descendants,
-            "depth": depth,
-        }
+        for u in subset:
+            if u.invited_by_id and u.invited_by_id in by_id and u.invited_by_id != u.pk:
+                children_map[u.invited_by_id].append(u)
+            else:
+                roots.append(u)
 
-    tree_roots = [build_node(root) for root in roots]
+        def build_node(user_obj, depth=0, visited=None):
+            visited = visited or set()
+            cross_inviter = (
+                user_obj.invited_by
+                if (
+                    depth == 0
+                    and user_obj.invited_by_id
+                    and user_obj.invited_by_id not in by_id
+                    and user_obj.invited_by_id != user_obj.pk
+                )
+                else None
+            )
+            if user_obj.pk in visited or depth > 20:
+                return {
+                    "user": user_obj,
+                    "children": [],
+                    "descendant_count": 0,
+                    "depth": depth,
+                    "cross_inviter": cross_inviter,
+                }
+            next_visited = visited | {user_obj.pk}
+            kids = [build_node(child, depth + 1, next_visited) for child in children_map[user_obj.pk]]
+            descendants = sum(1 + k["descendant_count"] for k in kids)
+            return {
+                "user": user_obj,
+                "children": kids,
+                "descendant_count": descendants,
+                "depth": depth,
+                "cross_inviter": cross_inviter,
+            }
+
+        return [build_node(root) for root in roots]
+
+    creator_roots = build_family_roots(creator_members)
+    player_roots = build_family_roots(player_members)
+
     return render(
         request,
         "core/tree.html",
         {
-            "tree_roots": tree_roots,
+            "family_filter": family_filter,
+            "creator_roots": creator_roots,
+            "player_roots": player_roots,
+            "creator_count": len(creator_members),
+            "player_count": len(player_members),
+            "tree_roots": creator_roots + player_roots,
             "total_members": len(members),
         },
     )

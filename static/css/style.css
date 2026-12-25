@@ -2360,6 +2360,13 @@ textarea { resize: vertical; }
   padding-top: 18px;
   border-top: 1px solid var(--border-soft);
 }
+.family-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
 
 /* Responsive: collapse right sidebar below main content on mobile/tablet */
 @media (max-width: 880px) {
