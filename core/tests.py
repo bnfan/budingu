@@ -555,7 +555,7 @@ class CoreModelAndFlowTests(TestCase):
         long_prof = self.client.post(reverse("profile_edit"), {"working_on": "折" * 31})
         self.assertContains(long_prof, "30 个字以内")
         self.assertEqual(charlie.invited_by_id, self.alice.pk)
-        self.assertEqual(charlie.member_type_label, "见习种树人")
+        self.assertEqual(charlie.member_type_label, "布丁小农")
         fresh_invite.refresh_from_db()
         self.assertFalse(fresh_invite.is_valid)
         self.assertEqual(fresh_invite.used_by_id, charlie.pk)
@@ -725,8 +725,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(profile_resp.status_code, 200)
         self.assertContains(profile_resp, "当前等级")
         self.assertContains(profile_resp, "站长")
-        self.assertContains(profile_resp, "见习种树人")
-        self.assertEqual(self.staff.member_type_label, "站长 · 见习种树人")
+        self.assertContains(profile_resp, "布丁小农")
+        self.assertEqual(self.staff.member_type_label, "站长 · 布丁小农")
         self.assertContains(profile_resp, "入谷时间")
         self.assertContains(profile_resp, "热茶往来")
         self.assertContains(profile_resp, "收到")
@@ -895,7 +895,7 @@ class CoreModelAndFlowTests(TestCase):
             used_by=self.bob,
             used_at=timezone.now() - timedelta(days=5),
         )
-        self.assertEqual(self.bob.member_type_label, "见习种树人")
+        self.assertEqual(self.bob.member_type_label, "布丁小农")
         self.assertEqual(self.bob.invite_quota, 0)
         self.assertFalse(self.bob.invite_unlocked)
 
@@ -936,14 +936,14 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(c_resp, "teacup-lit.svg")
         self.bob.refresh_from_db()
         self.assertFalse(self.bob.invite_unlocked)
-        self.assertEqual(self.bob.member_type_label, "见习种树人")
+        self.assertEqual(self.bob.member_type_label, "布丁小农")
 
-        # 5th distinct thanker -> unlocks L2 进阶种树人 (quota=1); inviter refill requires 活跃谷民
+        # 5th distinct thanker -> unlocks L2 布丁耕者 (quota=1); inviter refill requires 活跃谷民
         Reaction.toggle(thankers[4], p_bob, Reaction.KIND_THANK)
         self.bob.refresh_from_db()
         self.alice.refresh_from_db()
         self.assertTrue(self.bob.invite_unlocked)
-        self.assertEqual(self.bob.member_type_label, "进阶种树人")
+        self.assertEqual(self.bob.member_type_label, "布丁耕者")
         self.assertEqual(self.bob.invite_quota, 1)
         self.assertFalse(self.bob.invite_rewarded_inviter)
         self.assertEqual(self.alice.invite_quota, 0)
@@ -993,7 +993,7 @@ class CoreModelAndFlowTests(TestCase):
             if u.pk != self.alice.pk:
                 Reaction.toggle(u, alice_posts[0], Reaction.KIND_THANK)
         self.alice.refresh_from_db()
-        self.assertEqual(self.alice.member_type_label, "资深种树人")
+        self.assertEqual(self.alice.member_type_label, "布丁老农")
         self.assertTrue(self.alice.is_l3_cultivator())
         self.assertEqual(self.alice.invite_cap, 1)
         self.assertTrue(self.alice.can_flag_posts)
@@ -2517,8 +2517,8 @@ class CoreModelAndFlowTests(TestCase):
                 },
             )
 
-        # 1. L1 见习种树人 (bob): max 1 active tree
-        self.assertEqual(self.bob.member_tier_label, "见习种树人")
+        # 1. L1 布丁小农 (bob): max 1 active tree
+        self.assertEqual(self.bob.member_tier_label, "布丁小农")
         self.assertEqual(self.bob.max_active_trees, 1)
         self.client.force_login(self.bob)
         r1 = plant_tree("BobTree1")
@@ -2543,8 +2543,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertRedirects(r2, reverse("tree_detail", args=[bob_t2.pk]))
         self.assertEqual(self.bob.active_trees_count(), 1)
 
-        # 2. L2 进阶种树人 (alice): max 2 active trees
-        self.assertEqual(self.alice.member_tier_label, "进阶种树人")
+        # 2. L2 布丁耕者 (alice): max 2 active trees
+        self.assertEqual(self.alice.member_tier_label, "布丁耕者")
         self.assertEqual(self.alice.max_active_trees, 2)
         self.client.force_login(self.alice)
         plant_tree("AliceTree1")
@@ -2617,7 +2617,7 @@ class CoreModelAndFlowTests(TestCase):
             for v in voters[:10]:
                 Reaction.toggle(v, p, Reaction.KIND_THANK)
         l3_user.refresh_from_db()
-        self.assertEqual(l3_user.member_tier_label, "资深种树人")
+        self.assertEqual(l3_user.member_tier_label, "布丁老农")
         self.assertEqual(l3_user.max_active_trees, 3)
 
 

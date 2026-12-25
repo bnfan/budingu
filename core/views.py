@@ -1660,7 +1660,7 @@ def tree_plant(request):
             messages.info(
                 request,
                 f"你当前是「{request.user.member_tier_label}」，最多同时种 1 棵活树（正在种「{first_tree.name}」）。"
-                f"满 {first_tree.min_archive_days} 天归档后可补种新树，晋升进阶种树人可同时种 2 棵、资深种树人可种 3 棵。",
+                f"满 {first_tree.min_archive_days} 天归档后可补种新树，晋升 L2 布丁耕者可同时种 2 棵、L3 布丁老农可种 3 棵。",
             )
             return redirect("tree_detail", pk=first_tree.pk)
         messages.info(

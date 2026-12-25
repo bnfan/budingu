@@ -198,7 +198,7 @@ class User(AbstractUser):
     @property
     def member_tier_label(self) -> str:
         """Role-specific contribution tier:
-        - Creator (种树人): 见习种树人 (L1) -> 进阶种树人 (L2) -> 资深种树人 (L3)
+        - Creator (种树人): 布丁小农 (L1) -> 布丁耕者 (L2) -> 布丁老农 (L3)
         - Player (试玩官): 见习试玩官 (L1) -> 资深试玩官 (L2) -> 首席试玩官 (L3)
         """
         if not self.is_active:
@@ -213,10 +213,10 @@ class User(AbstractUser):
                 return "资深试玩官"
             return "见习试玩官"
         if lvl >= 3:
-            return "资深种树人"
+            return "布丁老农"
         if lvl == 2:
-            return "进阶种树人"
-        return "见习种树人"
+            return "布丁耕者"
+        return "布丁小农"
 
     @property
     def member_type_label(self) -> str:
@@ -480,7 +480,7 @@ class User(AbstractUser):
 
     def is_l3_cultivator(self) -> bool:
         """Dual-track L3 qualification (30d settled + clean record):
-        - Creator (资深种树人): >=30 thanks/waters from >=10 unique supporters
+        - Creator (布丁老农): >=30 thanks/waters from >=10 unique supporters
         - Player (首席试玩官): >=15 adopted feedbacks OR (>=30 thanks from >=10 unique thankers)
         """
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
