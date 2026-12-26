@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>围住小马 · 布丁谷每日逻辑挑战</title>
+  <style>
+    :root {
+      --bg: #faf9f5;
+      --surface: #ffffff;
+      --border: #e5e2d9;
+      --border-soft: #efede6;
+      --ink: #262522;
+      --muted: #6f6c64;
+      --maple: #c44b25;
+      --maple-soft: rgba(196, 75, 37, 0.1);
+      --green: #2d8a4e;
+      --green-bg: #eef8f1;
+      --green-border: #bfe3cb;
+      --amber: #b4690e;
+      --hex-fill: #edf3e5;
+      --hex-stroke: #ccd8be;
+      --hex-edge-fill: #e7efe0;
+      --hex-hover: #d8e8c6;
+      --hex-trapped: #d6f0dc;
+      --hex-trapped-stroke: #3aa05f;
+      --shadow: rgba(38, 37, 34, 0.08);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #141517;
+      --surface: #1c1e22;
+      --border: #2e3239;
+      --border-soft: #252930;
+      --ink: #ebeae6;
+      --muted: #989ca6;
+      --maple: #e06b44;
+      --maple-soft: rgba(224, 107, 68, 0.16);
+      --green: #4ec478;
+      --green-bg: rgba(78, 196, 120, 0.12);
+      --green-border: rgba(78, 196, 120, 0.32);
+      --amber: #e2a246;
+      --hex-fill: #202722;
+      --hex-stroke: #334036;
+      --hex-edge-fill: #1c231e;
+      --hex-hover: #2d3c30;
+      --hex-trapped: #1d3c28;
+      --hex-trapped-stroke: #4ec478;
+      --shadow: rgba(0, 0, 0, 0.32);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 12px 14px 14px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      user-select: none;
+    }
+
+    .app {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    /* Top Mode & Controls Bar */
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .mode-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .mode-btn.active {
+      background: var(--maple);
+      color: #fff;
+    }
+
+    .hud-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      border-color: var(--maple);
+      color: var(--maple);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Stats Strip */
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 7px 11px;
+      margin-bottom: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      font-size: 12.5px;
+    }
+
+    .stat-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat-item {
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .stat-item strong {
+      color: var(--ink);
+      font-size: 13.5px;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status-pill.is-warn {
+      color: var(--maple);
+      font-weight: 600;
+    }
+
+    .status-pill.is-win {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    /* Board Container */
+    .board-wrap {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 2px 8px var(--shadow);
+    }
+
+    canvas#board {
+      display: block;
+      width: 100%;
+      max-width: 560px;
+      height: auto;
+      cursor: pointer;
+      touch-action: manipulation;
+      image-rendering: pixelated;
+    }
+
+    .legend-line {
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Result Banner (inline below board, zero harsh fullscreen modal) */
+    .result-card {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: none;
+    }
+
+    .result-card.is-open {
+      display: block;
+    }
+
+    .result-card.is-win {
+      border-color: var(--green-border);
+      background: var(--green-bg);
+    }
+
+    .result-card.is-lose {
+      border-color: rgba(196, 75, 37, 0.35);
+      background: var(--maple-soft);
+    }
+
+    .result-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .result-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .result-metrics {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .metric-chip {
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    .result-desc {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .result-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      border: 0;
+      background: var(--maple);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+
+    .btn-green {
+      border: 0;
+      background: var(--green);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-green:hover { opacity: 0.92; }
+
+    .copy-toast {
+      font-size: 12px;
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    @media (max-width: 480px) {
+      body { padding: 8px 8px 10px; }
+      .mode-btn { padding: 4px 8px; font-size: 12px; }
+      .tool-btn { padding: 4px 7px; font-size: 11.5px; }
+      .stats-bar { padding: 6px 9px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="hud-top">
+      <div class="mode-switch" role="tablist" aria-label="模式切换">
+        <button type="button" class="mode-btn active" id="btn-mode-daily">📅 今日挑战 <span id="daily-issue">#001</span></button>
+        <button type="button" class="mode-btn" id="btn-mode-random">🎲 随机练习</button>
+      </div>
+      <div class="hud-actions">
+        <button type="button" class="tool-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
+        <button type="button" class="tool-btn" id="btn-restart" title="重新开始本局">↻ 重来</button>
+        <button type="button" class="tool-btn" id="btn-sound" title="开关复古音效">🔊 音效</button>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-group">
+        <span class="stat-item">已放树桩 <strong id="stat-steps">0</strong></span>
+        <span class="stat-item" id="stat-best-wrap" style="display:none;">今日最佳 <strong id="stat-best">-</strong></span>
+        <span class="stat-item" id="stat-streak-wrap" style="display:none;">连胜 <strong id="stat-streak">0</strong> 天</span>
+      </div>
+      <span class="status-pill" id="status-text">点击草地放树桩，围住像素小马！</span>
+    </div>
+
+    <div class="board-wrap">
+      <canvas id="board" width="560" height="440" aria-label="9x9 围住小马六边形像素棋盘"></canvas>
+      <div class="legend-line" id="legend-line">
+        点击空草地放置木桩，小马会沿确定性最短路线逃向边缘 · 每天 0 点更新全站同题
+      </div>
+    </div>
+
+    <div class="result-card" id="result-card" aria-live="polite">
+      <div class="result-head">
+        <div class="result-title" id="result-title"></div>
+        <div class="result-metrics" id="result-metrics"></div>
+      </div>
+      <p class="result-desc" id="result-desc"></p>
+      <div class="result-actions">
+        <button type="button" class="btn-green" id="btn-share-notes" style="display:none;">贴战绩到下方比解法</button>
+        <button type="button" class="btn-primary" id="btn-copy-card" style="display:none;">复制分享战绩卡</button>
+        <button type="button" class="tool-btn" id="btn-retry-after">再来一局刷新步数</button>
+        <button type="button" class="tool-btn" id="btn-next-random" style="display:none;">换一张随机图</button>
+        <span class="copy-toast" id="copy-toast"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // -----------------------------------------------------------------------
+    // 1. Theme Sync with Parent Budingu Host
+    // -----------------------------------------------------------------------
+    function applyTheme(theme) {
+      if (theme === 'dark' || theme === 'light') {
+        document.documentElement.dataset.theme = theme;
+        if (state) draw();
+      }
+    }
+
+    (function initTheme() {
+      var t = null;
+      try {
+        if (window.parent && window.parent !== window && window.parent.document) {
+          t = window.parent.document.documentElement.dataset.theme;
+        }
+      } catch (e) {}
+      if (!t) {
+        try { t = localStorage.getItem('budingu-theme'); } catch (e) {}
+      }
+      if (!t) {
+        t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+
+    window.addEventListener('message', function (e) {
+      if (e.origin !== window.location.origin || !e.data) return;
+      if (e.data.type === 'budingu:theme') {
+        applyTheme(e.data.theme);
+      }
+    });
+
+    function notifyParentHeight() {
+      if (window.parent === window) return;
+      var app = document.getElementById('app');
+      if (!app) return;
+      var h = Math.ceil(app.getBoundingClientRect().height + 28);
+      try {
+        window.parent.postMessage({ type: 'budingu:resize', height: h }, window.location.origin);
+      } catch (e) {}
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. Retro 8-bit Web Audio Synthesizer (Zero External Audio Files)
+    // -----------------------------------------------------------------------
+    var audioCtx = null;
+    var soundEnabled = true;
+    try {
+      var savedSound = localStorage.getItem('budingu-trap-pony-sound');
+      if (savedSound === '0') soundEnabled = false;
+    } catch (e) {}
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(function () {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, delay) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var t0 = ctx.currentTime + (delay || 0);
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(volume || 0.05, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.01);
+    }
+
+    function sfxPlace() {
+      playTone(220, 0.055, 'triangle', 0.09, 0);
+      playTone(330, 0.05, 'square', 0.04, 0.025);
+    }
+    function sfxStep() {
+      playTone(440, 0.045, 'square', 0.035, 0.06);
+    }
+    function sfxWin() {
+      playTone(523.25, 0.09, 'square', 0.05, 0);
+      playTone(659.25, 0.09, 'square', 0.05, 0.09);
+      playTone(783.99, 0.11, 'square', 0.05, 0.18);
+      playTone(1046.5, 0.22, 'square', 0.055, 0.29);
+    }
+    function sfxLose() {
+      playTone(392, 0.1, 'sawtooth', 0.045, 0);
+      playTone(311, 0.12, 'sawtooth', 0.045, 0.11);
+      playTone(233, 0.24, 'sawtooth', 0.045, 0.23);
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. Handcrafted 16x16 Pixel Sprites (Crisp Offscreen Canvases)
+    // -----------------------------------------------------------------------
+    function buildSprite(rows, palette) {
+      var h = rows.length;
+      var w = rows[0].length;
+      var c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      var g = c.getContext('2d');
+      for (var y = 0; y < h; y++) {
+        var row = rows[y];
+        for (var x = 0; x < w; x++) {
+          var ch = row[x];
+          if (ch === '.' || !palette[ch]) continue;
+          g.fillStyle = palette[ch];
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+      return c;
+    }
+
+    var PONY_PALETTE = {
+      'O': '#4a2410', // dark outline
+      'B': '#c86f3b', // warm chestnut body
+      'L': '#e69862', // highlight coat
+      'C': '#f8ecd5', // cream blaze / muzzle
+      'M': '#6b3216', // mane & tail
+      'R': '#c44b25', // budingu maple scarf
+      'S': '#eb7b52', // scarf highlight
+      'E': '#1a1918', // eyes / hooves
+      'W': '#ffffff', // eye shine / sweat
+      'A': '#60b8f7', // sweat drop blue
+      'Y': '#f5c542', // dizzy/win star
+    };
+
+    var SPRITE_PONY_IDLE = buildSprite([
+      '....OO...OO.....',
+      '...OBO..OBO.....',
+      '...OBMOOBMO.....',
+      '..OMBBBBBBBO....',
+      '..OMBLCBBBBO....',
+      '.OMBBBCBBWEO....',
+      '.OMBBBBBBCCO....',
+      '..OORRRSRROO....',
+      '..OOBBBBBBO.....',
+      '.OMOBLBBBBOO....',
+      'OMMOBBBBBBBBO...',
+      'OM.OBBBBBBBBO...',
+      '...OBBBOOBBBO...',
+      '...OBO....OBO...',
+      '...OEO....OEO...',
+      '................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_BLINK = buildSprite([
+      '....OO...OO.....',
+      '...OBO..OBO.....',
+      '...OBMOOBMO.....',
+      '..OMBBBBBBBO....',
+      '..OMBLCBBBBO....',
+      '.OMBBBCBBBEO....',
+      '.OMBBBBBBCCO....',
+      '..OORRRSRROO....',
+      '..OOBBBBBBO.....',
+      '.OMOBLBBBBOO....',
+      'OMMOBBBBBBBBO...',
+      'OM.OBBBBBBBBO...',
+      '...OBBBOOBBBO...',
+      '...OBO....OBO...',
+      '...OEO....OEO...',
+      '................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_NERVOUS = buildSprite([
+      '....OO...OO..A..',
+      '...OBO..OBO.AWA.',
+      '...OBMOOBMO..A..',
+      '..OMBBBBBBBO....',
+      '..OMBLCBBBBO....',
+      '.OMBBBCBWWEBO...',
+      '.OMBBBBBBCCO....',
+      '..OORRRSRROO....',
+      '..OOBBBBBBO.....',
+      '.OMOBLBBBBOO....',
+      'OMMOBBBBBBBBO...',
+      'OM.OBBBBBBBBO...',
+      '...OBBBOOBBBO...',
+      '...OBO....OBO...',
+      '...OEO....OEO...',
+      '................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_TRAPPED = buildSprite([
+      '..Y...OO..OO..Y.',
+      '.....OBO.OBO....',
+      '...A.OBMOOBMO...',
+      '..AWAOMBBBBBO...',
+      '...A.OMBLCBBO...',
+      '....OMBBBEWEO...',
+      '....OMBBBBCCO...',
+      '....OORRRSRRO...',
+      '...OOBBBBBBO....',
+      '..OMOBLBBBBOO...',
+      '.OMMOBBBBBBBBO..',
+      '..O.OBBBBBBBBO..',
+      '....OOBBOOBBOO..',
+      '....OEO....OEO..',
+      '................',
+      '................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_ESCAPED = buildSprite([
+      '.Y..OO...OO...Y.',
+      '...OBO..OBO.....',
+      '...OBMOOBMO.....',
+      '..OMBBBBBBBO....',
+      '..OMBLCBBBBO....',
+      '.OMBBBCBBWEO....',
+      '.OMBBBBBBCCO....',
+      '..OORRRSRROO....',
+      '.OMOBBBBBBO.....',
+      'OMMOBLBBBBBO....',
+      'OM.OBBBBBBBBO...',
+      '...OBBBOBBBBO...',
+      '..OBO.....OBO...',
+      '.OEO.......OEO..',
+      '................',
+      '................',
+    ], PONY_PALETTE);
+
+    // Initial map obstacle: mossy old tree stump
+    var STUMP_PALETTE = {
+      'O': '#3c2616',
+      'D': '#6d4728',
+      'M': '#94653c',
+      'T': '#d7b07c',
+      'R': '#b5844e',
+      'G': '#478b4c',
+      'L': '#72b86d',
+    };
+    var SPRITE_OLD_STUMP = buildSprite([
+      '................',
+      '.....OOOOOO.....',
+      '...OOTTTTTTOO...',
+      '..OTTRRTTTRRTO..',
+      '..OOTTTTTTTTOO..',
+      '..ODDDGGLDDDDO..',
+      '..ODDMGGMMDDDO..',
+      '..ODDMMMMMDDDO..',
+      '..ODDMMMMMDDDO..',
+      '..ODDDMMMMDDDO..',
+      '.OODDDMMMMDDDOO.',
+      '.ODDDMMMMMMDDDO.',
+      '.OODDDDDDDDDDOO.',
+      '..OOOOOOOOOOOO..',
+      '................',
+      '................',
+    ], STUMP_PALETTE);
+
+    // Player placed obstacle: fresh warm maple-wood fence post + tiny sprout
+    var FENCE_PALETTE = {
+      'O': '#4a2310',
+      'D': '#9d4821',
+      'M': '#c96833',
+      'H': '#ee9f67',
+      'G': '#2d8a4e',
+      'L': '#69c67c',
+    };
+    var SPRITE_PLAYER_POST = buildSprite([
+      '.......GG.......',
+      '......GLLG......',
+      '.......OO.......',
+      '....OOOOOOOO....',
+      '...OHHHHHHHHO...',
+      '...OMMMMMMMMO...',
+      '..OOMMHMMHMMOO..',
+      '..ODMMHMMHMMDO..',
+      '..ODMMMMMMMMDO..',
+      '..ODDDMMMMDDDO..',
+      '..ODDDMMMMDDDO..',
+      '.OODDDDDDDDDDOO.',
+      '.OODDDDDDDDDDOO.',
+      '..OOOOOOOOOOOO..',
+      '................',
+      '................',
+    ], FENCE_PALETTE);
+
+    // -----------------------------------------------------------------------
+    // 4. Deterministic Daily Seed (Asia/Shanghai UTC+8) & Hex Grid Math
+    // -----------------------------------------------------------------------
+    var SIZE = 9;
+    var START_R = 4;
+    var START_C = 4;
+    var EPOCH_UTC_MS = Date.UTC(2026, 11, 26); // 2026-12-26 -> #001
+
+    function getShanghaiDateInfo() {
+      var now = new Date();
+      var utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      var shanghai = new Date(utcMs + 8 * 3600000);
+      var y = shanghai.getFullYear();
+      var m = shanghai.getMonth() + 1;
+      var d = shanghai.getDate();
+      var key = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      var todayUtc = Date.UTC(y, m - 1, d);
+      var issue = Math.max(1, Math.floor((todayUtc - EPOCH_UTC_MS) / 86400000) + 1);
+      return { key: key, issue: issue, issueLabel: '#' + String(issue).padStart(3, '0') };
+    }
+
+    function hashString(str) {
+      var h = 2166136261 >>> 0;
+      for (var i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      return h >>> 0;
+    }
+
+    function mulberry32(seed) {
+      var a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Odd-r offset hexagonal neighbor order (fixed clockwise order for determinism)
+    var EVEN_DIRS = [
+      [-1, 0], [0, 1], [1, 0], [1, -1], [0, -1], [-1, -1],
+    ];
+    var ODD_DIRS = [
+      [-1, 1], [0, 1], [1, 1], [1, 0], [0, -1], [-1, 0],
+    ];
+
+    function inBounds(r, c) {
+      return r >= 0 && r < SIZE && c >= 0 && c < SIZE;
+    }
+
+    function isEdge(r, c) {
+      return r === 0 || r === SIZE - 1 || c === 0 || c === SIZE - 1;
+    }
+
+    function getNeighbors(r, c) {
+      var dirs = (r % 2 === 0) ? EVEN_DIRS : ODD_DIRS;
+      var res = [];
+      for (var i = 0; i < dirs.length; i++) {
+        var nr = r + dirs[i][0];
+        var nc = c + dirs[i][1];
+        if (inBounds(nr, nc)) res.push([nr, nc]);
+      }
+      return res;
+    }
+
+    // Multi-source BFS from all unblocked edge cells -> shortest escape distance
+    function computeEscapeDist(grid) {
+      var dist = [];
+      var q = [];
+      for (var r = 0; r < SIZE; r++) {
+        var row = [];
+        for (var c = 0; c < SIZE; c++) {
+          if (grid[r][c] === 0 && isEdge(r, c)) {
+            row.push(0);
+            q.push([r, c]);
+          } else {
+            row.push(Infinity);
+          }
+        }
+        dist.push(row);
+      }
+      var head = 0;
+      while (head < q.length) {
+        var cur = q[head++];
+        var cr = cur[0], cc = cur[1];
+        var d = dist[cr][cc];
+        var nbs = getNeighbors(cr, cc);
+        for (var i = 0; i < nbs.length; i++) {
+          var nr = nbs[i][0], nc = nbs[i][1];
+          if (grid[nr][nc] === 0 && dist[nr][nc] > d + 1) {
+            dist[nr][nc] = d + 1;
+            q.push([nr, nc]);
+          }
+        }
+      }
+      return dist;
+    }
+
+    // Compute enclosed connected region containing (pr, pc) when trapped
+    function computeEnclosure(grid, pr, pc) {
+      var visited = {};
+      var cells = [[pr, pc]];
+      visited[pr + ',' + pc] = true;
+      var head = 0;
+      while (head < cells.length) {
+        var cur = cells[head++];
+        var nbs = getNeighbors(cur[0], cur[1]);
+        for (var i = 0; i < nbs.length; i++) {
+          var nr = nbs[i][0], nc = nbs[i][1];
+          var k = nr + ',' + nc;
+          if (grid[nr][nc] === 0 && !visited[k]) {
+            visited[k] = true;
+            cells.push([nr, nc]);
+          }
+        }
+      }
+      return cells;
+    }
+
+    // Deterministic smart pony AI:
+    // 1. Minimum BFS distance to edge
+    // 2. Maximum number of next-hop escape continuations (harder to trap!)
+    // 3. Maximum open neighbor degree
+    // 4. Fixed clockwise direction tie-break
+    function choosePonyMove(grid, pr, pc) {
+      if (isEdge(pr, pc)) {
+        return { escaped: true };
+      }
+      var dist = computeEscapeDist(grid);
+      if (dist[pr][pc] === Infinity) {
+        return { trapped: true, enclosure: computeEnclosure(grid, pr, pc) };
+      }
+
+      var nbs = getNeighbors(pr, pc);
+      var best = null;
+      for (var i = 0; i < nbs.length; i++) {
+        var nr = nbs[i][0], nc = nbs[i][1];
+        if (grid[nr][nc] !== 0) continue;
+        var nd = dist[nr][nc];
+        if (nd === Infinity) continue;
+
+        var nextNbs = getNeighbors(nr, nc);
+        var minPaths = 0;
+        var freeDeg = 0;
+        for (var j = 0; j < nextNbs.length; j++) {
+          var xr = nextNbs[j][0], xc = nextNbs[j][1];
+          if (grid[xr][xc] === 0) {
+            freeDeg++;
+            if (dist[xr][xc] < nd) minPaths++;
+          }
+        }
+        var score = { r: nr, c: nc, dist: nd, minPaths: minPaths, freeDeg: freeDeg, dirIdx: i };
+        if (
+          !best ||
+          score.dist < best.dist ||
+          (score.dist === best.dist && score.minPaths > best.minPaths) ||
+          (score.dist === best.dist && score.minPaths === best.minPaths && score.freeDeg > best.freeDeg)
+        ) {
+          best = score;
+        }
+      }
+
+      if (!best) {
+        return { trapped: true, enclosure: computeEnclosure(grid, pr, pc) };
+      }
+      return { move: best, nextDist: best.dist };
+    }
+
+    // Generate a balanced, solvable 9x9 hex board from a deterministic seed
+    function generateBoard(seedInt) {
+      for (var attempt = 0; attempt < 40; attempt++) {
+        var rng = mulberry32(seedInt + attempt * 7919);
+        var grid = [];
+        for (var r = 0; r < SIZE; r++) {
+          grid.push(new Array(SIZE).fill(0));
+        }
+
+        // Target 10 to 13 initial old stumps
+        var targetCount = 10 + Math.floor(rng() * 4);
+        var placed = 0;
+        var guard = 0;
+        while (placed < targetCount && guard < 200) {
+          guard++;
+          var rr = Math.floor(rng() * SIZE);
+          var cc = Math.floor(rng() * SIZE);
+          if (rr === START_R && cc === START_C) continue;
+          if (grid[rr][cc] !== 0) continue;
+          // Keep immediate center neighborhood mostly open (max 2 stumps adjacent to pony)
+          var nearCenter = getNeighbors(START_R, START_C).some(function (p) { return p[0] === rr && p[1] === cc; });
+          if (nearCenter) {
+            var adjCount = getNeighbors(START_R, START_C).filter(function (p) { return grid[p[0]][p[1]] !== 0; }).length;
+            if (adjCount >= 1) continue;
+          }
+          grid[rr][cc] = 1; // 1 = initial old stump
+          placed++;
+        }
+
+        // Validate opening playability: at least 4 open directions can reach edge & min dist == 4
+        var dist = computeEscapeDist(grid);
+        var openEscapeDirs = 0;
+        var centerNbs = getNeighbors(START_R, START_C);
+        for (var i = 0; i < centerNbs.length; i++) {
+          var nr = centerNbs[i][0], nc = centerNbs[i][1];
+          if (grid[nr][nc] === 0 && dist[nr][nc] < Infinity) openEscapeDirs++;
+        }
+        if (dist[START_R][START_C] === 4 && openEscapeDirs >= 5) {
+          return grid;
+        }
+      }
+
+      // Guaranteed fallback layout
+      var fallback = [];
+      for (var fr = 0; fr < SIZE; fr++) fallback.push(new Array(SIZE).fill(0));
+      var coords = [[0,2],[1,6],[2,1],[2,7],[3,2],[5,6],[6,1],[6,7],[7,3],[8,5],[4,1]];
+      coords.forEach(function (p) { fallback[p[0]][p[1]] = 1; });
+      return fallback;
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. Game State, Local Persistence (Daily Best & Streak)
+    // -----------------------------------------------------------------------
+    var STORAGE_KEY = 'budingu-trap-pony-v1';
+    var dailyInfo = getShanghaiDateInfo();
+
+    function loadProgress() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { daily: {}, streak: 0, lastWinDate: '' };
+    }
+
+    function saveProgress(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {}
+    }
+
+    var progress = loadProgress();
+    var state = null;
+    var hoverCell = null;
+    var anim = {
+      ponyFrom: null,
+      ponyTo: null,
+      ponyStart: 0,
+      ponyDur: 165,
+      placedPop: null, // {r, c, start}
+      particles: [],
+      blinkUntil: 0,
+      nextBlink: performance.now() + 2600,
+    };
+
+    function cloneGrid(g) {
+      return g.map(function (row) { return row.slice(); });
+    }
+
+    function startNewGame(mode, customSeed) {
+      var m = mode || 'daily';
+      var seed;
+      if (m === 'daily') {
+        dailyInfo = getShanghaiDateInfo();
+        seed = hashString('budingu-trap-pony-' + dailyInfo.key);
+      } else {
+        seed = customSeed || ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+      }
+
+      var baseGrid = generateBoard(seed);
+      state = {
+        mode: m,
+        seed: seed,
+        dailyKey: dailyInfo.key,
+        dailyIssue: dailyInfo.issueLabel,
+        initialGrid: cloneGrid(baseGrid),
+        grid: cloneGrid(baseGrid), // 0=empty, 1=initial stump, 2=player post
+        ponyR: START_R,
+        ponyC: START_C,
+        steps: 0,
+        moves: [], // [{r, c}]
+        history: [], // snapshots for undo
+        usedUndo: false,
+        status: 'playing', // 'playing' | 'won' | 'lost'
+        enclosure: [],
+        nervous: false,
+      };
+      anim.ponyFrom = null;
+      anim.ponyTo = null;
+      anim.placedPop = null;
+      anim.particles = [];
+      updateUI();
+      draw();
+      notifyParentHeight();
+    }
+
+    function restartCurrentBoard() {
+      if (!state) return;
+      state.grid = cloneGrid(state.initialGrid);
+      state.ponyR = START_R;
+      state.ponyC = START_C;
+      state.steps = 0;
+      state.moves = [];
+      state.history = [];
+      state.usedUndo = false;
+      state.status = 'playing';
+      state.enclosure = [];
+      state.nervous = false;
+      anim.ponyFrom = null;
+      anim.ponyTo = null;
+      anim.placedPop = null;
+      anim.particles = [];
+      updateUI();
+      draw();
+      notifyParentHeight();
+    }
+
+    function undoMove() {
+      if (!state || !state.history.length || state.status !== 'playing') return;
+      var snap = state.history.pop();
+      state.grid = snap.grid;
+      state.ponyR = snap.ponyR;
+      state.ponyC = snap.ponyC;
+      state.steps = snap.steps;
+      state.moves = snap.moves;
+      state.nervous = snap.nervous;
+      state.usedUndo = true;
+      anim.ponyFrom = null;
+      anim.ponyTo = null;
+      updateUI();
+      draw();
+    }
+
+    function spawnDust(px, py) {
+      for (var i = 0; i < 6; i++) {
+        var ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
+        anim.particles.push({
+          x: px,
+          y: py,
+          vx: Math.cos(ang) * (0.9 + Math.random() * 1.1),
+          vy: Math.sin(ang) * (0.7 + Math.random() * 1.0) - 0.5,
+          life: 1,
+          size: 3 + Math.floor(Math.random() * 2),
+        });
+      }
+    }
+
+    function recordDailyWin() {
+      if (state.mode !== 'daily') return;
+      var key = state.dailyKey;
+      var prev = progress.daily[key];
+      var encSize = state.enclosure.length;
+      if (
+        !prev ||
+        state.steps < prev.steps ||
+        (state.steps === prev.steps && encSize < prev.enclosure)
+      ) {
+        progress.daily[key] = {
+          steps: state.steps,
+          enclosure: encSize,
+          pure: !state.usedUndo,
+        };
+      }
+      if (progress.lastWinDate !== key) {
+        // Check if yesterday (UTC+8) was won for streak
+        var parts = key.split('-').map(Number);
+        var yest = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 1));
+        var yKey = yest.getUTCFullYear() + '-' + String(yest.getUTCMonth() + 1).padStart(2, '0') + '-' + String(yest.getUTCDate()).padStart(2, '0');
+        progress.streak = (progress.lastWinDate === yKey) ? (progress.streak || 0) + 1 : 1;
+        progress.lastWinDate = key;
+      }
+      saveProgress(progress);
+    }
+
+    function handleCellClick(r, c) {
+      if (!state || state.status !== 'playing') return;
+      if (r === state.ponyR && c === state.ponyC) return;
+      if (state.grid[r][c] !== 0) return;
+
+      // Snapshot for undo
+      state.history.push({
+        grid: cloneGrid(state.grid),
+        ponyR: state.ponyR,
+        ponyC: state.ponyC,
+        steps: state.steps,
+        moves: state.moves.slice(),
+        nervous: state.nervous,
+      });
+
+      state.grid[r][c] = 2; // player fence post
+      state.steps += 1;
+      state.moves.push({ r: r, c: c });
+
+      var cellPos = cellCenter(r, c);
+      anim.placedPop = { r: r, c: c, start: performance.now() };
+      spawnDust(cellPos.x, cellPos.y);
+      sfxPlace();
+
+      // Pony response
+      var decision = choosePonyMove(state.grid, state.ponyR, state.ponyC);
+      if (decision.trapped) {
+        state.status = 'won';
+        state.enclosure = decision.enclosure;
+        state.nervous = false;
+        recordDailyWin();
+        sfxWin();
+      } else if (decision.escaped) {
+        state.status = 'lost';
+        sfxLose();
+      } else {
+        var oldPos = cellCenter(state.ponyR, state.ponyC);
+        state.ponyR = decision.move.r;
+        state.ponyC = decision.move.c;
+        var newPos = cellCenter(state.ponyR, state.ponyC);
+        anim.ponyFrom = oldPos;
+        anim.ponyTo = newPos;
+        anim.ponyStart = performance.now();
+        sfxStep();
+
+        // Check if pony became nervous (only 1 or 2 escape neighbors, or near edge)
+        var afterDist = computeEscapeDist(state.grid);
+        var openEscape = getNeighbors(state.ponyR, state.ponyC).filter(function (p) {
+          return state.grid[p[0]][p[1]] === 0 && afterDist[p[0]][p[1]] < Infinity;
+        }).length;
+        state.nervous = openEscape <= 2 || decision.nextDist <= 1;
+      }
+
+      updateUI();
+      draw();
+      notifyParentHeight();
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. Spoiler-Free Emoji Share Card Generator
+    // -----------------------------------------------------------------------
+    function buildShareCard() {
+      var modeTitle = state.mode === 'daily'
+        ? ('🐴 布丁谷·每日围马 ' + state.dailyIssue)
+        : '🐴 布丁谷·围住小马（随机练习）';
+      var encSize = state.enclosure.length;
+      var pureTag = state.usedUndo ? '' : ' · ✨纯净解';
+      var encLabel = encSize === 1 ? '1 格极简单间！' : (encSize + ' 格小圈');
+
+      // Build spoiler-free 5x5 local crop around pony
+      var encSet = {};
+      state.enclosure.forEach(function (p) { encSet[p[0] + ',' + p[1]] = true; });
+      var lines = [];
+      for (var dr = -2; dr <= 2; dr++) {
+        var line = '';
+        for (var dc = -2; dc <= 2; dc++) {
+          var rr = state.ponyR + dr;
+          var cc = state.ponyC + dc;
+          if (!inBounds(rr, cc)) {
+            line += '⬛';
+          } else if (rr === state.ponyR && cc === state.ponyC) {
+            line += '🐴';
+          } else if (state.grid[rr][cc] === 2) {
+            line += '🪵';
+          } else if (state.grid[rr][cc] === 1) {
+            line += '🌲';
+          } else if (encSet[rr + ',' + cc]) {
+            line += '🟩';
+          } else {
+            line += '⬜';
+          }
+        }
+        lines.push(line);
+      }
+
+      var header = state.steps + ' 步成功围住 · ' + encLabel + pureTag;
+      return [
+        modeTitle,
+        header,
+        lines.join('\n'),
+        'https://budingu.com/play/trap-pony/',
+      ].join('\n');
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. Canvas Layout, Hit Testing & Render Loop
+    // -----------------------------------------------------------------------
+    var canvas = document.getElementById('board');
+    var ctx = canvas.getContext('2d');
+
+    // Logical canvas dimensions (fits 680px left column crisply)
+    var LOGICAL_W = 560;
+    var LOGICAL_H = 446;
+    var HEX_R = 26;
+    var HEX_W = Math.sqrt(3) * HEX_R; // ~45.03
+    var HEX_H = 2 * HEX_R; // 52
+    var ROW_STEP = HEX_R * 1.52; // ~39.5
+    var GRID_PIXEL_W = (SIZE + 0.5) * HEX_W;
+    var GRID_PIXEL_H = (SIZE - 1) * ROW_STEP + HEX_H;
+    var ORIGIN_X = (LOGICAL_W - GRID_PIXEL_W) / 2 + HEX_W / 2;
+    var ORIGIN_Y = (LOGICAL_H - GRID_PIXEL_H) / 2 + HEX_R;
+
+    function setupCanvasDPI() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(LOGICAL_W * dpr);
+      canvas.height = Math.round(LOGICAL_H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+    }
+    setupCanvasDPI();
+
+    function cellCenter(r, c) {
+      var x = ORIGIN_X + c * HEX_W + (r % 2 === 1 ? HEX_W / 2 : 0);
+      var y = ORIGIN_Y + r * ROW_STEP;
+      return { x: x, y: y };
+    }
+
+    function drawHexPath(cx, cy, radius) {
+      ctx.beginPath();
+      for (var i = 0; i < 6; i++) {
+        var angle = (Math.PI / 180) * (60 * i - 30);
+        var vx = cx + radius * Math.cos(angle);
+        var vy = cy + radius * Math.sin(angle);
+        if (i === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+    }
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function drawSpriteCentered(sprite, cx, cy, size, alpha) {
+      ctx.save();
+      if (typeof alpha === 'number') ctx.globalAlpha = alpha;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sprite, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+      ctx.restore();
+    }
+
+    function draw(nowTs) {
+      if (!state) return;
+      var now = nowTs || performance.now();
+      ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      var hexFill = cssVar('--hex-fill');
+      var hexEdgeFill = cssVar('--hex-edge-fill');
+      var hexStroke = cssVar('--hex-stroke');
+      var hexHover = cssVar('--hex-hover');
+      var hexTrapped = cssVar('--hex-trapped');
+      var hexTrappedStroke = cssVar('--hex-trapped-stroke');
+      var mapleColor = cssVar('--maple');
+
+      var encSet = {};
+      if (state.status === 'won') {
+        state.enclosure.forEach(function (p) { encSet[p[0] + ',' + p[1]] = true; });
+      }
+
+      // Draw all 81 hex tiles & obstacles
+      for (var r = 0; r < SIZE; r++) {
+        for (var c = 0; c < SIZE; c++) {
+          var pos = cellCenter(r, c);
+          var k = r + ',' + c;
+          var isHovered = hoverCell && hoverCell.r === r && hoverCell.c === c && state.status === 'playing' && state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC);
+          var isTrappedCell = Boolean(encSet[k]);
+
+          drawHexPath(pos.x, pos.y, HEX_R - 1.5);
+          if (isTrappedCell) {
+            ctx.fillStyle = hexTrapped;
+          } else if (isHovered) {
+            ctx.fillStyle = hexHover;
+          } else if (isEdge(r, c)) {
+            ctx.fillStyle = hexEdgeFill;
+          } else {
+            ctx.fillStyle = hexFill;
+          }
+          ctx.fill();
+
+          ctx.lineWidth = isTrappedCell ? 1.8 : 1.25;
+          ctx.strokeStyle = isTrappedCell ? hexTrappedStroke : (isHovered ? mapleColor : hexStroke);
+          ctx.stroke();
+
+          // Subtle pixel grass dot on empty cells
+          if (state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC) && !isHovered) {
+            ctx.fillStyle = hexStroke;
+            ctx.fillRect(Math.round(pos.x - 1), Math.round(pos.y + 5), 2, 2);
+          }
+
+          // Hover preview of player fence post
+          if (isHovered) {
+            drawSpriteCentered(SPRITE_PLAYER_POST, pos.x, pos.y - 2, 34, 0.42);
+          }
+
+          // Obstacles
+          if (state.grid[r][c] === 1) {
+            drawSpriteCentered(SPRITE_OLD_STUMP, pos.x, pos.y - 2, 36, 1);
+          } else if (state.grid[r][c] === 2) {
+            var popScale = 1;
+            if (anim.placedPop && anim.placedPop.r === r && anim.placedPop.c === c) {
+              var pt = Math.min(1, (now - anim.placedPop.start) / 170);
+              popScale = pt < 0.5 ? (0.65 + 0.52 * (pt / 0.5)) : (1.17 - 0.17 * ((pt - 0.5) / 0.5));
+              if (pt >= 1) anim.placedPop = null;
+            }
+            drawSpriteCentered(SPRITE_PLAYER_POST, pos.x, pos.y - 2, Math.round(36 * popScale), 1);
+          }
+        }
+      }
+
+      // Draw pixel pony with hop interpolation & lively idle animation
+      var ponyPos = cellCenter(state.ponyR, state.ponyC);
+      var px = ponyPos.x;
+      var py = ponyPos.y;
+      var hopArc = 0;
+
+      if (anim.ponyFrom && anim.ponyTo) {
+        var prog = Math.min(1, (now - anim.ponyStart) / anim.ponyDur);
+        var ease = 1 - Math.pow(1 - prog, 2);
+        px = anim.ponyFrom.x + (anim.ponyTo.x - anim.ponyFrom.x) * ease;
+        py = anim.ponyFrom.y + (anim.ponyTo.y - anim.ponyFrom.y) * ease;
+        hopArc = Math.sin(prog * Math.PI) * 10;
+        if (prog >= 1) {
+          anim.ponyFrom = null;
+          anim.ponyTo = null;
+        }
+      }
+
+      var bob = Math.sin(now / 260) * 1.3;
+      if (state.status === 'lost') {
+        hopArc = Math.abs(Math.sin(now / 150)) * 7;
+      }
+
+      // Ground shadow beneath pony
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      var sw = Math.max(8, 13 - hopArc * 0.35);
+      ctx.beginPath();
+      ctx.ellipse(px, py + 13, sw, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      var ponySprite = SPRITE_PONY_IDLE;
+      if (state.status === 'won') {
+        ponySprite = SPRITE_PONY_TRAPPED;
+      } else if (state.status === 'lost') {
+        ponySprite = SPRITE_PONY_ESCAPED;
+      } else if (state.nervous) {
+        ponySprite = SPRITE_PONY_NERVOUS;
+      } else {
+        if (now > anim.nextBlink) {
+          anim.blinkUntil = now + 130;
+          anim.nextBlink = now + 2400 + Math.random() * 2200;
+        }
+        if (now < anim.blinkUntil) ponySprite = SPRITE_PONY_BLINK;
+      }
+      drawSpriteCentered(ponySprite, px, py - 4 - hopArc + bob, 40, 1);
+
+      // Dust particles
+      for (var pi = anim.particles.length - 1; pi >= 0; pi--) {
+        var part = anim.particles[pi];
+        part.x += part.vx;
+        part.y += part.vy;
+        part.vy += 0.08;
+        part.life -= 0.055;
+        if (part.life <= 0) {
+          anim.particles.splice(pi, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = part.life * 0.7;
+        ctx.fillStyle = '#c99b66';
+        ctx.fillRect(Math.round(part.x), Math.round(part.y), part.size, part.size);
+        ctx.restore();
+      }
+    }
+
+    function loop(ts) {
+      draw(ts);
+      requestAnimationFrame(loop);
+    }
+
+    function pickCellFromEvent(ev) {
+      var rect = canvas.getBoundingClientRect();
+      var sx = (ev.clientX - rect.left) * (LOGICAL_W / rect.width);
+      var sy = (ev.clientY - rect.top) * (LOGICAL_H / rect.height);
+      var best = null;
+      var bestDist2 = (HEX_R * 0.94) * (HEX_R * 0.94);
+      for (var r = 0; r < SIZE; r++) {
+        for (var c = 0; c < SIZE; c++) {
+          var p = cellCenter(r, c);
+          var dx = sx - p.x;
+          var dy = sy - p.y;
+          var d2 = dx * dx + dy * dy;
+          if (d2 < bestDist2) {
+            bestDist2 = d2;
+            best = { r: r, c: c };
+          }
+        }
+      }
+      return best;
+    }
+
+    canvas.addEventListener('mousemove', function (ev) {
+      hoverCell = pickCellFromEvent(ev);
+    });
+    canvas.addEventListener('mouseleave', function () {
+      hoverCell = null;
+    });
+    canvas.addEventListener('click', function (ev) {
+      var cell = pickCellFromEvent(ev);
+      if (cell) handleCellClick(cell.r, cell.c);
+    });
+
+    // -----------------------------------------------------------------------
+    // 8. UI Sync & Event Wiring
+    // -----------------------------------------------------------------------
+    var elDailyBtn = document.getElementById('btn-mode-daily');
+    var elRandomBtn = document.getElementById('btn-mode-random');
+    var elDailyIssue = document.getElementById('daily-issue');
+    var elUndoBtn = document.getElementById('btn-undo');
+    var elRestartBtn = document.getElementById('btn-restart');
+    var elSoundBtn = document.getElementById('btn-sound');
+    var elSteps = document.getElementById('stat-steps');
+    var elBestWrap = document.getElementById('stat-best-wrap');
+    var elBest = document.getElementById('stat-best');
+    var elStreakWrap = document.getElementById('stat-streak-wrap');
+    var elStreak = document.getElementById('stat-streak');
+    var elStatus = document.getElementById('status-text');
+    var elResult = document.getElementById('result-card');
+    var elResultTitle = document.getElementById('result-title');
+    var elResultMetrics = document.getElementById('result-metrics');
+    var elResultDesc = document.getElementById('result-desc');
+    var elBtnShareNotes = document.getElementById('btn-share-notes');
+    var elBtnCopyCard = document.getElementById('btn-copy-card');
+    var elBtnRetryAfter = document.getElementById('btn-retry-after');
+    var elBtnNextRandom = document.getElementById('btn-next-random');
+    var elCopyToast = document.getElementById('copy-toast');
+
+    function updateSoundButton() {
+      elSoundBtn.textContent = soundEnabled ? '🔊 音效' : '🔇 静音';
+    }
+    updateSoundButton();
+
+    function updateUI() {
+      elDailyIssue.textContent = dailyInfo.issueLabel;
+      elDailyBtn.classList.toggle('active', state.mode === 'daily');
+      elRandomBtn.classList.toggle('active', state.mode === 'random');
+      elSteps.textContent = String(state.steps);
+      elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
+      elCopyToast.textContent = '';
+
+      var dailyBest = progress.daily[state.dailyKey];
+      if (state.mode === 'daily' && dailyBest) {
+        elBestWrap.style.display = 'inline';
+        elBest.textContent = dailyBest.steps + ' 步 / ' + dailyBest.enclosure + ' 格';
+      } else {
+        elBestWrap.style.display = 'none';
+      }
+
+      if (progress.streak > 0) {
+        elStreakWrap.style.display = 'inline';
+        elStreak.textContent = String(progress.streak);
+      } else {
+        elStreakWrap.style.display = 'none';
+      }
+
+      elStatus.className = 'status-pill';
+      if (state.status === 'won') {
+        elStatus.classList.add('is-win');
+        elStatus.textContent = '🎉 成功围住小马！（' + state.steps + ' 步 · ' + state.enclosure.length + ' 格小圈）';
+      } else if (state.status === 'lost') {
+        elStatus.classList.add('is-warn');
+        elStatus.textContent = '💨 小马溜出草地了，再来一把堵住它！';
+      } else if (state.nervous) {
+        elStatus.classList.add('is-warn');
+        elStatus.textContent = '⚠️ 战况胶着！小马正在试探最后缺口…';
+      } else if (state.steps === 0) {
+        elStatus.textContent = state.mode === 'daily'
+          ? ('今日 ' + state.dailyIssue + ' · 全站同图同 AI，比比谁步数最少！')
+          : '随机棋盘练习 · 点击草地放木桩围住小马';
+      } else {
+        elStatus.textContent = '提前封锁远端出口往往比贴身追堵更省步数';
+      }
+
+      // Result Card
+      if (state.status === 'playing') {
+        elResult.className = 'result-card';
+      } else if (state.status === 'won') {
+        var enc = state.enclosure.length;
+        elResult.className = 'result-card is-open is-win';
+        elResultTitle.textContent = enc === 1
+          ? '🏆 完美围堵！把小马关进了 1 格极简单间！'
+          : ('🎉 成功围住小马！（' + state.steps + ' 步通关）');
+        elResultMetrics.innerHTML =
+          '<span class="metric-chip">步数 ' + state.steps + '</span>' +
+          '<span class="metric-chip">圈地 ' + enc + ' 格</span>' +
+          (state.usedUndo
+            ? '<span class="metric-chip">含悔棋</span>'
+            : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">✨ 纯净解</span>');
+        elResultDesc.textContent = state.mode === 'daily'
+          ? '同一张今日棋盘常有更少步数的神仙走法！可以把战绩贴到下方和谷友切磋思路，或点「再来一局」继续压低步数。'
+          : '干得漂亮！你可以直接换一张随机图继续刷手感，或切回「今日挑战」冲击全站同题最优步。';
+        elBtnShareNotes.style.display = (window.parent !== window) ? 'inline-block' : 'none';
+        elBtnCopyCard.style.display = 'inline-block';
+        elBtnNextRandom.style.display = state.mode === 'random' ? 'inline-block' : 'none';
+      } else {
+        elResult.className = 'result-card is-open is-lose';
+        elResultTitle.textContent = '🐴 小马撒欢逃出草地啦！';
+        elResultMetrics.innerHTML = '<span class="metric-chip">坚持了 ' + state.steps + ' 步</span>';
+        elResultDesc.textContent = '小马总是走严格确定性的最短逃生路径。试试第 1 步先堵住它最顺畅的出口方向，再逐步收网！';
+        elBtnShareNotes.style.display = 'none';
+        elBtnCopyCard.style.display = 'none';
+        elBtnNextRandom.style.display = state.mode === 'random' ? 'inline-block' : 'none';
+      }
+    }
+
+    elDailyBtn.addEventListener('click', function () {
+      if (state.mode !== 'daily') startNewGame('daily');
+    });
+    elRandomBtn.addEventListener('click', function () {
+      startNewGame('random');
+    });
+    elUndoBtn.addEventListener('click', undoMove);
+    elRestartBtn.addEventListener('click', restartCurrentBoard);
+    elBtnRetryAfter.addEventListener('click', restartCurrentBoard);
+    elBtnNextRandom.addEventListener('click', function () {
+      startNewGame('random');
+    });
+    elSoundBtn.addEventListener('click', function () {
+      soundEnabled = !soundEnabled;
+      try { localStorage.setItem('budingu-trap-pony-sound', soundEnabled ? '1' : '0'); } catch (e) {}
+      updateSoundButton();
+      if (soundEnabled) sfxPlace();
+    });
+
+    elBtnCopyCard.addEventListener('click', function () {
+      var text = buildShareCard();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          elCopyToast.textContent = '已复制战绩卡！';
+        }).catch(function () {
+          window.prompt('复制你的战绩卡：', text);
+        });
+      } else {
+        window.prompt('复制你的战绩卡：', text);
+      }
+    });
+
+    elBtnShareNotes.addEventListener('click', function () {
+      var text = buildShareCard();
+      try {
+        window.parent.postMessage({ type: 'budingu:share_to_notes', text: text }, window.location.origin);
+        elCopyToast.textContent = '已填入下方讨论框！';
+      } catch (e) {}
+    });
+
+    window.addEventListener('resize', notifyParentHeight);
+
+    startNewGame('daily');
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

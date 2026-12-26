@@ -1,4 +1,5 @@
 from datetime import timedelta
+import hashlib
 import ipaddress
 import json
 import logging
@@ -2090,9 +2091,16 @@ def tree_note_delete(request, pk: int):
     return redirect(f"/forest/{tree_pk}/#notes")
 
 
+def _compute_game_version(game_index: Path) -> str:
+    try:
+        return hashlib.sha256(game_index.read_bytes()).hexdigest()[:8]
+    except OSError:
+        return "1"
+
+
 @require_GET
 def play_game(request, slug: str):
-    """站内直玩游乐场外壳 (/play/<slug>/)：零登录沉浸游玩 + 无剧透提示 + 下一款交叉导流。"""
+    """站内直玩游乐场 (/play/<slug>/)：左主栏直玩 + 右侧常驻 Sidebar + 下方试玩反馈与解法讨论。"""
     games_root = (Path(settings.BASE_DIR) / "static" / "games").resolve()
     game_index = (games_root / slug / "index.html").resolve()
     try:
@@ -2133,7 +2141,18 @@ def play_game(request, slug: str):
     )
 
     hint_post = None
+    tree_notes = []
+    note_form = TreeNoteForm()
+    is_owner = False
+    water_daily_used = 0
+    water_daily_limit = max(1, int(getattr(settings, "TREE_WATER_DAILY_LIMIT", 10)))
+
     if tree:
+        is_owner = request.user.is_authenticated and request.user.pk == tree.owner_id
+        water_daily_used, water_daily_limit = _attach_tree_water_state([tree], request.user)
+        tree_notes = list(
+            tree.notes.filter(is_folded=False).select_related("author").order_by("-created_at")[:50]
+        )
         hint_post = (
             _base_post_queryset()
             .filter(tree=tree, kind=Post.KIND_HINT)
@@ -2145,9 +2164,15 @@ def play_game(request, slug: str):
         request,
         "core/play_game.html",
         {
+            "feed": "forest",
             "slug": slug,
-            "game_iframe_src": f"{settings.STATIC_URL}games/{slug}/index.html",
+            "game_iframe_src": f"{settings.STATIC_URL}games/{slug}/index.html?v={_compute_game_version(game_index)}",
             "tree": tree,
+            "is_owner": is_owner,
+            "tree_notes": tree_notes,
+            "note_form": note_form,
+            "water_daily_used": water_daily_used,
+            "water_daily_limit": water_daily_limit,
             "next_game": next_game,
             "hint_post": hint_post,
         },

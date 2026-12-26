@@ -1,86 +1,216 @@
+{% extends "base.html" %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if tree %}{{ tree.name }} · 浏览器直玩{% else %}{{ slug }} · 试玩{% endif %} · 布丁谷</title>
-  <meta name="description" content="{% if tree %}{{ tree.tagline }} — 在布丁谷免费在线试玩并参与益智设计讨论。{% else %}布丁谷 Web 益智小游戏直玩游乐场。{% endif %}">
-  <meta property="og:title" content="{% if tree %}{{ tree.name }} · 布丁谷益智试玩{% else %}{{ slug }} · 布丁谷{% endif %}">
-  <meta property="og:description" content="{% if tree %}{{ tree.tagline }}{% else %}在布丁谷浏览器直玩有趣的独立益智小游戏{% endif %}">
-  <meta property="og:type" content="website">
-  <link rel="icon" type="image/svg+xml" href="{% static maple_logo_path %}">
-  <script>
-    (function () {
-      var saved = null;
-      try { saved = localStorage.getItem('budingu-theme'); } catch (e) {}
-      var theme = (saved === 'dark' || saved === 'light')
-        ? saved
-        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      document.documentElement.dataset.theme = theme;
-    })();
-  </script>
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v={{ css_version }}">
-</head>
-<body class="play-shell-body">
-  <header class="play-topbar">
-    <div class="play-topbar-left">
-      <a class="play-back-link" href="{% if tree %}{% url 'tree_detail' tree.pk %}{% else %}{% url 'forest' %}{% endif %}">
-        <img class="px-icon" src="{% static maple_logo_path %}" alt="">
-        <span>&larr; 布丁谷</span>
-      </a>
-      <span class="nav-sep">·</span>
-      <strong class="play-game-title">{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %}</strong>
+
+{% block title %}{% if tree %}{{ tree.name }} · 在线试玩{% else %}{{ slug }} · 试玩{% endif %} · 布丁谷{% endblock %}
+{% block meta_description %}{% if tree %}{{ tree.name }}（{{ tree.get_genre_display }}）：{{ tree.tagline }} — 在布丁谷浏览器免登录直接开玩，与试玩官一起切磋解法。{% else %}布丁谷 Web 益智小游戏直玩游乐场。{% endif %}{% endblock %}
+{% block og_title %}{% if tree %}{{ tree.name }} · 布丁谷在线试玩{% else %}{{ slug }} · 布丁谷{% endif %}{% endblock %}
+{% block og_description %}{% if tree %}{{ tree.tagline }}{% else %}在布丁谷浏览器直玩烧脑像素益智小游戏{% endif %}{% endblock %}
+
+{% block content %}
+<article class="card play-inline-card" id="play-inline-card">
+  <div class="card-head play-inline-head">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
       {% if tree %}
-        <span class="post-tag" style="font-size:11px;">{{ tree.get_genre_display }}</span>
-        <span class="post-tag" style="font-size:11px;">{{ tree.get_difficulty_display }}</span>
+        <a href="{% url 'tree_detail' tree.pk %}" title="查看游戏树详情" style="display:inline-flex;align-items:center;">
+          <img class="px-tree-img" src="{{ tree.icon_url }}" alt="" style="width:24px;height:24px;">
+        </a>
+        <strong style="font-size:16px;">{{ tree.name }}</strong>
+        <span class="meta-pill">{{ tree.get_genre_display }}</span>
+        <span class="meta-pill {% if tree.difficulty == 'hard' %}meta-pill-hard{% endif %}">{{ tree.get_difficulty_display }}</span>
+      {% else %}
+        <strong style="font-size:16px;">{{ slug }}</strong>
       {% endif %}
     </div>
 
-    <div class="play-topbar-right">
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      {% if tree %}
+        {% include "partials/tree_water_btn.html" with tree=tree mode="card" %}
+      {% endif %}
       {% if hint_post %}
         <a class="btn btn-ghost btn-sm" href="{% url 'post_detail' hint_post.pk %}">无剧透提示</a>
       {% endif %}
-      {% if tree %}
-        <a class="btn btn-ghost btn-sm" href="{% url 'tree_detail' tree.pk %}#notes">写试玩反馈</a>
-      {% endif %}
+      <button type="button" class="btn btn-ghost btn-sm" id="play-fullscreen-btn" title="放大 / 还原画布">放大</button>
       {% if next_game %}
         <a
-          class="btn btn-sm"
+          class="btn btn-ghost btn-sm"
           href="{{ next_game.public_play_href }}"
           {% if next_game.play_opens_new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
         >&#9654; 下一款：{{ next_game.name }}</a>
-      {% else %}
-        <a class="btn btn-sm" href="{% url 'forest' %}">逛谷林</a>
       {% endif %}
     </div>
-  </header>
+  </div>
 
-  <main class="play-stage-wrap">
+  <div class="play-inline-frame-wrap">
     <iframe
-      class="play-stage-iframe"
+      id="budingu-game-iframe"
+      class="play-inline-iframe"
       src="{{ game_iframe_src }}"
       title="{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %}"
       allow="fullscreen; clipboard-write"
       loading="eager"
     ></iframe>
-  </main>
+  </div>
 
-  <footer class="play-footer">
+  <div class="play-inline-footer">
     <span>
       {% if tree %}
-        作者：<a href="{% url 'profile' tree.owner.username %}" style="text-decoration:underline;">{{ tree.owner.username }}</a>
-        · {{ tree.tagline }}
+        种树人：<a href="{% url 'profile' tree.owner.username %}" style="font-weight:600;text-decoration:underline;">{{ tree.owner.username }}</a>
+        <span class="meta-dot">·</span>
+        <span>{{ tree.tagline }}</span>
       {% else %}
-        布丁谷 · 益智 Web 小游戏开发社区
+        布丁谷 · 益智 Web 小游戏游乐场
       {% endif %}
     </span>
-    <span>
+    <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
       {% if tree %}
-        <a href="{% url 'tree_detail' tree.pk %}">查看游戏树</a> ·
+        <a href="{% url 'tree_detail' tree.pk %}" style="text-decoration:underline;">游戏树与成长年轮 &rarr;</a>
+      {% else %}
+        <a href="{% url 'forest' %}" style="text-decoration:underline;">逛谷林 &rarr;</a>
       {% endif %}
-      <a href="{% url 'forest' %}">更多益智作品</a>
     </span>
-  </footer>
-</body>
-</html>
+  </div>
+</article>
+
+{% if tree %}
+<section id="notes" class="card" style="margin-top:14px;">
+  <div class="card-head">
+    <strong style="font-size:14.5px;">今日解法 &amp; 试玩反馈（{{ tree_notes|length }}）</strong>
+    <span class="help" style="margin:0;">晒步数、切磋走法或给作者拍砖 · 剧透请用 <code>||遮罩||</code></span>
+  </div>
+
+  <div class="card-pad" style="border-bottom:1px solid var(--border-soft);">
+    {% if user.is_authenticated and user.is_in_silent_period %}
+      <div class="sandbox-banner" style="margin:0;">
+        你正处于新客静默期内（剩余约 {{ user.silent_remaining_text }}），暂不能发表试玩反馈，请先去
+        <a href="{% url 'sandbox' %}" style="color:var(--maple);font-weight:600;"><u>沙盒</u></a>
+        热身发言。
+      </div>
+    {% elif user.is_authenticated %}
+      <form method="post" action="{% url 'tree_note_create' tree.pk %}" id="play-feedback-form">
+        {% csrf_token %}
+        <div class="form-row" style="margin-bottom:10px;">
+          <div class="emote-field-head">
+            <label for="{{ note_form.body_md.id_for_label }}">写下你的今日解法、战绩或试玩体验（最多 300 字，支持 Markdown 与 ||防剧透||）</label>
+            {% include "partials/emote_picker.html" %}
+          </div>
+          {{ note_form.body_md }}
+        </div>
+        <button type="submit" class="btn btn-sm">发布反馈 / 晒解法</button>
+      </form>
+    {% else %}
+      <p class="help" style="margin:0;">
+        免登录可直接畅玩；想把你的步数成绩晒在下方、参与解法切磋或升级试玩官，欢迎
+        <a href="{% url 'knock' %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a>（试玩官开放注册，免审核）或
+        <a href="{% url 'login' %}?next={{ request.path }}" style="color:var(--maple);text-decoration:underline;">登录</a>。
+      </p>
+    {% endif %}
+  </div>
+
+  {% if tree_notes %}
+    <ul class="tree-timeline">
+      {% for note in tree_notes %}
+        <li id="note-{{ note.pk }}" class="sandbox-note">
+          <div class="media-row">
+            <a class="author-token feed-avatar" href="{% url 'profile' note.author.username %}" title="{{ note.author.username }}（{{ note.author.role_label }}）">
+              <img src="{{ note.author.avatar_url }}" alt="{{ note.author.username }}">
+            </a>
+            <div class="media-body">
+              <div class="comment-meta" style="margin-bottom:4px;">
+                <a href="{% url 'profile' note.author.username %}"><strong>{{ note.author.username }}</strong></a>
+                {% if note.author_id == tree.owner_id %}
+                  <span class="post-tag" style="padding:0 5px;font-size:11px;">种树人</span>
+                {% else %}
+                  <span class="role-badge role-badge-{{ note.author.role }}" style="font-size:10px;padding:0 5px;">{{ note.author.member_tier_label }}</span>
+                {% endif %}
+                <span class="meta-dot">·</span>
+                <span>{{ note.created_at|date:"Y-m-d H:i" }}</span>
+                {% include "partials/tree_note_adopt_btn.html" with note=note is_owner=is_owner %}
+                {% if user.is_authenticated %}
+                  {% if user.id == note.author_id or user.is_staff %}
+                    <form class="inline-form" method="post" action="{% url 'tree_note_delete' note.pk %}" style="margin-left:auto;">
+                      {% csrf_token %}
+                      <button type="submit" class="btn-link help" style="margin:0;cursor:pointer;" onclick="return confirm('确定删除这条试玩反馈吗？');">删除</button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+              </div>
+              <div class="md-body">{{ note.body_html }}</div>
+            </div>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="card-pad">
+      <p class="help" style="margin:0;">还没有人晒出今日解法，通关后来当第一个留下步数与巧思的人吧！</p>
+    </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<script>
+(function () {
+  var card = document.getElementById('play-inline-card');
+  var iframe = document.getElementById('budingu-game-iframe');
+  var fsBtn = document.getElementById('play-fullscreen-btn');
+  if (!iframe) return;
+
+  function syncThemeToGame() {
+    if (!iframe.contentWindow) return;
+    var theme = document.documentElement.dataset.theme || 'light';
+    try {
+      iframe.contentWindow.postMessage({ type: 'budingu:theme', theme: theme }, window.location.origin);
+    } catch (e) {}
+  }
+
+  iframe.addEventListener('load', syncThemeToGame);
+  var themeToggle = document.getElementById('theme-toggle');
+  if (themeToggle) {
+    themeToggle.addEventListener('click', function () {
+      setTimeout(syncThemeToGame, 20);
+    });
+  }
+
+  if (fsBtn && card) {
+    fsBtn.addEventListener('click', function () {
+      var active = card.classList.toggle('is-fullscreen');
+      fsBtn.textContent = active ? '还原' : '放大';
+      document.body.style.overflow = active ? 'hidden' : '';
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && card.classList.contains('is-fullscreen')) {
+        card.classList.remove('is-fullscreen');
+        fsBtn.textContent = '放大';
+        document.body.style.overflow = '';
+      }
+    });
+  }
+
+  window.addEventListener('message', function (e) {
+    if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'budingu:resize' && typeof e.data.height === 'number') {
+      if (!card || !card.classList.contains('is-fullscreen')) {
+        var h = Math.max(460, Math.min(820, Math.ceil(e.data.height)));
+        iframe.style.height = h + 'px';
+      }
+    }
+    if (e.data.type === 'budingu:share_to_notes' && typeof e.data.text === 'string') {
+      if (card && card.classList.contains('is-fullscreen')) {
+        card.classList.remove('is-fullscreen');
+        if (fsBtn) fsBtn.textContent = '放大';
+        document.body.style.overflow = '';
+      }
+      var notesSection = document.getElementById('notes');
+      if (notesSection) notesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var form = document.getElementById('play-feedback-form');
+      var ta = form && form.querySelector('textarea');
+      if (ta) {
+        var snippet = e.data.text.trim();
+        ta.value = snippet + '\n\n我的思路：||在这里写你的破局技巧||';
+        ta.focus();
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

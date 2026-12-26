@@ -2968,9 +2968,17 @@ class PuzzleCommunityV1Tests(TestCase):
             play_resp = self.client.get(reverse("play_game", args=["test-puzzle-demo"]))
             self.assertEqual(play_resp.status_code, 200)
             self.assertContains(play_resp, "星辰推箱")
-            self.assertContains(play_resp, "/static/games/test-puzzle-demo/index.html")
+            self.assertContains(play_resp, "/static/games/test-puzzle-demo/index.html?v=")
+            self.assertContains(play_resp, "谷内概况")  # right sidebar stays visible!
+            self.assertContains(play_resp, "今日解法")
             self.assertContains(play_resp, reverse("post_detail", args=[hint_post.pk]))
             self.assertContains(play_resp, "下一款：光束反射")
+
+            # Real built-in Trap Pony game loads cleanly on /play/trap-pony/
+            pony_resp = self.client.get(reverse("play_game", args=["trap-pony"]))
+            self.assertEqual(pony_resp.status_code, 200)
+            self.assertContains(pony_resp, "/static/games/trap-pony/index.html?v=")
+            self.assertContains(pony_resp, "谷内概况")
         finally:
             if game_dir.exists():
                 shutil.rmtree(game_dir)

@@ -2233,70 +2233,54 @@ textarea { resize: vertical; }
   background: transparent;
 }
 
-/* Inline /play/<slug>/ fullscreen game shell */
-.play-shell-body {
-  margin: 0;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  color: var(--ink);
+/* Inline /play/<slug>/ left-column game card (keeps sidebar visible!) */
+.play-inline-card {
+  overflow: hidden;
 }
-.play-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 8px 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-}
-.play-topbar-left,
-.play-topbar-right {
-  display: flex;
-  align-items: center;
+.play-inline-head {
   gap: 8px;
-  flex-wrap: wrap;
 }
-.play-back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 700;
-  font-size: 13.5px;
-  color: var(--ink);
-  text-decoration: none;
-}
-.play-back-link:hover {
-  color: var(--maple);
-}
-.play-game-title {
-  font-size: 14.5px;
-}
-.play-stage-wrap {
-  flex: 1;
-  display: flex;
-  min-height: calc(100vh - 92px);
-}
-.play-stage-iframe {
+.play-inline-frame-wrap {
   width: 100%;
-  min-height: calc(100vh - 92px);
+  background: var(--bg);
+}
+.play-inline-iframe {
+  width: 100%;
+  height: 590px;
   border: 0;
   display: block;
-  background: var(--surface);
+  background: var(--bg);
 }
-.play-footer {
+.play-inline-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 8px 16px;
-  font-size: 12px;
+  padding: 10px 16px;
+  font-size: 12.5px;
   color: var(--muted);
+  border-top: 1px solid var(--border-soft);
   background: var(--surface);
-  border-top: 1px solid var(--border);
+}
+.play-inline-card.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  margin: 0;
+  border-radius: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+.play-inline-card.is-fullscreen .play-inline-frame-wrap {
+  flex: 1;
+  display: flex;
+}
+.play-inline-card.is-fullscreen .play-inline-iframe {
+  height: 100% !important;
+  flex: 1;
 }
 
 /* Knock unified entry gate cards */
