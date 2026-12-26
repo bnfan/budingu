@@ -2974,7 +2974,7 @@ class PuzzleCommunityV1Tests(TestCase):
             self.assertContains(play_resp, 'id="play-share-btn"')
             self.assertContains(play_resp, 'id="share-modal"')
             self.assertContains(play_resp, reverse("post_detail", args=[hint_post.pk]))
-            self.assertContains(play_resp, "下一款：光束反射")
+            self.assertNotContains(play_resp, "下一款：")
 
             # Real built-in Trap Pony game loads cleanly on /play/trap-pony/
             pony_resp = self.client.get(reverse("play_game", args=["trap-pony"]))

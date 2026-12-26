@@ -67,13 +67,6 @@
       {% endif %}
     </span>
     <span style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      {% if next_game %}
-        <a
-          href="{{ next_game.public_play_href }}"
-          {% if next_game.play_opens_new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
-          style="color:var(--maple);font-weight:600;"
-        >&#9654; 下一款：{{ next_game.name }}</a>
-      {% endif %}
       {% if tree %}
         <a href="{% url 'tree_detail' tree.pk %}" style="text-decoration:underline;">游戏树与成长年轮 &rarr;</a>
       {% else %}

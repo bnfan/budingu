@@ -2118,28 +2118,6 @@ def play_game(request, slug: str):
     if tree and tree.is_mystic:
         tree = None
 
-    next_candidates = (
-        ProjectTree.objects.select_related("owner")
-        .exclude(stage=ProjectTree.STAGE_WITHERED)
-        .filter(url_locked=False)
-        .filter(
-            Q(play_slug__gt="")
-            | (
-                Q(play_mode__in=[ProjectTree.PLAY_WEB_HOSTED, ProjectTree.PLAY_WEB_EXTERNAL])
-                & Q(url__gt="")
-            )
-        )
-        .order_by("-stage_updated_at", "-water_count")
-    )
-    if tree:
-        next_candidates = next_candidates.exclude(pk=tree.pk)
-    else:
-        next_candidates = next_candidates.exclude(play_slug=slug)
-    next_game = next(
-        (t for t in next_candidates[:12] if t.is_web_playable),
-        None,
-    )
-
     hint_post = None
     tree_notes = []
     note_form = TreeNoteForm()
@@ -2173,7 +2151,6 @@ def play_game(request, slug: str):
             "note_form": note_form,
             "water_daily_used": water_daily_used,
             "water_daily_limit": water_daily_limit,
-            "next_game": next_game,
             "hint_post": hint_post,
         },
     )
