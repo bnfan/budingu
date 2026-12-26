@@ -137,6 +137,24 @@
       cursor: not-allowed;
     }
 
+    .icon-btn {
+      width: 30px;
+      height: 28px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .icon-btn.is-muted {
+      color: var(--muted);
+    }
+
+    .px-svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+      image-rendering: pixelated;
+    }
+
     /* Stats Strip */
     .stats-bar {
       display: flex;
@@ -334,7 +352,7 @@
       <div class="hud-actions">
         <button type="button" class="tool-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
         <button type="button" class="tool-btn" id="btn-restart" title="重新开始本局">↻ 重来</button>
-        <button type="button" class="tool-btn" id="btn-sound" title="开关复古音效">🔊 音效</button>
+        <button type="button" class="tool-btn icon-btn" id="btn-sound" title="音效：开（点击静音）" aria-label="开关音效" aria-pressed="true"></button>
       </div>
     </div>
 
@@ -497,112 +515,154 @@
     }
 
     var PONY_PALETTE = {
-      'O': '#4a2410', // dark outline
-      'B': '#c86f3b', // warm chestnut body
-      'L': '#e69862', // highlight coat
-      'C': '#f8ecd5', // cream blaze / muzzle
-      'M': '#6b3216', // mane & tail
-      'R': '#c44b25', // budingu maple scarf
-      'S': '#eb7b52', // scarf highlight
-      'E': '#1a1918', // eyes / hooves
-      'W': '#ffffff', // eye shine / sweat
-      'A': '#60b8f7', // sweat drop blue
-      'Y': '#f5c542', // dizzy/win star
+      'O': '#381a0c', // dark outline
+      'B': '#c67038', // warm chestnut coat
+      'L': '#eaa068', // warm highlight
+      'D': '#924a22', // shade / far legs
+      'C': '#f8ead0', // cream muzzle / socks
+      'M': '#522410', // mane & tail dark
+      'K': '#783a1a', // mane & tail mid
+      'R': '#c44b25', // budingu maple collar
+      'E': '#181614', // eye / nostril / hooves
+      'W': '#ffffff', // eye shine
+      'A': '#58b6f8', // sweat drop
+      'Y': '#f5c542', // star / dizzy
+      'P': '#ecac9c', // inner ear
     };
 
     var SPRITE_PONY_IDLE = buildSprite([
-      '....OO...OO.....',
-      '...OBO..OBO.....',
-      '...OBMOOBMO.....',
-      '..OMBBBBBBBO....',
-      '..OMBLCBBBBO....',
-      '.OMBBBCBBWEO....',
-      '.OMBBBBBBCCO....',
-      '..OORRRSRROO....',
-      '..OOBBBBBBO.....',
-      '.OMOBLBBBBOO....',
-      'OMMOBBBBBBBBO...',
-      'OM.OBBBBBBBBO...',
-      '...OBBBOOBBBO...',
-      '...OBO....OBO...',
-      '...OEO....OEO...',
-      '................',
+      '...............O..O.....',
+      '..............OBOOBO....',
+      '.............OBPOBPO....',
+      '............OMKBBBBBO...',
+      '...........OMKBLBBBBBO..',
+      '..........OMKBBBBWEBBBO.',
+      '..........OMKBBBBBBBCCBO',
+      '..........OMKBBBBBBCCECO',
+      '..........OMKBBBBBBCCCOO',
+      '..........OMKBBBBBOOOOO.',
+      '..........OMKBRRRRO.....',
+      '...OOO...OMKBBBBBBBO....',
+      '..OMKKO.OOBLLBBBBBBBO...',
+      '.OMKMKOOOBBBBBBBBBBBBO..',
+      '.OMM.MOOBBBBBBBBBBBBBO..',
+      '.OMM..OOBBBBBBBBBBBBBO..',
+      '..OO...ODDDDDDDDDDDDO...',
+      '.......OBOODO..OBOODO...',
+      '.......OBOODO..OBOODO...',
+      '.......OBOODO..OBOODO...',
+      '.......OCOOCO..OCOOCO...',
+      '.......OEOOEO..OEOOEO...',
+      '.......OOOOOO..OOOOOO...',
+      '........................',
     ], PONY_PALETTE);
 
     var SPRITE_PONY_BLINK = buildSprite([
-      '....OO...OO.....',
-      '...OBO..OBO.....',
-      '...OBMOOBMO.....',
-      '..OMBBBBBBBO....',
-      '..OMBLCBBBBO....',
-      '.OMBBBCBBBEO....',
-      '.OMBBBBBBCCO....',
-      '..OORRRSRROO....',
-      '..OOBBBBBBO.....',
-      '.OMOBLBBBBOO....',
-      'OMMOBBBBBBBBO...',
-      'OM.OBBBBBBBBO...',
-      '...OBBBOOBBBO...',
-      '...OBO....OBO...',
-      '...OEO....OEO...',
-      '................',
+      '...............O..O.....',
+      '..............OBOOBO....',
+      '.............OBPOBPO....',
+      '............OMKBBBBBO...',
+      '...........OMKBLBBBBBO..',
+      '..........OMKBBBBEEBBBO.',
+      '..........OMKBBBBBBBCCBO',
+      '..........OMKBBBBBBCCECO',
+      '..........OMKBBBBBBCCCOO',
+      '..........OMKBBBBBOOOOO.',
+      '..........OMKBRRRRO.....',
+      '...OOO...OMKBBBBBBBO....',
+      '..OMKKO.OOBLLBBBBBBBO...',
+      '.OMKMKOOOBBBBBBBBBBBBO..',
+      '.OMM.MOOBBBBBBBBBBBBBO..',
+      '.OMM..OOBBBBBBBBBBBBBO..',
+      '..OO...ODDDDDDDDDDDDO...',
+      '.......OBOODO..OBOODO...',
+      '.......OBOODO..OBOODO...',
+      '.......OBOODO..OBOODO...',
+      '.......OCOOCO..OCOOCO...',
+      '.......OEOOEO..OEOOEO...',
+      '.......OOOOOO..OOOOOO...',
+      '........................',
     ], PONY_PALETTE);
 
     var SPRITE_PONY_NERVOUS = buildSprite([
-      '....OO...OO..A..',
-      '...OBO..OBO.AWA.',
-      '...OBMOOBMO..A..',
-      '..OMBBBBBBBO....',
-      '..OMBLCBBBBO....',
-      '.OMBBBCBWWEBO...',
-      '.OMBBBBBBCCO....',
-      '..OORRRSRROO....',
-      '..OOBBBBBBO.....',
-      '.OMOBLBBBBOO....',
-      'OMMOBBBBBBBBO...',
-      'OM.OBBBBBBBBO...',
-      '...OBBBOOBBBO...',
-      '...OBO....OBO...',
-      '...OEO....OEO...',
-      '................',
+      '...............O..O..A..',
+      '..............OBOOBOAWA.',
+      '.............OBPOBPO.A..',
+      '............OMKBBBBBO...',
+      '...........OMKBLBBBBBO..',
+      '..........OMKBBBWWEBBBO.',
+      '..........OMKBBBWWBBCCBO',
+      '..........OMKBBBBBBCCECO',
+      '..........OMKBBBBBBCCCOO',
+      '..........OMKBBBBBOOOOO.',
+      '..........OMKBRRRRO.....',
+      '...OOO...OMKBBBBBBBO....',
+      '..OMKKO.OOBLLBBBBBBBO...',
+      '.OMKMKOOOBBBBBBBBBBBBO..',
+      '.OMM.MOOBBBBBBBBBBBBBO..',
+      '.OMM..OOBBBBBBBBBBBBBO..',
+      '..OO...ODDDDDDDDDDDDO...',
+      '.......OBOODO..OBOODO...',
+      '.......OBOODO..OBOODO...',
+      '.......OBOODO..OBOODO...',
+      '.......OCOOCO..OCOOCO...',
+      '.......OEOOEO..OEOOEO...',
+      '.......OOOOOO..OOOOOO...',
+      '........................',
     ], PONY_PALETTE);
 
     var SPRITE_PONY_TRAPPED = buildSprite([
-      '..Y...OO..OO..Y.',
-      '.....OBO.OBO....',
-      '...A.OBMOOBMO...',
-      '..AWAOMBBBBBO...',
-      '...A.OMBLCBBO...',
-      '....OMBBBEWEO...',
-      '....OMBBBBCCO...',
-      '....OORRRSRRO...',
-      '...OOBBBBBBO....',
-      '..OMOBLBBBBOO...',
-      '.OMMOBBBBBBBBO..',
-      '..O.OBBBBBBBBO..',
-      '....OOBBOOBBOO..',
-      '....OEO....OEO..',
-      '................',
-      '................',
+      '.........Y.....O..O...Y.',
+      '..............OBOOBO....',
+      '.........A...OBPOBPO....',
+      '........AWA.OMKBBBBBO...',
+      '.........A.OMKBLBBBBBO..',
+      '..........OMKBBBEWBBBBO.',
+      '..........OMKBBBBEBBCCBO',
+      '..........OMKBBBBBBCCECO',
+      '..........OMKBBBBBBCCCOO',
+      '..........OMKBBBBBOOOOO.',
+      '..........OMKBRRRRO.....',
+      '...OOO...OMKBBBBBBBO....',
+      '..OMKKO.OOBLLBBBBBBBO...',
+      '.OMKMKOOOBBBBBBBBBBBBO..',
+      '.OMM.MOOBBBBBBBBBBBBBO..',
+      '.OMM..OOBBBBBBBBBBBBBO..',
+      '..OO...ODDDDDDDDDDDDO...',
+      '......OBO.ODO..OBO.ODO..',
+      '......OCO.OCO..OCO.OCO..',
+      '......OEO.OEO..OEO.OEO..',
+      '......OOO.OOO..OOO.OOO..',
+      '........................',
+      '........................',
+      '........................',
     ], PONY_PALETTE);
 
     var SPRITE_PONY_ESCAPED = buildSprite([
-      '.Y..OO...OO...Y.',
-      '...OBO..OBO.....',
-      '...OBMOOBMO.....',
-      '..OMBBBBBBBO....',
-      '..OMBLCBBBBO....',
-      '.OMBBBCBBWEO....',
-      '.OMBBBBBBCCO....',
-      '..OORRRSRROO....',
-      '.OMOBBBBBBO.....',
-      'OMMOBLBBBBBO....',
-      'OM.OBBBBBBBBO...',
-      '...OBBBOBBBBO...',
-      '..OBO.....OBO...',
-      '.OEO.......OEO..',
-      '................',
-      '................',
+      '....Y..........O..O...Y.',
+      '..............OBOOBO....',
+      '.............OBPOBPO....',
+      '............OMKBBBBBO...',
+      '...........OMKBLBBBBBO..',
+      '..........OMKBBBBWEBBBO.',
+      '..........OMKBBBBBBBCCBO',
+      '..........OMKBBBBBBCCECO',
+      '..........OMKBBBBBBCCCOO',
+      '..........OMKBBBBBOOOOO.',
+      '..........OMKBRRRRO.....',
+      '.OOO.....OMKBBBBBBBO....',
+      'OMKKO...OOBLLBBBBBBBO...',
+      'OMM.KO.OOBBBBBBBBBBBBO..',
+      '....MOOOBBBBBBBBBBBBBO..',
+      '......OOBBBBBBBBBBBBBO..',
+      '.......ODDDDDDDDDDDDO...',
+      '......OBO..ODO....OBO...',
+      '.....OCO....OCO....OCO..',
+      '....OEO......OEO....OEO.',
+      '....OOO......OOO....OOO.',
+      '........................',
+      '........................',
+      '........................',
     ], PONY_PALETTE);
 
     // Initial map obstacle: mossy old tree stump
@@ -941,6 +1001,7 @@
         grid: cloneGrid(baseGrid), // 0=empty, 1=initial stump, 2=player post
         ponyR: START_R,
         ponyC: START_C,
+        facing: 1, // 1 = right, -1 = left
         steps: 0,
         moves: [], // [{r, c}]
         history: [], // snapshots for undo
@@ -963,6 +1024,7 @@
       state.grid = cloneGrid(state.initialGrid);
       state.ponyR = START_R;
       state.ponyC = START_C;
+      state.facing = 1;
       state.steps = 0;
       state.moves = [];
       state.history = [];
@@ -985,6 +1047,7 @@
       state.grid = snap.grid;
       state.ponyR = snap.ponyR;
       state.ponyC = snap.ponyC;
+      state.facing = snap.facing || 1;
       state.steps = snap.steps;
       state.moves = snap.moves;
       state.nervous = snap.nervous;
@@ -1046,6 +1109,7 @@
         grid: cloneGrid(state.grid),
         ponyR: state.ponyR,
         ponyC: state.ponyC,
+        facing: state.facing,
         steps: state.steps,
         moves: state.moves.slice(),
         nervous: state.nervous,
@@ -1076,6 +1140,8 @@
         state.ponyR = decision.move.r;
         state.ponyC = decision.move.c;
         var newPos = cellCenter(state.ponyR, state.ponyC);
+        if (newPos.x < oldPos.x - 1) state.facing = -1;
+        else if (newPos.x > oldPos.x + 1) state.facing = 1;
         anim.ponyFrom = oldPos;
         anim.ponyTo = newPos;
         anim.ponyStart = performance.now();
@@ -1189,11 +1255,17 @@
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
 
-    function drawSpriteCentered(sprite, cx, cy, size, alpha) {
+    function drawSpriteCentered(sprite, cx, cy, size, alpha, flipX) {
       ctx.save();
       if (typeof alpha === 'number') ctx.globalAlpha = alpha;
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(sprite, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+      if (flipX) {
+        ctx.translate(Math.round(cx), Math.round(cy));
+        ctx.scale(-1, 1);
+        ctx.drawImage(sprite, Math.round(-size / 2), Math.round(-size / 2), size, size);
+      } else {
+        ctx.drawImage(sprite, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+      }
       ctx.restore();
     }
 
@@ -1311,7 +1383,7 @@
         }
         if (now < anim.blinkUntil) ponySprite = SPRITE_PONY_BLINK;
       }
-      drawSpriteCentered(ponySprite, px, py - 4 - hopArc + bob, 40, 1);
+      drawSpriteCentered(ponySprite, px, py - 5 - hopArc + bob, 48, 1, state.facing === -1);
 
       // Dust particles
       for (var pi = anim.particles.length - 1; pi >= 0; pi--) {
@@ -1394,8 +1466,38 @@
     var elBtnNextRandom = document.getElementById('btn-next-random');
     var elCopyToast = document.getElementById('copy-toast');
 
+    var ICON_SOUND_ON =
+      '<svg class="px-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
+        '<rect x="2" y="6" width="3" height="4" fill="currentColor"/>' +
+        '<rect x="5" y="5" width="1" height="6" fill="currentColor"/>' +
+        '<rect x="6" y="4" width="1" height="8" fill="currentColor"/>' +
+        '<rect x="7" y="3" width="2" height="10" fill="currentColor"/>' +
+        '<rect x="11" y="6" width="1" height="4" fill="var(--maple)"/>' +
+        '<rect x="10" y="5" width="1" height="1" fill="var(--maple)"/>' +
+        '<rect x="10" y="10" width="1" height="1" fill="var(--maple)"/>' +
+        '<rect x="13" y="4" width="1" height="8" fill="var(--maple)"/>' +
+        '<rect x="12" y="3" width="1" height="1" fill="var(--maple)"/>' +
+        '<rect x="12" y="12" width="1" height="1" fill="var(--maple)"/>' +
+      '</svg>';
+
+    var ICON_SOUND_OFF =
+      '<svg class="px-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
+        '<rect x="2" y="6" width="3" height="4" fill="currentColor" opacity="0.55"/>' +
+        '<rect x="5" y="5" width="1" height="6" fill="currentColor" opacity="0.55"/>' +
+        '<rect x="6" y="4" width="1" height="8" fill="currentColor" opacity="0.55"/>' +
+        '<rect x="7" y="3" width="2" height="10" fill="currentColor" opacity="0.55"/>' +
+        '<rect x="11" y="6" width="1" height="1" fill="currentColor"/>' +
+        '<rect x="14" y="6" width="1" height="1" fill="currentColor"/>' +
+        '<rect x="12" y="7" width="2" height="2" fill="currentColor"/>' +
+        '<rect x="11" y="9" width="1" height="1" fill="currentColor"/>' +
+        '<rect x="14" y="9" width="1" height="1" fill="currentColor"/>' +
+      '</svg>';
+
     function updateSoundButton() {
-      elSoundBtn.textContent = soundEnabled ? '🔊 音效' : '🔇 静音';
+      elSoundBtn.innerHTML = soundEnabled ? ICON_SOUND_ON : ICON_SOUND_OFF;
+      elSoundBtn.classList.toggle('is-muted', !soundEnabled);
+      elSoundBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+      elSoundBtn.title = soundEnabled ? '音效：开（点击静音）' : '音效：关（点击开启）';
     }
     updateSoundButton();
 
