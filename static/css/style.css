@@ -2283,6 +2283,132 @@ textarea { resize: vertical; }
   flex: 1;
 }
 
+/* Share Modal: centered dialog on PC, bottom sheet on mobile */
+.play-share-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.share-backdrop[hidden] {
+  display: none !important;
+}
+.share-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(15, 16, 18, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.share-dialog {
+  width: 100%;
+  max-width: 430px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px 18px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+}
+.share-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.share-close-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.share-close-btn:hover {
+  color: var(--ink);
+  border-color: var(--border);
+}
+.share-preview-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+  margin-bottom: 12px;
+}
+.share-url-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.share-url-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-family: var(--mono);
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.share-copy-url-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.share-text-box {
+  margin-bottom: 12px;
+}
+.share-text-input {
+  width: 100%;
+  resize: none;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  font-family: var(--sans);
+  color: var(--ink-soft);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.share-dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.share-toast {
+  min-height: 18px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .share-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .share-dialog {
+    max-width: 100%;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+    padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Knock unified entry gate cards */
 .knock-gate-grid {
   display: grid;

@@ -1132,6 +1132,11 @@
         state.nervous = false;
         recordDailyWin();
         sfxWin();
+        if (window.parent !== window) {
+          try {
+            window.parent.postMessage({ type: 'budingu:latest_card', text: buildShareCard() }, window.location.origin);
+          } catch (e) {}
+        }
       } else if (decision.escaped) {
         state.status = 'lost';
         sfxLose();

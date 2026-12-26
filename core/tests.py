@@ -2971,6 +2971,8 @@ class PuzzleCommunityV1Tests(TestCase):
             self.assertContains(play_resp, "/static/games/test-puzzle-demo/index.html?v=")
             self.assertContains(play_resp, "谷内概况")  # right sidebar stays visible!
             self.assertContains(play_resp, "今日解法")
+            self.assertContains(play_resp, 'id="play-share-btn"')
+            self.assertContains(play_resp, 'id="share-modal"')
             self.assertContains(play_resp, reverse("post_detail", args=[hint_post.pk]))
             self.assertContains(play_resp, "下一款：光束反射")
 
