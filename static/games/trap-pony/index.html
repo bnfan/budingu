@@ -1307,46 +1307,18 @@
     }
 
     // -----------------------------------------------------------------------
-    // 6. Spoiler-Free Emoji Share Card Generator
+    // 6. Clean Plain-Text Share Card Generator
     // -----------------------------------------------------------------------
-    function buildShareCard() {
-      var modeTitle = '🐴 布丁谷·围住小马 ' + state.dailyIssue + ' · ' + state.dailyKey;
+    function buildShareCard(includeUrl) {
+      var modeTitle = '🐴 围住小马 ' + state.dailyIssue + ' · ' + state.dailyKey;
       var encSize = state.enclosure.length;
-      var pureTag = state.usedUndo ? '' : ' · ✨纯净解';
-
-      // Build spoiler-free 5x5 local crop around pony
-      var encSet = {};
-      state.enclosure.forEach(function (p) { encSet[p[0] + ',' + p[1]] = true; });
-      var lines = [];
-      for (var dr = -2; dr <= 2; dr++) {
-        var line = '';
-        for (var dc = -2; dc <= 2; dc++) {
-          var rr = state.ponyR + dr;
-          var cc = state.ponyC + dc;
-          if (!inBounds(rr, cc)) {
-            line += '⬛';
-          } else if (rr === state.ponyR && cc === state.ponyC) {
-            line += '🐴';
-          } else if (state.grid[rr][cc] === 2) {
-            line += '🪵';
-          } else if (state.grid[rr][cc] === 1) {
-            line += '🌲';
-          } else if (encSet[rr + ',' + cc]) {
-            line += '🟩';
-          } else {
-            line += '⬜';
-          }
-        }
-        lines.push(line);
+      var undoLabel = state.usedUndo ? '含悔棋' : '无悔棋';
+      var summary = '成功圈出 ' + encSize + ' 格牧场（用桩 ' + state.steps + ' 根，' + undoLabel + '）';
+      var lines = [modeTitle, summary];
+      if (includeUrl !== false) {
+        lines.push('https://budingu.com/play/trap-pony/?fullscreen=1');
       }
-
-      var header = '圈出 ' + encSize + ' 格牧场 · 用桩 ' + state.steps + ' 根' + pureTag;
-      return [
-        modeTitle,
-        header,
-        lines.join('\n'),
-        'https://budingu.com/play/trap-pony/?fullscreen=1',
-      ].join('\n');
+      return lines.join('\n');
     }
 
     // -----------------------------------------------------------------------
@@ -1737,7 +1709,7 @@
           '<span class="metric-chip">用桩 ' + state.steps + ' 根</span>' +
           (state.usedUndo
             ? '<span class="metric-chip">含悔棋</span>'
-            : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">✨ 纯净解</span>');
+            : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">无悔棋</span>');
         elResultDesc.textContent = '试试“遛马”战术——留个缺口引小马折返，趁机把围栏往最外圈扩，圈出更大牧场！把战绩贴到下方和谷友比比谁圈得更大。';
         elBtnShareNotes.style.display = (window.parent !== window) ? 'block' : 'none';
         elBtnCopyCard.style.display = 'block';
@@ -1810,7 +1782,7 @@
     });
 
     elBtnShareNotes.addEventListener('click', function () {
-      var text = buildShareCard();
+      var text = buildShareCard(false);
       try {
         window.parent.postMessage({ type: 'budingu:share_to_notes', text: text }, window.location.origin);
         closeResultModal();
