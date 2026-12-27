@@ -27,17 +27,16 @@
             <span class="meta-pill meta-pill-curated">精选收录</span>
           {% endif %}
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          {% if tree.public_play_href %}
+        {% if tree.public_play_href %}
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <a
               class="play-now-btn"
               style="padding:5px 12px;font-size:13px;"
               href="{{ tree.public_play_href }}"
               {% if tree.play_opens_new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
             >&#9654; 立即试玩</a>
-          {% endif %}
-          {% include "partials/tree_water_btn.html" with tree=tree mode="detail" %}
-        </div>
+          </div>
+        {% endif %}
       </div>
 
       <div class="tree-meta-pills" style="margin-top:8px;">
@@ -88,8 +87,8 @@
     {% endfor %}
   </div>
 
-  {% if recent_waterers %}
-    <div class="tree-waterers-bar">
+  <div class="tree-waterers-bar">
+    {% if recent_waterers %}
       <img class="px-icon" src="{% static 'icons/water-drop-lit.svg' %}" alt="">
       <div class="tree-waterers-avatars">
         {% for w in recent_waterers %}
@@ -101,8 +100,16 @@
       <span class="help" style="margin:0;">
         {% for w in recent_waterers|slice:":3" %}{% if not forloop.first %}、{% endif %}<a href="{% url 'profile' w.username %}">{{ w.username }}</a>{% endfor %}{% if unique_waterers_count > 3 %} 等 {{ unique_waterers_count }} 位谷友{% endif %} 累计浇了 <strong>{{ tree.water_count }}</strong> 次水
       </span>
-    </div>
-  {% endif %}
+    {% else %}
+      <img class="px-icon" src="{% static 'icons/water-drop.svg' %}" alt="">
+      <span class="help" style="margin:0;">
+        {% if tree.is_archived %}生前未收到浇水{% else %}还没有谷友浇过水，来浇下第一瓢水吧{% endif %}
+      </span>
+    {% endif %}
+    <span style="margin-left:auto;">
+      {% include "partials/tree_water_btn.html" with tree=tree mode="detail" %}
+    </span>
+  </div>
 
   {% if tree.is_archived %}
     <div class="tree-epitaph-box">

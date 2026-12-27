@@ -9,20 +9,20 @@
 {% block content %}
 <article class="card play-inline-card" id="play-inline-card">
   <div class="card-head play-inline-head">
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+    <div class="play-inline-title-group">
       {% if tree %}
-        <a href="{% url 'tree_detail' tree.pk %}" title="查看游戏树详情" style="display:inline-flex;align-items:center;">
+        <a href="{% url 'tree_detail' tree.pk %}" title="查看游戏树详情" style="display:inline-flex;align-items:center;flex-shrink:0;">
           <img class="px-tree-img" src="{{ tree.icon_url }}" alt="" style="width:24px;height:24px;">
         </a>
-        <strong style="font-size:16px;">{{ tree.name }}</strong>
-        <span class="meta-pill">{{ tree.get_genre_display }}</span>
-        <span class="meta-pill {% if tree.difficulty == 'hard' %}meta-pill-hard{% endif %}">{{ tree.get_difficulty_display }}</span>
+        <strong class="play-inline-title">{{ tree.name }}</strong>
+        <span class="meta-pill play-inline-meta-pill">{{ tree.get_genre_display }}</span>
+        <span class="meta-pill play-inline-meta-pill {% if tree.difficulty == 'hard' %}meta-pill-hard{% endif %}">{{ tree.get_difficulty_display }}</span>
       {% else %}
-        <strong style="font-size:16px;">{{ slug }}</strong>
+        <strong class="play-inline-title">{{ slug }}</strong>
       {% endif %}
     </div>
 
-    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    <div class="play-inline-actions">
       {% if hint_post %}
         <a class="btn btn-ghost btn-sm" href="{% url 'post_detail' hint_post.pk %}">无剧透提示</a>
       {% endif %}
@@ -369,7 +369,7 @@
     }
     if (e.data.type === 'budingu:resize' && typeof e.data.height === 'number') {
       if (!card || !card.classList.contains('is-fullscreen')) {
-        var h = Math.max(460, Math.min(820, Math.ceil(e.data.height)));
+        var h = Math.max(380, Math.min(820, Math.ceil(e.data.height)));
         iframe.style.height = h + 'px';
       }
     }

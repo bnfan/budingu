@@ -110,7 +110,7 @@ a:hover { color: var(--maple); }
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 6px 0;
+  padding: 6px 16px;
 }
 .nav-left, .nav-right {
   display: flex;
@@ -2240,6 +2240,26 @@ textarea { resize: vertical; }
 .play-inline-head {
   gap: 8px;
 }
+.play-inline-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.play-inline-title {
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.play-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
 .play-inline-frame-wrap {
   width: 100%;
   background: var(--bg);
@@ -2480,10 +2500,71 @@ textarea { resize: vertical; }
 
 /* Responsive: collapse right sidebar below main content on mobile/tablet */
 @media (max-width: 880px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   .nav-search { display: none; }
 }
 @media (max-width: 640px) {
+  .wrap { padding: 0 10px; }
+  .site-header { margin-bottom: 10px; }
+  .nav {
+    position: relative;
+    min-height: 0;
+    padding: 8px 12px 6px;
+    align-items: flex-start;
+  }
+  .nav-left {
+    width: 100%;
+    gap: 6px;
+  }
+  .nav-right {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+  }
+  .nav-links {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+    gap: 2px;
+    padding-top: 2px;
+  }
+  .nav-links a {
+    padding: 4px 8px;
+    font-size: 13.5px;
+  }
+  .nav-sep { display: none; }
+
+  .play-inline-head {
+    flex-wrap: nowrap;
+    padding: 9px 12px;
+    gap: 8px;
+  }
+  .play-inline-title-group {
+    flex: 1;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .play-inline-title {
+    font-size: 15px;
+  }
+  .play-inline-meta-pill {
+    display: none;
+  }
+  .play-inline-actions {
+    flex-wrap: nowrap;
+  }
+  .play-inline-footer {
+    padding: 10px 12px;
+    gap: 8px;
+    line-height: 1.5;
+  }
+
+  .card-head { padding: 10px 12px; }
+  .card-pad { padding: 12px; }
+  .tree-hero { gap: 12px; }
+  .tree-hero-icon { width: 60px; height: 60px; padding: 6px; }
+  .tree-hero-icon img { width: 46px; height: 46px; }
+
   .forest-grid,
   .play-strip-grid,
   .role-picker,
