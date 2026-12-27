@@ -468,7 +468,7 @@
 <body>
   <div class="app" id="app">
     <div class="hud-top">
-      <div class="daily-badge" aria-label="全网挑战期数">全网挑战 <span id="daily-issue">#001</span></div>
+      <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战 · <span id="daily-date">12-26</span> · <span id="daily-issue">#001</span></div>
       <div class="hud-actions">
         <button type="button" class="tool-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
         <button type="button" class="tool-btn" id="btn-restart" title="重新开始本局">↻ 重来</button>
@@ -864,10 +864,13 @@
       var y = shanghai.getFullYear();
       var m = shanghai.getMonth() + 1;
       var d = shanghai.getDate();
-      var key = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      var mm = String(m).padStart(2, '0');
+      var dd = String(d).padStart(2, '0');
+      var key = y + '-' + mm + '-' + dd;
+      var shortDate = mm + '-' + dd;
       var todayUtc = Date.UTC(y, m - 1, d);
       var issue = Math.max(1, Math.floor((todayUtc - EPOCH_UTC_MS) / 86400000) + 1);
-      return { key: key, issue: issue, issueLabel: '#' + String(issue).padStart(3, '0') };
+      return { key: key, shortDate: shortDate, issue: issue, issueLabel: '#' + String(issue).padStart(3, '0') };
     }
 
     function hashString(str) {
@@ -1578,6 +1581,8 @@
     // -----------------------------------------------------------------------
     // 8. UI Sync & Event Wiring
     // -----------------------------------------------------------------------
+    var elDailyBadge = document.getElementById('daily-badge');
+    var elDailyDate = document.getElementById('daily-date');
     var elDailyIssue = document.getElementById('daily-issue');
     var elUndoBtn = document.getElementById('btn-undo');
     var elRestartBtn = document.getElementById('btn-restart');
@@ -1661,6 +1666,8 @@
     updateSoundButton();
 
     function updateUI() {
+      if (elDailyDate) elDailyDate.textContent = dailyInfo.shortDate;
+      if (elDailyBadge) elDailyBadge.title = '全网同题日期：' + dailyInfo.key;
       elDailyIssue.textContent = dailyInfo.issueLabel;
       elSteps.textContent = String(state.steps);
       elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
