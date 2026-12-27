@@ -2349,7 +2349,7 @@ def game_daily_score_submit(request, slug: str):
     used_undo = bool(data.get("used_undo", False))
 
     if slug == "trap-pony":
-        if not (1 <= score <= 75 and 1 <= steps <= 75 and score + steps <= 81):
+        if not (1 <= score <= 69 and 1 <= steps <= 12 and score + steps <= 81):
             return JsonResponse({"error": "成绩超出合理范围"}, status=400)
     else:
         if not (1 <= score <= 10000 and 0 <= steps <= 10000):

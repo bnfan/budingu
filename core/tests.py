@@ -3012,45 +3012,51 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(d0["total_players"], 0)
         self.assertEqual(d0["leaderboard"], [])
 
-        # Invalid out-of-range score rejected
+        # Invalid out-of-range score or exceeding 12-post cap rejected
         bad = self.client.post(
             submit_url,
             data=json.dumps({"day_key": day_key, "score": 999, "steps": 5, "guest_token": "tp_bad001"}),
             content_type="application/json",
         )
         self.assertEqual(bad.status_code, 400)
+        too_many_posts = self.client.post(
+            submit_url,
+            data=json.dumps({"day_key": day_key, "score": 30, "steps": 13, "guest_token": "tp_bad002"}),
+            content_type="application/json",
+        )
+        self.assertEqual(too_many_posts.status_code, 400)
 
-        # Authenticated user submits 34
+        # Authenticated user submits 26 (using 12 posts)
         self.client.force_login(self.creator)
         r_creator = self.client.post(
             submit_url,
-            data=json.dumps({"day_key": day_key, "score": 34, "steps": 18, "used_undo": False}),
+            data=json.dumps({"day_key": day_key, "score": 26, "steps": 12, "used_undo": False}),
             content_type="application/json",
         )
         self.assertEqual(r_creator.status_code, 200)
         self.assertEqual(r_creator.json()["total_players"], 1)
-        self.assertEqual(r_creator.json()["top_score"], 34)
+        self.assertEqual(r_creator.json()["top_score"], 26)
         self.assertEqual(r_creator.json()["top_holder"], "maker_one")
 
         # Lower score does not overwrite user's daily best
         r_lower = self.client.post(
             submit_url,
-            data=json.dumps({"day_key": day_key, "score": 20, "steps": 12, "used_undo": False}),
+            data=json.dumps({"day_key": day_key, "score": 16, "steps": 10, "used_undo": False}),
             content_type="application/json",
         )
         self.assertEqual(r_lower.status_code, 200)
-        self.assertEqual(r_lower.json()["my_best"]["score"], 34)
+        self.assertEqual(r_lower.json()["my_best"]["score"], 26)
 
-        # Guest 1 submits 18, Guest 2 submits 28
+        # Guest 1 submits 14, Guest 2 submits 21
         self.client.logout()
         self.client.post(
             submit_url,
-            data=json.dumps({"day_key": day_key, "score": 18, "steps": 10, "used_undo": False, "guest_token": "tp_guest_aaa"}),
+            data=json.dumps({"day_key": day_key, "score": 14, "steps": 10, "used_undo": False, "guest_token": "tp_guest_aaa"}),
             content_type="application/json",
         )
         r_g2 = self.client.post(
             submit_url,
-            data=json.dumps({"day_key": day_key, "score": 28, "steps": 15, "used_undo": False, "guest_token": "tp_guest_bbb"}),
+            data=json.dumps({"day_key": day_key, "score": 21, "steps": 12, "used_undo": False, "guest_token": "tp_guest_bbb"}),
             content_type="application/json",
         )
         self.assertEqual(r_g2.status_code, 200)

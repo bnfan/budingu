@@ -175,6 +175,15 @@
       font-size: 13.5px;
     }
 
+    .stat-item strong.is-low {
+      color: var(--maple);
+    }
+
+    .stat-cap {
+      font-size: 11px;
+      opacity: 0.72;
+    }
+
     .status-pill {
       font-size: 12px;
       color: var(--muted);
@@ -626,7 +635,7 @@
 
     <div class="stats-bar">
       <div class="stat-group">
-        <span class="stat-item">已放树桩 <strong id="stat-steps">0</strong></span>
+        <span class="stat-item">剩余木桩 <strong id="stat-steps">12</strong><span class="stat-cap">/12</span></span>
         <span class="stat-item" id="stat-best-wrap" style="display:none;">今日最佳 <strong id="stat-best">-</strong></span>
         <span class="stat-item" id="stat-streak-wrap" style="display:none;">连胜 <strong id="stat-streak">0</strong> 天</span>
         <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日全网牧场榜">🏆 今日榜</button>
@@ -639,7 +648,7 @@
     </div>
 
     <div class="legend-line" id="legend-line">
-      <div>点击空草地放木桩，围住小马，圈出的草地越大越好</div>
+      <div>限量 12 根木桩，借力树桩围住小马，牧场越大越好</div>
       <div>每日 0 点更新谜题</div>
     </div>
   </div>
@@ -1020,6 +1029,7 @@
     var SIZE = 9;
     var START_R = 4;
     var START_C = 4;
+    var MAX_POSTS = 12;
     var EPOCH_UTC_MS = Date.UTC(2026, 11, 26); // 2026-12-26 -> #001
 
     function getShanghaiDateInfo() {
@@ -1296,6 +1306,7 @@
         history: [], // snapshots for undo
         usedUndo: false,
         status: 'playing', // 'playing' | 'won' | 'lost'
+        loseReason: '', // 'edge' | 'out_of_posts'
         enclosure: [],
         nervous: false,
       };
@@ -1319,6 +1330,7 @@
       state.history = [];
       state.usedUndo = false;
       state.status = 'playing';
+      state.loseReason = '';
       state.enclosure = [];
       state.nervous = false;
       anim.ponyFrom = null;
@@ -1365,6 +1377,7 @@
       if (state.mode !== 'daily') return;
       var key = state.dailyKey;
       var prev = progress.daily[key];
+      if (prev && prev.steps > MAX_POSTS) prev = null;
       var encSize = state.enclosure.length;
       if (
         !prev ||
@@ -1390,6 +1403,7 @@
 
     function handleCellClick(r, c) {
       if (!state || state.status !== 'playing') return;
+      if (state.steps >= MAX_POSTS) return;
       if (r === state.ponyR && c === state.ponyC) return;
       if (state.grid[r][c] !== 0) return;
 
@@ -1430,6 +1444,7 @@
         scheduleResultModal();
       } else if (decision.escaped) {
         state.status = 'lost';
+        state.loseReason = 'edge';
         sfxLose();
         scheduleResultModal();
       } else {
@@ -1443,9 +1458,16 @@
         anim.ponyTo = newPos;
         anim.ponyStart = performance.now();
 
-        // Game ends immediately once the pony reaches any boundary tile!
+        // Game ends immediately if pony reaches boundary OR player exhausted all posts without enclosing!
         if (isEdge(state.ponyR, state.ponyC)) {
           state.status = 'lost';
+          state.loseReason = 'edge';
+          state.nervous = false;
+          sfxLose();
+          scheduleResultModal();
+        } else if (state.steps >= MAX_POSTS) {
+          state.status = 'lost';
+          state.loseReason = 'out_of_posts';
           state.nervous = false;
           sfxLose();
           scheduleResultModal();
@@ -1472,7 +1494,7 @@
       var modeTitle = '🐴 围住小马 ' + state.dailyIssue + ' · ' + state.dailyKey;
       var encSize = state.enclosure.length;
       var undoLabel = state.usedUndo ? '含悔棋' : '无悔棋';
-      var summary = '成功圈出 ' + encSize + ' 格牧场（用桩 ' + state.steps + ' 根，' + undoLabel + '）';
+      var summary = '成功圈出 ' + encSize + ' 格牧场（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）';
       var lines = [modeTitle, summary];
       if (includeUrl !== false) {
         lines.push('https://budingu.com/play/trap-pony/?fullscreen=1');
@@ -2001,12 +2023,14 @@
       if (elDailyDate) elDailyDate.textContent = dailyInfo.key;
       if (elDailyBadge) elDailyBadge.title = '全网挑战' + dailyInfo.issueLabel + ' · ' + dailyInfo.key;
       elDailyIssue.textContent = dailyInfo.issueLabel;
-      elSteps.textContent = String(state.steps);
+      var remaining = Math.max(0, MAX_POSTS - state.steps);
+      elSteps.textContent = String(remaining);
+      elSteps.classList.toggle('is-low', remaining <= 3);
       elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
       elCopyToast.textContent = '';
 
       var dailyBest = progress.daily[state.dailyKey];
-      if (dailyBest) {
+      if (dailyBest && dailyBest.steps <= MAX_POSTS) {
         elBestWrap.style.display = 'inline';
         elBest.textContent = dailyBest.enclosure + ' 格';
       } else {
@@ -2023,17 +2047,22 @@
       elStatus.className = 'status-pill';
       if (state.status === 'won') {
         elStatus.classList.add('is-win');
-        elStatus.innerHTML = '🎉 圈出 ' + state.enclosure.length + ' 格牧场！（用桩 ' + state.steps + ' 根）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
+        elStatus.innerHTML = '🎉 圈出 ' + state.enclosure.length + ' 格牧场！（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
       } else if (state.status === 'lost') {
         elStatus.classList.add('is-warn');
-        elStatus.innerHTML = '💨 小马跑到边界逃跑了！<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看结果</button>';
+        elStatus.innerHTML = (state.loseReason === 'out_of_posts'
+          ? '🪵 木桩用完了，围栏还没合拢！'
+          : '💨 小马跑到边界逃跑了！') + '<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看结果</button>';
       } else if (state.nervous) {
         elStatus.classList.add('is-warn');
         elStatus.textContent = '⚠️ 小马距边界只差一步！';
+      } else if (remaining <= 3 && state.steps > 0) {
+        elStatus.classList.add('is-warn');
+        elStatus.textContent = '⚠️ 只剩最后 ' + remaining + ' 根木桩，抓紧合拢围栏！';
       } else if (state.steps === 0) {
         elStatus.textContent = '';
       } else {
-        elStatus.textContent = '留缺口遛马，把围栏尽量往外扩';
+        elStatus.textContent = '巧借天然树桩省木桩，把牧场尽量围大';
       }
 
       var reopenBtn = document.getElementById('btn-reopen-result');
@@ -2049,22 +2078,22 @@
         var enc = state.enclosure.length;
         elResult.className = 'result-modal is-win';
         renderResultSprite(SPRITE_PONY_TRAPPED);
-        if (enc >= 35) {
+        if (enc >= 26) {
           elResultTitle.textContent = '🏆 传奇大牧场！圈出 ' + enc + ' 格草地！';
-        } else if (enc >= 22) {
+        } else if (enc >= 18) {
           elResultTitle.textContent = '🎉 豪华牧场！圈出 ' + enc + ' 格草地！';
-        } else if (enc >= 12) {
+        } else if (enc >= 10) {
           elResultTitle.textContent = '🎉 围堵成功！圈出 ' + enc + ' 格舒适牧场';
         } else {
           elResultTitle.textContent = '🎉 成功围住小马！（圈地 ' + enc + ' 格）';
         }
         elResultMetrics.innerHTML =
           '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);font-weight:700;">圈地 ' + enc + ' 格</span>' +
-          '<span class="metric-chip">用桩 ' + state.steps + ' 根</span>' +
+          '<span class="metric-chip">用桩 ' + state.steps + '/' + MAX_POSTS + ' 根</span>' +
           (state.usedUndo
             ? '<span class="metric-chip">含悔棋</span>'
             : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">无悔棋</span>');
-        elResultDesc.textContent = '试试“遛马”战术——留个缺口引小马折返，趁机把围栏往最外圈扩，圈出更大牧场！';
+        elResultDesc.textContent = '善用地图上的天然树桩串联围栏，12 根木桩也能围出超大牧场！';
         if (elResultRankBox) {
           elResultRankBox.style.display = 'block';
           elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
@@ -2076,10 +2105,16 @@
       } else {
         elResult.className = 'result-modal is-lose';
         renderResultSprite(SPRITE_PONY_ESCAPED);
-        elResultTitle.textContent = '🐴 围堵失败！小马跑到边界啦';
-        elResultMetrics.innerHTML = '<span class="metric-chip">本局坚持 ' + state.steps + ' 步</span>';
+        if (state.loseReason === 'out_of_posts') {
+          elResultTitle.textContent = '🪵 木桩用完啦！小马趁缺口跑了';
+          elResultMetrics.innerHTML = '<span class="metric-chip">12 根木桩已用尽</span>';
+          elResultDesc.textContent = '必须在 12 根木桩用完前把围栏完全合拢。试试多借用地图上的天然树桩省木桩！';
+        } else {
+          elResultTitle.textContent = '🐴 围堵失败！小马跑到边界啦';
+          elResultMetrics.innerHTML = '<span class="metric-chip">已用 ' + state.steps + '/' + MAX_POSTS + ' 根木桩</span>';
+          elResultDesc.textContent = '小马只要踏上最外圈边界就会立刻脱逃。试试提前几步封住它最短的逃生方向，再借树桩合拢！';
+        }
         if (elResultRankBox) elResultRankBox.style.display = 'none';
-        elResultDesc.textContent = '小马只要踏上最外圈边界就会立刻脱逃。试试提前几步封住它最短的逃生方向，再逐步收网！';
         elBtnShareNotes.style.display = 'none';
         elBtnCopyCard.style.display = 'none';
         elBtnRetryLose.style.display = 'block';
