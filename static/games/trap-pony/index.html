@@ -82,7 +82,6 @@
     .daily-badge {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
       background: var(--maple);
       color: #fff;
       font-size: 12.5px;
@@ -426,16 +425,16 @@
         margin-bottom: 8px;
       }
       .daily-badge {
-        padding: 5px 8px;
-        font-size: 12px;
+        padding: 5px 7px;
+        font-size: 11.5px;
       }
       .hud-actions {
-        gap: 5px;
+        gap: 4px;
         flex-shrink: 0;
       }
       .hud-actions .tool-btn:not(.icon-btn) {
-        padding: 5px 7px;
-        font-size: 12px;
+        padding: 5px 6px;
+        font-size: 11.5px;
       }
       .hud-actions .icon-btn {
         width: 30px;
@@ -468,7 +467,7 @@
 <body>
   <div class="app" id="app">
     <div class="hud-top">
-      <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战 · <span id="daily-date">12-26</span> · <span id="daily-issue">#001</span></div>
+      <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-26</span></div>
       <div class="hud-actions">
         <button type="button" class="tool-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
         <button type="button" class="tool-btn" id="btn-restart" title="重新开始本局">↻ 重来</button>
@@ -1666,8 +1665,8 @@
     updateSoundButton();
 
     function updateUI() {
-      if (elDailyDate) elDailyDate.textContent = dailyInfo.shortDate;
-      if (elDailyBadge) elDailyBadge.title = '全网同题日期：' + dailyInfo.key;
+      if (elDailyDate) elDailyDate.textContent = dailyInfo.key;
+      if (elDailyBadge) elDailyBadge.title = '全网挑战' + dailyInfo.issueLabel + ' · ' + dailyInfo.key;
       elDailyIssue.textContent = dailyInfo.issueLabel;
       elSteps.textContent = String(state.steps);
       elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
