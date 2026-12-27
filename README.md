@@ -115,4 +115,4 @@ python manage.py collectstatic --noinput
 
 - 欢迎提交 Bug 修复与克制的体验优化，提交前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 安全漏洞请遵循 [SECURITY.md](SECURITY.md) 私密反馈。
-- 本项目基于 [MIT License](LICENSE) 开源。
+- 本项目基于 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) 协议发布。
