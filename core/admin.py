@@ -11,6 +11,7 @@ from .mail_utils import send_knock_invite_email
 from .models import (
     Comment,
     CommentThank,
+    GameDailyScore,
     InviteCode,
     KnockRequest,
     Post,
@@ -503,3 +504,11 @@ class TreeNoteAdmin(admin.ModelAdmin):
     @admin.display(description="树下留言")
     def short_body(self, obj: TreeNote) -> str:
         return obj.body_md[:50]
+
+
+@admin.register(GameDailyScore)
+class GameDailyScoreAdmin(admin.ModelAdmin):
+    list_display = ("slug", "day_key", "user", "guest_token", "score", "steps", "used_undo", "updated_at")
+    list_filter = ("slug", "day_key", "used_undo")
+    search_fields = ("user__username", "guest_token", "day_key")
+    raw_id_fields = ("user",)

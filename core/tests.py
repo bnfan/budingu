@@ -2996,3 +2996,95 @@ class PuzzleCommunityV1Tests(TestCase):
             if game_dir.exists():
                 shutil.rmtree(game_dir)
 
+    def test_game_daily_leaderboard_percentile_and_guest_claim(self):
+        """Daily game leaderboard supports guest/user upserts, percentiles, and auto-claiming after player signup."""
+        import json
+        from core.models import GameDailyScore
+
+        stats_url = reverse("game_daily_stats", args=["trap-pony"])
+        submit_url = reverse("game_daily_score_submit", args=["trap-pony"])
+        day_key = (timezone.now() + timedelta(hours=8)).date().strftime("%Y-%m-%d")
+
+        # Initial empty leaderboard
+        r0 = self.client.get(stats_url)
+        self.assertEqual(r0.status_code, 200)
+        d0 = r0.json()
+        self.assertEqual(d0["total_players"], 0)
+        self.assertEqual(d0["leaderboard"], [])
+
+        # Invalid out-of-range score rejected
+        bad = self.client.post(
+            submit_url,
+            data=json.dumps({"day_key": day_key, "score": 999, "steps": 5, "guest_token": "tp_bad001"}),
+            content_type="application/json",
+        )
+        self.assertEqual(bad.status_code, 400)
+
+        # Authenticated user submits 34
+        self.client.force_login(self.creator)
+        r_creator = self.client.post(
+            submit_url,
+            data=json.dumps({"day_key": day_key, "score": 34, "steps": 18, "used_undo": False}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_creator.status_code, 200)
+        self.assertEqual(r_creator.json()["total_players"], 1)
+        self.assertEqual(r_creator.json()["top_score"], 34)
+        self.assertEqual(r_creator.json()["top_holder"], "maker_one")
+
+        # Lower score does not overwrite user's daily best
+        r_lower = self.client.post(
+            submit_url,
+            data=json.dumps({"day_key": day_key, "score": 20, "steps": 12, "used_undo": False}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_lower.status_code, 200)
+        self.assertEqual(r_lower.json()["my_best"]["score"], 34)
+
+        # Guest 1 submits 18, Guest 2 submits 28
+        self.client.logout()
+        self.client.post(
+            submit_url,
+            data=json.dumps({"day_key": day_key, "score": 18, "steps": 10, "used_undo": False, "guest_token": "tp_guest_aaa"}),
+            content_type="application/json",
+        )
+        r_g2 = self.client.post(
+            submit_url,
+            data=json.dumps({"day_key": day_key, "score": 28, "steps": 15, "used_undo": False, "guest_token": "tp_guest_bbb"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_g2.status_code, 200)
+        d_g2 = r_g2.json()
+        self.assertEqual(d_g2["total_players"], 3)
+        self.assertEqual(d_g2["my_best"]["rank"], 2)
+        self.assertEqual(d_g2["my_best"]["percentile"], 50)  # beats guest_aaa (1 of 2 others)
+        self.assertEqual(d_g2["leaderboard"][0]["name"], "maker_one")
+        self.assertEqual(d_g2["leaderboard"][1]["name"], "匿名旅人")
+        self.assertTrue(d_g2["leaderboard"][1]["is_me"])
+
+        # Guest 2 registers as a player with ?next=/play/trap-pony/?fullscreen=1 and gets redirected back
+        next_path = "/play/trap-pony/?fullscreen=1"
+        reg_resp = self.client.post(
+            reverse("register"),
+            {
+                "role": User.ROLE_PLAYER,
+                "username": "ponyhero",
+                "email": "ponyhero@example.com",
+                "password1": "StrongPass123!",
+                "password2": "StrongPass123!",
+                "next": next_path,
+            },
+        )
+        self.assertRedirects(reg_resp, next_path, fetch_redirect_response=False)
+
+        # On return, fetching daily stats with guest_token automatically claims the guest score!
+        r_claim = self.client.get(stats_url + f"?day={day_key}&guest_token=tp_guest_bbb")
+        self.assertEqual(r_claim.status_code, 200)
+        d_claim = r_claim.json()
+        self.assertTrue(d_claim["is_authenticated"])
+        self.assertEqual(d_claim["total_players"], 3)  # no duplicate row created!
+        self.assertEqual(d_claim["leaderboard"][1]["name"], "ponyhero")
+        self.assertFalse(d_claim["leaderboard"][1]["is_guest"])
+        self.assertTrue(d_claim["leaderboard"][1]["is_me"])
+        self.assertEqual(GameDailyScore.objects.filter(slug="trap-pony", day_key=day_key).count(), 3)
+

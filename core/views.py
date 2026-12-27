@@ -20,6 +20,8 @@ from django.db.models import Count, F, Max, Prefetch, Q
 from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from .avatar import (
@@ -45,6 +47,7 @@ from .forms import (
 from .models import (
     Comment,
     CommentThank,
+    GameDailyScore,
     InviteCode,
     KnockRequest,
     Post,
@@ -837,8 +840,15 @@ def knock_request(request):
 
 
 def register(request):
+    raw_next = (request.POST.get("next") or request.GET.get("next") or "").strip()
+    next_url = (
+        raw_next
+        if raw_next and url_has_allowed_host_and_scheme(raw_next, allowed_hosts={request.get_host()}, require_https=request.is_secure())
+        else ""
+    )
+
     if request.user.is_authenticated:
-        return redirect("home")
+        return redirect(next_url or "home")
 
     open_registration = getattr(settings, "OPEN_REGISTRATION", True)
     turnstile_site_key = getattr(settings, "TURNSTILE_SITE_KEY", "")
@@ -924,7 +934,7 @@ def register(request):
                                 else "欢迎来谷林种下你的第一棵游戏树！"
                             )
                             messages.success(request, f"欢迎入谷，{user.username}（{user.role_label}）！{welcome_hint}")
-                            return redirect("home")
+                            return redirect(next_url or "home")
                 else:
                     user = form.save(commit=False)
                     user.role = form.cleaned_data["role"]
@@ -936,7 +946,7 @@ def register(request):
                         else "欢迎来谷林种下你的第一棵游戏树！"
                     )
                     messages.success(request, f"欢迎入谷，{user.username}（{user.role_label}）！{welcome_hint}")
-                    return redirect("home")
+                    return redirect(next_url or "home")
     else:
         form = InviteRegisterForm(initial=initial, open_registration=open_registration)
 
@@ -947,6 +957,7 @@ def register(request):
             "form": form,
             "open_registration": open_registration,
             "turnstile_site_key": turnstile_site_key if turnstile_enabled else "",
+            "next_url": next_url,
         },
     )
 
@@ -2098,9 +2109,7 @@ def _compute_game_version(game_index: Path) -> str:
         return "1"
 
 
-@require_GET
-def play_game(request, slug: str):
-    """站内直玩游乐场 (/play/<slug>/)：左主栏直玩 + 右侧常驻 Sidebar + 下方试玩反馈与解法讨论。"""
+def _find_hosted_game_index(slug: str) -> Path | None:
     games_root = (Path(settings.BASE_DIR) / "static" / "games").resolve()
     game_index = (games_root / slug / "index.html").resolve()
     try:
@@ -2108,6 +2117,16 @@ def play_game(request, slug: str):
     except ValueError:
         is_safe = False
     if not is_safe or not game_index.is_file():
+        return None
+    return game_index
+
+
+@ensure_csrf_cookie
+@require_GET
+def play_game(request, slug: str):
+    """站内直玩游乐场 (/play/<slug>/)：左主栏直玩 + 右侧常驻 Sidebar + 下方试玩反馈与解法讨论。"""
+    game_index = _find_hosted_game_index(slug)
+    if not game_index:
         raise Http404("未找到对应的站内益智小游戏")
 
     tree = (
@@ -2157,6 +2176,244 @@ def play_game(request, slug: str):
             "start_fullscreen": start_fullscreen,
         },
     )
+
+
+def _beijing_day_keys() -> tuple[str, str]:
+    now_bj = timezone.now() + timedelta(hours=8)
+    today = now_bj.date()
+    return today.strftime("%Y-%m-%d"), (today - timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def _clean_guest_token(raw: str) -> str:
+    token = (raw or "").strip()
+    if not token or len(token) > 40:
+        return ""
+    if not all(ch.isalnum() or ch in "-_" for ch in token):
+        return ""
+    return token
+
+
+def _claim_guest_daily_score(slug: str, day_key: str, user: User, guest_token: str) -> None:
+    if not user.is_authenticated or not guest_token:
+        return
+    with transaction.atomic():
+        guest_row = (
+            GameDailyScore.objects.select_for_update()
+            .filter(slug=slug, day_key=day_key, user__isnull=True, guest_token=guest_token)
+            .first()
+        )
+        if not guest_row:
+            return
+        user_row = (
+            GameDailyScore.objects.select_for_update()
+            .filter(slug=slug, day_key=day_key, user=user)
+            .first()
+        )
+        if not user_row:
+            guest_row.user = user
+            guest_row.guest_token = ""
+            guest_row.save(update_fields=["user", "guest_token", "updated_at"])
+        else:
+            if GameDailyScore.is_better_run(guest_row.score, guest_row.steps, guest_row.used_undo, user_row):
+                user_row.score = guest_row.score
+                user_row.steps = guest_row.steps
+                user_row.used_undo = guest_row.used_undo
+                user_row.save(update_fields=["score", "steps", "used_undo", "updated_at"])
+            guest_row.delete()
+
+
+def _build_daily_stats_payload(
+    request,
+    slug: str,
+    day_key: str,
+    guest_token: str = "",
+    run_score: int | None = None,
+    run_steps: int | None = None,
+    run_used_undo: bool = False,
+) -> dict:
+    all_rows = list(
+        GameDailyScore.objects.filter(slug=slug, day_key=day_key)
+        .select_related("user")
+        .order_by("-score", "steps", "used_undo", "updated_at", "id")
+    )
+    total_players = len(all_rows)
+
+    my_row = None
+    my_rank = None
+    for idx, row in enumerate(all_rows, start=1):
+        if request.user.is_authenticated and row.user_id == request.user.id:
+            my_row = row
+            my_rank = idx
+            break
+        if not request.user.is_authenticated and guest_token and row.user_id is None and row.guest_token == guest_token:
+            my_row = row
+            my_rank = idx
+            break
+
+    def _calc_percentile(sc: int, st: int, undo: bool, exclude_pk: int | None) -> int:
+        others = [r for r in all_rows if r.pk != exclude_pk]
+        if not others:
+            return 100
+        beaten = sum(1 for r in others if GameDailyScore.is_better_run(sc, st, undo, r))
+        return int(round(beaten * 100 / len(others)))
+
+    my_best = None
+    if my_row is not None and my_rank is not None:
+        my_best = {
+            "score": my_row.score,
+            "steps": my_row.steps,
+            "used_undo": my_row.used_undo,
+            "rank": my_rank,
+            "percentile": _calc_percentile(my_row.score, my_row.steps, my_row.used_undo, my_row.pk),
+        }
+
+    run_percentile = None
+    if run_score is not None and run_steps is not None:
+        run_percentile = _calc_percentile(
+            run_score,
+            run_steps,
+            run_used_undo,
+            my_row.pk if my_row is not None else None,
+        )
+
+    leaderboard = []
+    for idx, row in enumerate(all_rows[:5], start=1):
+        leaderboard.append(
+            {
+                "rank": idx,
+                "name": row.user.username if row.user_id else "匿名旅人",
+                "profile_url": f"/u/{row.user.username}/" if row.user_id else "",
+                "is_guest": row.user_id is None,
+                "score": row.score,
+                "steps": row.steps,
+                "used_undo": row.used_undo,
+                "is_me": bool(my_row is not None and row.pk == my_row.pk),
+            }
+        )
+
+    next_target = urllib.parse.quote(f"/play/{slug}/?fullscreen=1", safe="")
+    return {
+        "day_key": day_key,
+        "total_players": total_players,
+        "top_score": all_rows[0].score if all_rows else 0,
+        "top_holder": (all_rows[0].user.username if all_rows[0].user_id else "匿名旅人") if all_rows else "",
+        "is_authenticated": request.user.is_authenticated,
+        "username": request.user.username if request.user.is_authenticated else "",
+        "register_url": f"/register/?role=player&next={next_target}",
+        "login_url": f"/login/?next={next_target}",
+        "my_best": my_best,
+        "run_percentile": run_percentile,
+        "leaderboard": leaderboard,
+    }
+
+
+@ensure_csrf_cookie
+@require_GET
+def game_daily_stats(request, slug: str):
+    if not _find_hosted_game_index(slug):
+        raise Http404("游戏不存在")
+    today_key, yesterday_key = _beijing_day_keys()
+    raw_day = (request.GET.get("day") or "").strip()
+    day_key = raw_day if raw_day in (today_key, yesterday_key) else today_key
+    guest_token = _clean_guest_token(request.GET.get("guest_token", ""))
+
+    if request.user.is_authenticated and guest_token:
+        _claim_guest_daily_score(slug, day_key, request.user, guest_token)
+
+    payload = _build_daily_stats_payload(request, slug, day_key, guest_token=guest_token)
+    return JsonResponse(payload)
+
+
+@require_POST
+def game_daily_score_submit(request, slug: str):
+    if not _find_hosted_game_index(slug):
+        raise Http404("游戏不存在")
+
+    try:
+        data = json.loads((request.body or b"{}").decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"error": "无效的请求体"}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({"error": "无效的数据格式"}, status=400)
+
+    today_key, yesterday_key = _beijing_day_keys()
+    day_key = str(data.get("day_key") or today_key).strip()
+    if day_key not in (today_key, yesterday_key):
+        return JsonResponse({"error": "挑战日期已过期"}, status=400)
+
+    try:
+        score = int(data.get("score"))
+        steps = int(data.get("steps", 0))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "成绩参数无效"}, status=400)
+    used_undo = bool(data.get("used_undo", False))
+
+    if slug == "trap-pony":
+        if not (1 <= score <= 75 and 1 <= steps <= 75 and score + steps <= 81):
+            return JsonResponse({"error": "成绩超出合理范围"}, status=400)
+    else:
+        if not (1 <= score <= 10000 and 0 <= steps <= 10000):
+            return JsonResponse({"error": "成绩超出合理范围"}, status=400)
+
+    guest_token = _clean_guest_token(str(data.get("guest_token") or ""))
+    if not request.user.is_authenticated and not guest_token:
+        return JsonResponse({"error": "缺少访客标识"}, status=400)
+
+    if request.user.is_authenticated and guest_token:
+        _claim_guest_daily_score(slug, day_key, request.user, guest_token)
+
+    with transaction.atomic():
+        if request.user.is_authenticated:
+            existing = (
+                GameDailyScore.objects.select_for_update()
+                .filter(slug=slug, day_key=day_key, user=request.user)
+                .first()
+            )
+            if existing is None:
+                GameDailyScore.objects.create(
+                    slug=slug,
+                    day_key=day_key,
+                    user=request.user,
+                    score=score,
+                    steps=steps,
+                    used_undo=used_undo,
+                )
+            elif GameDailyScore.is_better_run(score, steps, used_undo, existing):
+                existing.score = score
+                existing.steps = steps
+                existing.used_undo = used_undo
+                existing.save(update_fields=["score", "steps", "used_undo", "updated_at"])
+        else:
+            existing = (
+                GameDailyScore.objects.select_for_update()
+                .filter(slug=slug, day_key=day_key, user__isnull=True, guest_token=guest_token)
+                .first()
+            )
+            if existing is None:
+                GameDailyScore.objects.create(
+                    slug=slug,
+                    day_key=day_key,
+                    guest_token=guest_token,
+                    score=score,
+                    steps=steps,
+                    used_undo=used_undo,
+                )
+            elif GameDailyScore.is_better_run(score, steps, used_undo, existing):
+                existing.score = score
+                existing.steps = steps
+                existing.used_undo = used_undo
+                existing.save(update_fields=["score", "steps", "used_undo", "updated_at"])
+
+    payload = _build_daily_stats_payload(
+        request,
+        slug,
+        day_key,
+        guest_token=guest_token,
+        run_score=score,
+        run_steps=steps,
+        run_used_undo=used_undo,
+    )
+    return JsonResponse(payload)
 
 
 @require_GET

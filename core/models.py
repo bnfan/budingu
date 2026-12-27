@@ -1804,3 +1804,65 @@ class SandboxThank(models.Model):
             note.thanks_count = cls.objects.filter(note=note).count()
             note.save(update_fields=["thanks_count"])
             return active
+
+
+class GameDailyScore(models.Model):
+    """Per-player best daily score for built-in daily puzzle games (higher score is better)."""
+
+    slug = models.SlugField(max_length=60, db_index=True, verbose_name="游戏标识")
+    day_key = models.CharField(max_length=10, db_index=True, verbose_name="挑战日期（北京时间）")
+    user = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="daily_game_scores",
+        verbose_name="谷民",
+    )
+    guest_token = models.CharField(
+        max_length=40,
+        blank=True,
+        default="",
+        db_index=True,
+        verbose_name="访客令牌",
+    )
+    score = models.PositiveSmallIntegerField(verbose_name="最佳成绩（如圈地格数）")
+    steps = models.PositiveSmallIntegerField(default=0, verbose_name="用桩/步数")
+    used_undo = models.BooleanField(default=False, verbose_name="是否使用悔棋")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-score", "steps", "used_undo", "updated_at"]
+        verbose_name = "每日游戏成绩"
+        verbose_name_plural = "每日游戏成绩"
+        indexes = [
+            models.Index(
+                fields=["slug", "day_key", "-score", "steps", "used_undo"],
+                name="idx_game_daily_rank",
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["slug", "day_key", "user"],
+                condition=models.Q(user__isnull=False),
+                name="uniq_game_daily_user",
+            ),
+            models.UniqueConstraint(
+                fields=["slug", "day_key", "guest_token"],
+                condition=models.Q(user__isnull=True) & ~models.Q(guest_token=""),
+                name="uniq_game_daily_guest",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        who = self.user.username if self.user_id else f"guest:{self.guest_token[:6]}"
+        return f"{self.slug} [{self.day_key}] {who}: {self.score} ({self.steps})"
+
+    @staticmethod
+    def is_better_run(score: int, steps: int, used_undo: bool, other: "GameDailyScore") -> bool:
+        if score != other.score:
+            return score > other.score
+        if steps != other.steps:
+            return steps < other.steps
+        return (not used_undo) and other.used_undo
