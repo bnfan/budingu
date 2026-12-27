@@ -69,7 +69,7 @@
       margin: 0 auto;
     }
 
-    /* Top Mode & Controls Bar */
+    /* Top Daily Badge & Controls Bar */
     .hud-top {
       display: flex;
       align-items: center;
@@ -79,31 +79,18 @@
       margin-bottom: 10px;
     }
 
-    .mode-switch {
+    .daily-badge {
       display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 2px;
-      gap: 2px;
-    }
-
-    .mode-btn {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
+      align-items: center;
+      gap: 4px;
+      background: var(--maple);
+      color: #fff;
       font-size: 12.5px;
       font-weight: 600;
       padding: 5px 10px;
-      border-radius: 5px;
-      cursor: pointer;
-      font-family: inherit;
-      transition: background 0.15s, color 0.15s;
-    }
-
-    .mode-btn.active {
-      background: var(--maple);
-      color: #fff;
+      border-radius: 6px;
+      white-space: nowrap;
+      line-height: 1.2;
     }
 
     .hud-actions {
@@ -434,36 +421,25 @@
     @media (max-width: 520px) {
       body { padding: 8px 6px 8px; }
       .hud-top {
-        flex-direction: column;
-        align-items: stretch;
+        flex-wrap: nowrap;
         gap: 6px;
         margin-bottom: 8px;
       }
-      .mode-switch {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        width: 100%;
-      }
-      .mode-btn {
-        padding: 6px 6px;
-        font-size: 12.5px;
-        text-align: center;
-        white-space: nowrap;
+      .daily-badge {
+        padding: 5px 8px;
+        font-size: 12px;
       }
       .hud-actions {
-        width: 100%;
-        display: flex;
-        gap: 6px;
+        gap: 5px;
+        flex-shrink: 0;
       }
       .hud-actions .tool-btn:not(.icon-btn) {
-        flex: 1;
-        justify-content: center;
-        padding: 6px 8px;
-        font-size: 12.5px;
+        padding: 5px 7px;
+        font-size: 12px;
       }
       .hud-actions .icon-btn {
-        width: 36px;
-        height: 31px;
+        width: 30px;
+        height: 28px;
         flex-shrink: 0;
       }
       .stats-bar {
@@ -492,10 +468,7 @@
 <body>
   <div class="app" id="app">
     <div class="hud-top">
-      <div class="mode-switch" role="tablist" aria-label="模式切换">
-        <button type="button" class="mode-btn active" id="btn-mode-daily">📅 今日挑战 <span id="daily-issue">#001</span></button>
-        <button type="button" class="mode-btn" id="btn-mode-random">🎲 随机练习</button>
-      </div>
+      <div class="daily-badge" aria-label="今日挑战期数">📅 今日挑战 <span id="daily-issue">#001</span></div>
       <div class="hud-actions">
         <button type="button" class="tool-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
         <button type="button" class="tool-btn" id="btn-restart" title="重新开始本局">↻ 重来</button>
@@ -536,7 +509,6 @@
         <div class="result-actions-row">
           <button type="button" class="btn-primary" id="btn-retry-lose" style="display:none;">再来一局</button>
           <button type="button" class="tool-btn" id="btn-retry-after">再来一局刷新步数</button>
-          <button type="button" class="tool-btn" id="btn-next-random" style="display:none;">换一张随机图</button>
         </div>
       </div>
       <span class="copy-toast" id="copy-toast"></span>
@@ -1136,19 +1108,13 @@
       return g.map(function (row) { return row.slice(); });
     }
 
-    function startNewGame(mode, customSeed) {
-      var m = mode || 'daily';
-      var seed;
-      if (m === 'daily') {
-        dailyInfo = getShanghaiDateInfo();
-        seed = hashString('budingu-trap-pony-' + dailyInfo.key);
-      } else {
-        seed = customSeed || ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
-      }
+    function startNewGame() {
+      dailyInfo = getShanghaiDateInfo();
+      var seed = hashString('budingu-trap-pony-' + dailyInfo.key);
 
       var baseGrid = generateBoard(seed);
       state = {
-        mode: m,
+        mode: 'daily',
         seed: seed,
         dailyKey: dailyInfo.key,
         dailyIssue: dailyInfo.issueLabel,
@@ -1334,9 +1300,7 @@
     // 6. Spoiler-Free Emoji Share Card Generator
     // -----------------------------------------------------------------------
     function buildShareCard() {
-      var modeTitle = state.mode === 'daily'
-        ? ('🐴 布丁谷·每日围马 ' + state.dailyIssue)
-        : '🐴 布丁谷·围住小马（随机练习）';
+      var modeTitle = '🐴 布丁谷·每日围马 ' + state.dailyIssue;
       var encSize = state.enclosure.length;
       var pureTag = state.usedUndo ? '' : ' · ✨纯净解';
       var encLabel = encSize === 1 ? '1 格极简单间！' : (encSize + ' 格小圈');
@@ -1614,8 +1578,6 @@
     // -----------------------------------------------------------------------
     // 8. UI Sync & Event Wiring
     // -----------------------------------------------------------------------
-    var elDailyBtn = document.getElementById('btn-mode-daily');
-    var elRandomBtn = document.getElementById('btn-mode-random');
     var elDailyIssue = document.getElementById('daily-issue');
     var elUndoBtn = document.getElementById('btn-undo');
     var elRestartBtn = document.getElementById('btn-restart');
@@ -1637,7 +1599,6 @@
     var elBtnCopyCard = document.getElementById('btn-copy-card');
     var elBtnRetryLose = document.getElementById('btn-retry-lose');
     var elBtnRetryAfter = document.getElementById('btn-retry-after');
-    var elBtnNextRandom = document.getElementById('btn-next-random');
     var elCopyToast = document.getElementById('copy-toast');
     var resultModalTimer = null;
 
@@ -1701,14 +1662,12 @@
 
     function updateUI() {
       elDailyIssue.textContent = dailyInfo.issueLabel;
-      elDailyBtn.classList.toggle('active', state.mode === 'daily');
-      elRandomBtn.classList.toggle('active', state.mode === 'random');
       elSteps.textContent = String(state.steps);
       elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
       elCopyToast.textContent = '';
 
       var dailyBest = progress.daily[state.dailyKey];
-      if (state.mode === 'daily' && dailyBest) {
+      if (dailyBest) {
         elBestWrap.style.display = 'inline';
         elBest.textContent = dailyBest.steps + ' 步 / ' + dailyBest.enclosure + ' 格';
       } else {
@@ -1733,9 +1692,7 @@
         elStatus.classList.add('is-warn');
         elStatus.textContent = '⚠️ 小马距边界只差一步！';
       } else if (state.steps === 0) {
-        elStatus.textContent = state.mode === 'daily'
-          ? ('全站同图 · 步数越少越好')
-          : '随机练习 · 点击草地放木桩';
+        elStatus.textContent = '全站同图 · 步数越少越好';
       } else {
         elStatus.textContent = '提前封住远端出口更省步数';
       }
@@ -1762,14 +1719,11 @@
           (state.usedUndo
             ? '<span class="metric-chip">含悔棋</span>'
             : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">✨ 纯净解</span>');
-        elResultDesc.textContent = state.mode === 'daily'
-          ? '同一张今日棋盘常有更少步数的走法！把战绩贴到下方和谷友比解法，或再来一局压低步数。'
-          : '干得漂亮！可以换一张随机图继续练手，或切回「今日挑战」冲击全站同题最优步。';
+        elResultDesc.textContent = '同一张今日棋盘常有更少步数的走法！把战绩贴到下方和谷友比解法，或再来一局压低步数。';
         elBtnShareNotes.style.display = (window.parent !== window) ? 'block' : 'none';
         elBtnCopyCard.style.display = 'block';
         elBtnRetryLose.style.display = 'none';
         elBtnRetryAfter.style.display = 'inline-flex';
-        elBtnNextRandom.style.display = state.mode === 'random' ? 'inline-flex' : 'none';
       } else {
         elResult.className = 'result-modal is-lose';
         renderResultSprite(SPRITE_PONY_ESCAPED);
@@ -1780,16 +1734,9 @@
         elBtnCopyCard.style.display = 'none';
         elBtnRetryLose.style.display = 'block';
         elBtnRetryAfter.style.display = 'none';
-        elBtnNextRandom.style.display = state.mode === 'random' ? 'inline-flex' : 'none';
       }
     }
 
-    elDailyBtn.addEventListener('click', function () {
-      if (state.mode !== 'daily') startNewGame('daily');
-    });
-    elRandomBtn.addEventListener('click', function () {
-      startNewGame('random');
-    });
     elUndoBtn.addEventListener('click', undoMove);
     elRestartBtn.addEventListener('click', restartCurrentBoard);
     elBtnRetryAfter.addEventListener('click', restartCurrentBoard);
@@ -1802,9 +1749,6 @@
       if (e.key === 'Escape' && elOverlay.classList.contains('is-open')) {
         closeResultModal();
       }
-    });
-    elBtnNextRandom.addEventListener('click', function () {
-      startNewGame('random');
     });
     elSoundBtn.addEventListener('click', function () {
       soundEnabled = !soundEnabled;
