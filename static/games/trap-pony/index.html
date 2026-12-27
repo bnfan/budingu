@@ -495,7 +495,7 @@
     </div>
 
     <div class="legend-line" id="legend-line">
-      <div>点击空草地放木桩，围住小马，步数越少越好</div>
+      <div>点击空草地放木桩，围住小马，圈出的草地越大越好</div>
       <div>每日 0 点更新谜题</div>
     </div>
   </div>
@@ -515,7 +515,7 @@
         <button type="button" class="btn-primary" id="btn-copy-card" style="display:none;">复制分享战绩卡</button>
         <div class="result-actions-row">
           <button type="button" class="btn-primary" id="btn-retry-lose" style="display:none;">再来一局</button>
-          <button type="button" class="tool-btn" id="btn-retry-after">再来一局刷新步数</button>
+          <button type="button" class="tool-btn" id="btn-retry-after">再来一局刷新纪录</button>
         </div>
       </div>
       <span class="copy-toast" id="copy-toast"></span>
@@ -1210,8 +1210,8 @@
       var encSize = state.enclosure.length;
       if (
         !prev ||
-        state.steps < prev.steps ||
-        (state.steps === prev.steps && encSize < prev.enclosure)
+        encSize > prev.enclosure ||
+        (encSize === prev.enclosure && state.steps < prev.steps)
       ) {
         progress.daily[key] = {
           steps: state.steps,
@@ -1310,10 +1310,9 @@
     // 6. Spoiler-Free Emoji Share Card Generator
     // -----------------------------------------------------------------------
     function buildShareCard() {
-      var modeTitle = '🐴 布丁谷·每日围马 ' + state.dailyIssue;
+      var modeTitle = '🐴 布丁谷·围住小马 ' + state.dailyIssue + ' · ' + state.dailyKey;
       var encSize = state.enclosure.length;
       var pureTag = state.usedUndo ? '' : ' · ✨纯净解';
-      var encLabel = encSize === 1 ? '1 格极简单间！' : (encSize + ' 格小圈');
 
       // Build spoiler-free 5x5 local crop around pony
       var encSet = {};
@@ -1341,7 +1340,7 @@
         lines.push(line);
       }
 
-      var header = state.steps + ' 步成功围住 · ' + encLabel + pureTag;
+      var header = '圈出 ' + encSize + ' 格牧场 · 用桩 ' + state.steps + ' 根' + pureTag;
       return [
         modeTitle,
         header,
@@ -1683,7 +1682,7 @@
       var dailyBest = progress.daily[state.dailyKey];
       if (dailyBest) {
         elBestWrap.style.display = 'inline';
-        elBest.textContent = dailyBest.steps + ' 步 / ' + dailyBest.enclosure + ' 格';
+        elBest.textContent = dailyBest.enclosure + ' 格';
       } else {
         elBestWrap.style.display = 'none';
       }
@@ -1698,7 +1697,7 @@
       elStatus.className = 'status-pill';
       if (state.status === 'won') {
         elStatus.classList.add('is-win');
-        elStatus.innerHTML = '🎉 成功围住小马！（' + state.steps + ' 步 · ' + state.enclosure.length + ' 格小圈）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
+        elStatus.innerHTML = '🎉 圈出 ' + state.enclosure.length + ' 格牧场！（用桩 ' + state.steps + ' 根）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
       } else if (state.status === 'lost') {
         elStatus.classList.add('is-warn');
         elStatus.innerHTML = '💨 小马跑到边界逃跑了！<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看结果</button>';
@@ -1708,7 +1707,7 @@
       } else if (state.steps === 0) {
         elStatus.textContent = '';
       } else {
-        elStatus.textContent = '提前封住远端出口更省步数';
+        elStatus.textContent = '留缺口遛马，把围栏尽量往外扩';
       }
 
       var reopenBtn = document.getElementById('btn-reopen-result');
@@ -1724,16 +1723,22 @@
         var enc = state.enclosure.length;
         elResult.className = 'result-modal is-win';
         renderResultSprite(SPRITE_PONY_TRAPPED);
-        elResultTitle.textContent = enc === 1
-          ? '🏆 完美围堵！1 格极简单间！'
-          : ('🎉 围堵成功！（' + state.steps + ' 步通关）');
+        if (enc >= 35) {
+          elResultTitle.textContent = '🏆 传奇大牧场！圈出 ' + enc + ' 格草地！';
+        } else if (enc >= 22) {
+          elResultTitle.textContent = '🎉 豪华牧场！圈出 ' + enc + ' 格草地！';
+        } else if (enc >= 12) {
+          elResultTitle.textContent = '🎉 围堵成功！圈出 ' + enc + ' 格舒适牧场';
+        } else {
+          elResultTitle.textContent = '🎉 成功围住小马！（圈地 ' + enc + ' 格）';
+        }
         elResultMetrics.innerHTML =
-          '<span class="metric-chip">步数 ' + state.steps + '</span>' +
-          '<span class="metric-chip">圈地 ' + enc + ' 格</span>' +
+          '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);font-weight:700;">圈地 ' + enc + ' 格</span>' +
+          '<span class="metric-chip">用桩 ' + state.steps + ' 根</span>' +
           (state.usedUndo
             ? '<span class="metric-chip">含悔棋</span>'
             : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">✨ 纯净解</span>');
-        elResultDesc.textContent = '同一张今日棋盘常有更少步数的走法！把战绩贴到下方和谷友比解法，或再来一局压低步数。';
+        elResultDesc.textContent = '试试“遛马”战术——留个缺口引小马折返，趁机把围栏往最外圈扩，圈出更大牧场！把战绩贴到下方和谷友比比谁圈得更大。';
         elBtnShareNotes.style.display = (window.parent !== window) ? 'block' : 'none';
         elBtnCopyCard.style.display = 'block';
         elBtnRetryLose.style.display = 'none';

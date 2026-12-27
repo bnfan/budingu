@@ -141,7 +141,7 @@
 <section id="notes" class="card" style="margin-top:14px;">
   <div class="card-head">
     <strong style="font-size:14.5px;">今日解法 &amp; 试玩反馈（{{ tree_notes|length }}）</strong>
-    <span class="help" style="margin:0;">晒步数、切磋走法或给作者拍砖 · 剧透请用 <code>||遮罩||</code></span>
+    <span class="help" style="margin:0;">晒战绩、切磋走法或给作者拍砖 · 剧透请用 <code>||遮罩||</code></span>
   </div>
 
   <div class="card-pad" style="border-bottom:1px solid var(--border-soft);">
@@ -165,7 +165,7 @@
       </form>
     {% else %}
       <p class="help" style="margin:0;">
-        免登录可直接畅玩；想把你的步数成绩晒在下方、参与解法切磋或升级试玩官，欢迎
+        免登录可直接畅玩；想把你的战绩晒在下方、参与解法切磋或升级试玩官，欢迎
         <a href="{% url 'knock' %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a>（试玩官开放注册，免审核）或
         <a href="{% url 'login' %}?next={{ request.path }}" style="color:var(--maple);text-decoration:underline;">登录</a>。
       </p>
@@ -208,7 +208,7 @@
     </ul>
   {% else %}
     <div class="card-pad">
-      <p class="help" style="margin:0;">还没有人晒出今日解法，通关后来当第一个留下步数与巧思的人吧！</p>
+      <p class="help" style="margin:0;">还没有人晒出今日解法，通关后来当第一个留下战绩与巧思的人吧！</p>
     </div>
   {% endif %}
 </section>
