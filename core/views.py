@@ -2138,6 +2138,8 @@ def play_game(request, slug: str):
             .first()
         )
 
+    start_fullscreen = request.GET.get("fullscreen", "").strip().lower() in {"1", "true", "yes"}
+
     return render(
         request,
         "core/play_game.html",
@@ -2152,6 +2154,7 @@ def play_game(request, slug: str):
             "water_daily_used": water_daily_used,
             "water_daily_limit": water_daily_limit,
             "hint_post": hint_post,
+            "start_fullscreen": start_fullscreen,
         },
     )
 

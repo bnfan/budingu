@@ -2973,17 +2973,25 @@ class PuzzleCommunityV1Tests(TestCase):
             self.assertContains(play_resp, "今日解法")
             self.assertContains(play_resp, 'id="play-share-btn"')
             self.assertContains(play_resp, 'id="share-modal"')
-            self.assertContains(play_resp, ">全屏</button>")
+            self.assertContains(play_resp, 'id="play-fullscreen-btn"')
+            self.assertContains(play_resp, 'class="px-icon icon-expand"')
+            self.assertContains(play_resp, 'class="px-icon icon-shrink"')
             self.assertContains(play_resp, f'id="tree-water-{curated_spatial.pk}"')
             self.assertNotContains(play_resp, "游戏树与成长年轮")
             self.assertContains(play_resp, reverse("post_detail", args=[hint_post.pk]))
             self.assertNotContains(play_resp, "下一款：")
 
-            # Real built-in Trap Pony game loads cleanly on /play/trap-pony/
+            # Real built-in Trap Pony game loads cleanly on /play/trap-pony/ and supports ?fullscreen=1
             pony_resp = self.client.get(reverse("play_game", args=["trap-pony"]))
             self.assertEqual(pony_resp.status_code, 200)
             self.assertContains(pony_resp, "/static/games/trap-pony/index.html?v=")
             self.assertContains(pony_resp, "谷内概况")
+            self.assertContains(pony_resp, "?fullscreen=1")
+
+            pony_fs_resp = self.client.get(reverse("play_game", args=["trap-pony"]) + "?fullscreen=1")
+            self.assertEqual(pony_fs_resp.status_code, 200)
+            self.assertContains(pony_fs_resp, 'class="card play-inline-card is-fullscreen"')
+            self.assertContains(pony_fs_resp, 'aria-pressed="true"')
         finally:
             if game_dir.exists():
                 shutil.rmtree(game_dir)

@@ -7,7 +7,7 @@
 {% block og_description %}{% if tree %}{{ tree.tagline }}{% else %}在布丁谷浏览器直玩烧脑像素益智小游戏{% endif %}{% endblock %}
 
 {% block content %}
-<article class="card play-inline-card" id="play-inline-card">
+<article class="card play-inline-card{% if start_fullscreen %} is-fullscreen{% endif %}" id="play-inline-card">
   <div class="card-head play-inline-head">
     <div class="play-inline-title-group">
       {% if tree %}
@@ -26,18 +26,34 @@
       {% if hint_post %}
         <a class="btn btn-ghost btn-sm" href="{% url 'post_detail' hint_post.pk %}">无剧透提示</a>
       {% endif %}
-      <button type="button" class="btn btn-ghost btn-sm" id="play-fullscreen-btn" title="全屏 / 退出全屏">全屏</button>
-      <button type="button" class="btn btn-sm play-share-trigger" id="play-share-btn" title="分享这款益智游戏给好友">
-        <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" style="width:14px;height:14px;margin-right:3px;vertical-align:-2px;">
-          <rect x="10" y="2" width="4" height="4" fill="currentColor"/>
-          <rect x="2" y="6" width="4" height="4" fill="currentColor"/>
-          <rect x="10" y="10" width="4" height="4" fill="currentColor"/>
-          <rect x="6" y="6" width="2" height="1" fill="currentColor"/>
-          <rect x="8" y="5" width="2" height="1" fill="currentColor"/>
-          <rect x="6" y="9" width="2" height="1" fill="currentColor"/>
-          <rect x="8" y="10" width="2" height="1" fill="currentColor"/>
+      <button
+        type="button"
+        class="play-fs-btn"
+        id="play-fullscreen-btn"
+        title="{% if start_fullscreen %}退出全屏{% else %}全屏{% endif %}"
+        aria-label="{% if start_fullscreen %}退出全屏{% else %}全屏{% endif %}"
+        aria-pressed="{% if start_fullscreen %}true{% else %}false{% endif %}"
+      >
+        <svg class="px-icon icon-expand" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="2" y="2" width="5" height="2" fill="currentColor"/>
+          <rect x="2" y="4" width="2" height="3" fill="currentColor"/>
+          <rect x="9" y="2" width="5" height="2" fill="currentColor"/>
+          <rect x="12" y="4" width="2" height="3" fill="currentColor"/>
+          <rect x="2" y="9" width="2" height="3" fill="currentColor"/>
+          <rect x="2" y="12" width="5" height="2" fill="currentColor"/>
+          <rect x="12" y="9" width="2" height="3" fill="currentColor"/>
+          <rect x="9" y="12" width="5" height="2" fill="currentColor"/>
         </svg>
-        <span>分享</span>
+        <svg class="px-icon icon-shrink" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="5" y="2" width="2" height="5" fill="currentColor"/>
+          <rect x="2" y="5" width="3" height="2" fill="currentColor"/>
+          <rect x="9" y="2" width="2" height="5" fill="currentColor"/>
+          <rect x="11" y="5" width="3" height="2" fill="currentColor"/>
+          <rect x="2" y="9" width="3" height="2" fill="currentColor"/>
+          <rect x="5" y="9" width="2" height="5" fill="currentColor"/>
+          <rect x="11" y="9" width="3" height="2" fill="currentColor"/>
+          <rect x="9" y="9" width="2" height="5" fill="currentColor"/>
+        </svg>
       </button>
     </div>
   </div>
@@ -54,21 +70,29 @@
   </div>
 
   <div class="play-inline-footer">
-    <span>
+    <span class="play-inline-owner">
       {% if tree %}
         种树人：<a href="{% url 'profile' tree.owner.username %}" style="font-weight:600;text-decoration:underline;">{{ tree.owner.username }}</a>
-        <span class="meta-dot">·</span>
-        <span>{{ tree.tagline }}</span>
       {% else %}
-        布丁谷 · 益智 Web 小游戏游乐场
+        布丁谷
       {% endif %}
     </span>
-    <span style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span class="play-inline-footer-actions">
       {% if tree %}
         {% include "partials/tree_water_btn.html" with tree=tree mode="detail" %}
-      {% else %}
-        <a href="{% url 'forest' %}" style="text-decoration:underline;">逛谷林 &rarr;</a>
       {% endif %}
+      <button type="button" class="play-share-trigger" id="play-share-btn" title="分享这款益智游戏给好友">
+        <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="10" y="2" width="4" height="4" fill="currentColor"/>
+          <rect x="2" y="6" width="4" height="4" fill="currentColor"/>
+          <rect x="10" y="10" width="4" height="4" fill="currentColor"/>
+          <rect x="6" y="6" width="2" height="1" fill="currentColor"/>
+          <rect x="8" y="5" width="2" height="1" fill="currentColor"/>
+          <rect x="6" y="9" width="2" height="1" fill="currentColor"/>
+          <rect x="8" y="10" width="2" height="1" fill="currentColor"/>
+        </svg>
+        <span>分享</span>
+      </button>
     </span>
   </div>
 </article>
@@ -213,17 +237,33 @@
     });
   }
 
+  var lastReportedHeight = 0;
+
+  function setFullscreen(active) {
+    if (!card) return;
+    card.classList.toggle('is-fullscreen', active);
+    if (fsBtn) {
+      fsBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      fsBtn.title = active ? '退出全屏' : '全屏';
+      fsBtn.setAttribute('aria-label', active ? '退出全屏' : '全屏');
+    }
+    document.body.style.overflow = active ? 'hidden' : '';
+    if (!active && lastReportedHeight) {
+      iframe.style.height = lastReportedHeight + 'px';
+    }
+  }
+
+  if (card && card.classList.contains('is-fullscreen')) {
+    setFullscreen(true);
+  }
+
   if (fsBtn && card) {
     fsBtn.addEventListener('click', function () {
-      var active = card.classList.toggle('is-fullscreen');
-      fsBtn.textContent = active ? '退出全屏' : '全屏';
-      document.body.style.overflow = active ? 'hidden' : '';
+      setFullscreen(!card.classList.contains('is-fullscreen'));
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && card.classList.contains('is-fullscreen')) {
-        card.classList.remove('is-fullscreen');
-        fsBtn.textContent = '全屏';
-        document.body.style.overflow = '';
+        setFullscreen(false);
       }
     });
   }
@@ -242,7 +282,7 @@
   var shareNativeBtn = document.getElementById('share-native-btn');
   var shareToast = document.getElementById('share-toast');
 
-  var shareUrl = window.location.origin + window.location.pathname;
+  var shareUrl = window.location.origin + window.location.pathname + '?fullscreen=1';
   var gameName = '{% if tree %}{{ tree.name|escapejs }}{% else %}{{ slug|escapejs }}{% endif %}';
   var gameTagline = '{% if tree %}{{ tree.tagline|escapejs }}{% else %}免费浏览器直玩的创意益智小游戏{% endif %}';
   var defaultShareText = '我在布丁谷发现一款挺上头的益智小游戏《' + gameName + '》：' + gameTagline + '\n点开就能玩，来试试看 👉 ' + shareUrl;
@@ -368,16 +408,14 @@
       latestResultCard = e.data.text.trim();
     }
     if (e.data.type === 'budingu:resize' && typeof e.data.height === 'number') {
+      lastReportedHeight = Math.max(380, Math.min(820, Math.ceil(e.data.height)));
       if (!card || !card.classList.contains('is-fullscreen')) {
-        var h = Math.max(380, Math.min(820, Math.ceil(e.data.height)));
-        iframe.style.height = h + 'px';
+        iframe.style.height = lastReportedHeight + 'px';
       }
     }
     if (e.data.type === 'budingu:share_to_notes' && typeof e.data.text === 'string') {
       if (card && card.classList.contains('is-fullscreen')) {
-        card.classList.remove('is-fullscreen');
-        if (fsBtn) fsBtn.textContent = '全屏';
-        document.body.style.overflow = '';
+        setFullscreen(false);
       }
       var notesSection = document.getElementById('notes');
       if (notesSection) notesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
