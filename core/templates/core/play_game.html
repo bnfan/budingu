@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{% if tree %}{{ tree.name }} · 在线试玩{% else %}{{ slug }} · 试玩{% endif %} · 布丁谷{% endblock %}
+{% block title %}{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %} · 布丁谷{% endblock %}
 {% block meta_description %}{% if tree %}{{ tree.name }}（{{ tree.get_genre_display }}）：{{ tree.tagline }} — 在布丁谷浏览器免登录直接开玩，与试玩官一起切磋解法。{% else %}布丁谷 Web 益智小游戏直玩游乐场。{% endif %}{% endblock %}
-{% block og_title %}{% if tree %}{{ tree.name }} · 布丁谷在线试玩{% else %}{{ slug }} · 布丁谷{% endif %}{% endblock %}
+{% block og_title %}{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %} · 布丁谷{% endblock %}
 {% block og_description %}{% if tree %}{{ tree.tagline }}{% else %}在布丁谷浏览器直玩烧脑像素益智小游戏{% endif %}{% endblock %}
 
 {% block content %}
