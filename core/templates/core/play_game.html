@@ -23,13 +23,10 @@
     </div>
 
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-      {% if tree %}
-        {% include "partials/tree_water_btn.html" with tree=tree mode="card" %}
-      {% endif %}
       {% if hint_post %}
         <a class="btn btn-ghost btn-sm" href="{% url 'post_detail' hint_post.pk %}">无剧透提示</a>
       {% endif %}
-      <button type="button" class="btn btn-ghost btn-sm" id="play-fullscreen-btn" title="放大 / 还原画布">放大</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="play-fullscreen-btn" title="全屏 / 退出全屏">全屏</button>
       <button type="button" class="btn btn-sm play-share-trigger" id="play-share-btn" title="分享这款益智游戏给好友">
         <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" style="width:14px;height:14px;margin-right:3px;vertical-align:-2px;">
           <rect x="10" y="2" width="4" height="4" fill="currentColor"/>
@@ -68,7 +65,7 @@
     </span>
     <span style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;">
       {% if tree %}
-        <a href="{% url 'tree_detail' tree.pk %}" style="text-decoration:underline;">游戏树与成长年轮 &rarr;</a>
+        {% include "partials/tree_water_btn.html" with tree=tree mode="detail" %}
       {% else %}
         <a href="{% url 'forest' %}" style="text-decoration:underline;">逛谷林 &rarr;</a>
       {% endif %}
@@ -219,13 +216,13 @@
   if (fsBtn && card) {
     fsBtn.addEventListener('click', function () {
       var active = card.classList.toggle('is-fullscreen');
-      fsBtn.textContent = active ? '还原' : '放大';
+      fsBtn.textContent = active ? '退出全屏' : '全屏';
       document.body.style.overflow = active ? 'hidden' : '';
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && card.classList.contains('is-fullscreen')) {
         card.classList.remove('is-fullscreen');
-        fsBtn.textContent = '放大';
+        fsBtn.textContent = '全屏';
         document.body.style.overflow = '';
       }
     });
@@ -379,7 +376,7 @@
     if (e.data.type === 'budingu:share_to_notes' && typeof e.data.text === 'string') {
       if (card && card.classList.contains('is-fullscreen')) {
         card.classList.remove('is-fullscreen');
-        if (fsBtn) fsBtn.textContent = '放大';
+        if (fsBtn) fsBtn.textContent = '全屏';
         document.body.style.overflow = '';
       }
       var notesSection = document.getElementById('notes');

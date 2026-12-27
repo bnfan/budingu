@@ -232,82 +232,157 @@
       text-align: center;
     }
 
-    /* Result Banner (inline below board, zero harsh fullscreen modal) */
-    .result-card {
-      margin-top: 10px;
-      padding: 12px 14px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--surface);
+    /* Result Modal Overlay (centered over game viewport) */
+    .result-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 16, 18, 0.54);
       display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      animation: fadeIn 0.16s ease;
     }
 
-    .result-card.is-open {
-      display: block;
+    .result-overlay.is-open {
+      display: flex;
     }
 
-    .result-card.is-win {
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .result-modal {
+      position: relative;
+      width: 100%;
+      max-width: 360px;
+      padding: 18px 18px 16px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+      text-align: center;
+    }
+
+    .result-modal.is-win {
       border-color: var(--green-border);
-      background: var(--green-bg);
     }
 
-    .result-card.is-lose {
-      border-color: rgba(196, 75, 37, 0.35);
-      background: var(--maple-soft);
+    .result-modal.is-lose {
+      border-color: rgba(196, 75, 37, 0.42);
     }
 
-    .result-head {
+    .result-close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .result-close:hover {
+      color: var(--ink);
+      border-color: var(--border);
+    }
+
+    .result-sprite-box {
+      width: 72px;
+      height: 72px;
+      margin: 2px auto 10px;
+      border-radius: 14px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 6px;
+      justify-content: center;
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+    }
+
+    .result-modal.is-win .result-sprite-box {
+      background: var(--green-bg);
+      border-color: var(--green-border);
+    }
+
+    .result-modal.is-lose .result-sprite-box {
+      background: var(--maple-soft);
+      border-color: rgba(196, 75, 37, 0.28);
+    }
+
+    #result-sprite-canvas {
+      width: 56px;
+      height: 56px;
+      image-rendering: pixelated;
     }
 
     .result-title {
-      font-size: 15px;
+      font-size: 16.5px;
       font-weight: 700;
+      margin: 0 0 8px;
+      color: var(--ink);
     }
 
     .result-metrics {
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: center;
+      gap: 6px;
       flex-wrap: wrap;
       font-family: var(--mono);
       font-size: 12px;
+      margin-bottom: 10px;
     }
 
     .metric-chip {
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 4px;
-      background: var(--surface);
+      background: var(--bg);
       border: 1px solid var(--border);
       color: var(--ink);
     }
 
     .result-desc {
-      margin: 0 0 10px;
+      margin: 0 0 14px;
       font-size: 12.5px;
+      line-height: 1.55;
       color: var(--muted);
     }
 
     .result-actions {
       display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .result-actions-row {
+      display: flex;
+      gap: 7px;
+      justify-content: center;
+    }
+
+    .result-actions-row > button {
+      flex: 1;
+      justify-content: center;
     }
 
     .btn-primary {
       border: 0;
       background: var(--maple);
       color: #fff;
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 6px;
+      padding: 8px 12px;
+      border-radius: 7px;
       cursor: pointer;
       font-family: inherit;
     }
@@ -318,10 +393,10 @@
       border: 0;
       background: var(--green);
       color: #fff;
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 6px;
+      padding: 8px 12px;
+      border-radius: 7px;
       cursor: pointer;
       font-family: inherit;
     }
@@ -329,9 +404,30 @@
     .btn-green:hover { opacity: 0.92; }
 
     .copy-toast {
+      display: block;
+      min-height: 16px;
+      margin-top: 6px;
       font-size: 12px;
       color: var(--green);
       font-weight: 600;
+    }
+
+    .reopen-result-btn {
+      margin-left: 6px;
+      padding: 1px 7px;
+      font-size: 11.5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+    }
+
+    .reopen-result-btn:hover {
+      border-color: var(--maple);
+      color: var(--maple);
     }
 
     @media (max-width: 480px) {
@@ -368,23 +464,31 @@
     <div class="board-wrap">
       <canvas id="board" width="560" height="440" aria-label="9x9 围住小马六边形像素棋盘"></canvas>
       <div class="legend-line" id="legend-line">
-        点击空草地放置木桩，小马会沿确定性最短路线逃向边缘 · 每天 0 点更新全站同题
+        点击空草地放置木桩，阻止小马跑到棋盘边缘 · 每天 0 点更新全站同题
       </div>
     </div>
+  </div>
 
-    <div class="result-card" id="result-card" aria-live="polite">
-      <div class="result-head">
-        <div class="result-title" id="result-title"></div>
-        <div class="result-metrics" id="result-metrics"></div>
+  <!-- Game Over Result Modal -->
+  <div class="result-overlay" id="result-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="result-modal" id="result-card">
+      <button type="button" class="result-close" id="btn-close-result" aria-label="关闭弹窗查看棋盘">&times;</button>
+      <div class="result-sprite-box">
+        <canvas id="result-sprite-canvas" width="24" height="24"></canvas>
       </div>
+      <div class="result-title" id="result-title"></div>
+      <div class="result-metrics" id="result-metrics"></div>
       <p class="result-desc" id="result-desc"></p>
       <div class="result-actions">
         <button type="button" class="btn-green" id="btn-share-notes" style="display:none;">贴战绩到下方比解法</button>
         <button type="button" class="btn-primary" id="btn-copy-card" style="display:none;">复制分享战绩卡</button>
-        <button type="button" class="tool-btn" id="btn-retry-after">再来一局刷新步数</button>
-        <button type="button" class="tool-btn" id="btn-next-random" style="display:none;">换一张随机图</button>
-        <span class="copy-toast" id="copy-toast"></span>
+        <div class="result-actions-row">
+          <button type="button" class="btn-primary" id="btn-retry-lose" style="display:none;">再来一局</button>
+          <button type="button" class="tool-btn" id="btn-retry-after">再来一局刷新步数</button>
+          <button type="button" class="tool-btn" id="btn-next-random" style="display:none;">换一张随机图</button>
+        </div>
       </div>
+      <span class="copy-toast" id="copy-toast"></span>
     </div>
   </div>
 
@@ -1137,9 +1241,11 @@
             window.parent.postMessage({ type: 'budingu:latest_card', text: buildShareCard() }, window.location.origin);
           } catch (e) {}
         }
+        scheduleResultModal();
       } else if (decision.escaped) {
         state.status = 'lost';
         sfxLose();
+        scheduleResultModal();
       } else {
         var oldPos = cellCenter(state.ponyR, state.ponyC);
         state.ponyR = decision.move.r;
@@ -1150,14 +1256,22 @@
         anim.ponyFrom = oldPos;
         anim.ponyTo = newPos;
         anim.ponyStart = performance.now();
-        sfxStep();
 
-        // Check if pony became nervous (only 1 or 2 escape neighbors, or near edge)
-        var afterDist = computeEscapeDist(state.grid);
-        var openEscape = getNeighbors(state.ponyR, state.ponyC).filter(function (p) {
-          return state.grid[p[0]][p[1]] === 0 && afterDist[p[0]][p[1]] < Infinity;
-        }).length;
-        state.nervous = openEscape <= 2 || decision.nextDist <= 1;
+        // Game ends immediately once the pony reaches any boundary tile!
+        if (isEdge(state.ponyR, state.ponyC)) {
+          state.status = 'lost';
+          state.nervous = false;
+          sfxLose();
+          scheduleResultModal();
+        } else {
+          sfxStep();
+          // Check if pony became nervous (only 1 or 2 escape neighbors, or 1 step from edge)
+          var afterDist = computeEscapeDist(state.grid);
+          var openEscape = getNeighbors(state.ponyR, state.ponyC).filter(function (p) {
+            return state.grid[p[0]][p[1]] === 0 && afterDist[p[0]][p[1]] < Infinity;
+          }).length;
+          state.nervous = openEscape <= 2 || decision.nextDist <= 1;
+        }
       }
 
       updateUI();
@@ -1461,15 +1575,43 @@
     var elStreakWrap = document.getElementById('stat-streak-wrap');
     var elStreak = document.getElementById('stat-streak');
     var elStatus = document.getElementById('status-text');
+    var elOverlay = document.getElementById('result-overlay');
     var elResult = document.getElementById('result-card');
+    var elResultSprite = document.getElementById('result-sprite-canvas');
+    var elBtnCloseResult = document.getElementById('btn-close-result');
     var elResultTitle = document.getElementById('result-title');
     var elResultMetrics = document.getElementById('result-metrics');
     var elResultDesc = document.getElementById('result-desc');
     var elBtnShareNotes = document.getElementById('btn-share-notes');
     var elBtnCopyCard = document.getElementById('btn-copy-card');
+    var elBtnRetryLose = document.getElementById('btn-retry-lose');
     var elBtnRetryAfter = document.getElementById('btn-retry-after');
     var elBtnNextRandom = document.getElementById('btn-next-random');
     var elCopyToast = document.getElementById('copy-toast');
+    var resultModalTimer = null;
+
+    function openResultModal() {
+      if (!state || state.status === 'playing') return;
+      elOverlay.classList.add('is-open');
+    }
+
+    function closeResultModal() {
+      clearTimeout(resultModalTimer);
+      elOverlay.classList.remove('is-open');
+    }
+
+    function scheduleResultModal() {
+      clearTimeout(resultModalTimer);
+      resultModalTimer = setTimeout(openResultModal, 220);
+    }
+
+    function renderResultSprite(sprite) {
+      if (!elResultSprite || !sprite) return;
+      var sctx = elResultSprite.getContext('2d');
+      sctx.clearRect(0, 0, 24, 24);
+      sctx.imageSmoothingEnabled = false;
+      sctx.drawImage(sprite, 0, 0, 24, 24);
+    }
 
     var ICON_SOUND_ON =
       '<svg class="px-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
@@ -1532,13 +1674,13 @@
       elStatus.className = 'status-pill';
       if (state.status === 'won') {
         elStatus.classList.add('is-win');
-        elStatus.textContent = '🎉 成功围住小马！（' + state.steps + ' 步 · ' + state.enclosure.length + ' 格小圈）';
+        elStatus.innerHTML = '🎉 成功围住小马！（' + state.steps + ' 步 · ' + state.enclosure.length + ' 格小圈）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
       } else if (state.status === 'lost') {
         elStatus.classList.add('is-warn');
-        elStatus.textContent = '💨 小马溜出草地了，再来一把堵住它！';
+        elStatus.innerHTML = '💨 小马跑到边界逃跑了！<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看结果</button>';
       } else if (state.nervous) {
         elStatus.classList.add('is-warn');
-        elStatus.textContent = '⚠️ 战况胶着！小马正在试探最后缺口…';
+        elStatus.textContent = '⚠️ 战况胶着！小马距离边界只差一步之遥…';
       } else if (state.steps === 0) {
         elStatus.textContent = state.mode === 'daily'
           ? ('今日 ' + state.dailyIssue + ' · 全站同图同 AI，比比谁步数最少！')
@@ -1547,15 +1689,22 @@
         elStatus.textContent = '提前封锁远端出口往往比贴身追堵更省步数';
       }
 
-      // Result Card
+      var reopenBtn = document.getElementById('btn-reopen-result');
+      if (reopenBtn) {
+        reopenBtn.addEventListener('click', openResultModal);
+      }
+
+      // Result Modal content
       if (state.status === 'playing') {
-        elResult.className = 'result-card';
+        closeResultModal();
+        elResult.className = 'result-modal';
       } else if (state.status === 'won') {
         var enc = state.enclosure.length;
-        elResult.className = 'result-card is-open is-win';
+        elResult.className = 'result-modal is-win';
+        renderResultSprite(SPRITE_PONY_TRAPPED);
         elResultTitle.textContent = enc === 1
-          ? '🏆 完美围堵！把小马关进了 1 格极简单间！'
-          : ('🎉 成功围住小马！（' + state.steps + ' 步通关）');
+          ? '🏆 完美围堵！1 格极简单间！'
+          : ('🎉 围堵成功！（' + state.steps + ' 步通关）');
         elResultMetrics.innerHTML =
           '<span class="metric-chip">步数 ' + state.steps + '</span>' +
           '<span class="metric-chip">圈地 ' + enc + ' 格</span>' +
@@ -1563,19 +1712,24 @@
             ? '<span class="metric-chip">含悔棋</span>'
             : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">✨ 纯净解</span>');
         elResultDesc.textContent = state.mode === 'daily'
-          ? '同一张今日棋盘常有更少步数的神仙走法！可以把战绩贴到下方和谷友切磋思路，或点「再来一局」继续压低步数。'
-          : '干得漂亮！你可以直接换一张随机图继续刷手感，或切回「今日挑战」冲击全站同题最优步。';
-        elBtnShareNotes.style.display = (window.parent !== window) ? 'inline-block' : 'none';
-        elBtnCopyCard.style.display = 'inline-block';
-        elBtnNextRandom.style.display = state.mode === 'random' ? 'inline-block' : 'none';
+          ? '同一张今日棋盘常有更少步数的走法！把战绩贴到下方和谷友比解法，或再来一局压低步数。'
+          : '干得漂亮！可以换一张随机图继续练手，或切回「今日挑战」冲击全站同题最优步。';
+        elBtnShareNotes.style.display = (window.parent !== window) ? 'block' : 'none';
+        elBtnCopyCard.style.display = 'block';
+        elBtnRetryLose.style.display = 'none';
+        elBtnRetryAfter.style.display = 'inline-flex';
+        elBtnNextRandom.style.display = state.mode === 'random' ? 'inline-flex' : 'none';
       } else {
-        elResult.className = 'result-card is-open is-lose';
-        elResultTitle.textContent = '🐴 小马撒欢逃出草地啦！';
-        elResultMetrics.innerHTML = '<span class="metric-chip">坚持了 ' + state.steps + ' 步</span>';
-        elResultDesc.textContent = '小马总是走严格确定性的最短逃生路径。试试第 1 步先堵住它最顺畅的出口方向，再逐步收网！';
+        elResult.className = 'result-modal is-lose';
+        renderResultSprite(SPRITE_PONY_ESCAPED);
+        elResultTitle.textContent = '🐴 围堵失败！小马跑到边界啦';
+        elResultMetrics.innerHTML = '<span class="metric-chip">本局坚持 ' + state.steps + ' 步</span>';
+        elResultDesc.textContent = '小马只要踏上最外圈边界就会立刻脱逃。试试提前几步封住它最短的逃生方向，再逐步收网！';
         elBtnShareNotes.style.display = 'none';
         elBtnCopyCard.style.display = 'none';
-        elBtnNextRandom.style.display = state.mode === 'random' ? 'inline-block' : 'none';
+        elBtnRetryLose.style.display = 'block';
+        elBtnRetryAfter.style.display = 'none';
+        elBtnNextRandom.style.display = state.mode === 'random' ? 'inline-flex' : 'none';
       }
     }
 
@@ -1588,6 +1742,16 @@
     elUndoBtn.addEventListener('click', undoMove);
     elRestartBtn.addEventListener('click', restartCurrentBoard);
     elBtnRetryAfter.addEventListener('click', restartCurrentBoard);
+    elBtnRetryLose.addEventListener('click', restartCurrentBoard);
+    elBtnCloseResult.addEventListener('click', closeResultModal);
+    elOverlay.addEventListener('click', function (e) {
+      if (e.target === elOverlay) closeResultModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && elOverlay.classList.contains('is-open')) {
+        closeResultModal();
+      }
+    });
     elBtnNextRandom.addEventListener('click', function () {
       startNewGame('random');
     });
@@ -1598,24 +1762,44 @@
       if (soundEnabled) sfxPlace();
     });
 
-    elBtnCopyCard.addEventListener('click', function () {
-      var text = buildShareCard();
+    function copyResultText(text, onDone) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () {
-          elCopyToast.textContent = '已复制战绩卡！';
-        }).catch(function () {
-          window.prompt('复制你的战绩卡：', text);
+        navigator.clipboard.writeText(text).then(onDone).catch(function () {
+          fallbackCopyText(text, onDone);
         });
       } else {
-        window.prompt('复制你的战绩卡：', text);
+        fallbackCopyText(text, onDone);
       }
+    }
+
+    function fallbackCopyText(text, onDone) {
+      var tmp = document.createElement('textarea');
+      tmp.value = text;
+      tmp.setAttribute('readonly', '');
+      tmp.style.position = 'fixed';
+      tmp.style.opacity = '0';
+      document.body.appendChild(tmp);
+      tmp.focus();
+      tmp.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(tmp);
+      if (ok) onDone();
+      else window.prompt('复制你的战绩卡：', text);
+    }
+
+    elBtnCopyCard.addEventListener('click', function () {
+      var text = buildShareCard();
+      copyResultText(text, function () {
+        elCopyToast.textContent = '已复制战绩卡！';
+      });
     });
 
     elBtnShareNotes.addEventListener('click', function () {
       var text = buildShareCard();
       try {
         window.parent.postMessage({ type: 'budingu:share_to_notes', text: text }, window.location.origin);
-        elCopyToast.textContent = '已填入下方讨论框！';
+        closeResultModal();
       } catch (e) {}
     });
 

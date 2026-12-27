@@ -2973,6 +2973,9 @@ class PuzzleCommunityV1Tests(TestCase):
             self.assertContains(play_resp, "今日解法")
             self.assertContains(play_resp, 'id="play-share-btn"')
             self.assertContains(play_resp, 'id="share-modal"')
+            self.assertContains(play_resp, ">全屏</button>")
+            self.assertContains(play_resp, f'id="tree-water-{curated_spatial.pk}"')
+            self.assertNotContains(play_resp, "游戏树与成长年轮")
             self.assertContains(play_resp, reverse("post_detail", args=[hint_post.pk]))
             self.assertNotContains(play_resp, "下一款：")
 
