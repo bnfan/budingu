@@ -481,13 +481,13 @@
         <span class="stat-item" id="stat-best-wrap" style="display:none;">今日最佳 <strong id="stat-best">-</strong></span>
         <span class="stat-item" id="stat-streak-wrap" style="display:none;">连胜 <strong id="stat-streak">0</strong> 天</span>
       </div>
-      <span class="status-pill" id="status-text">点击草地放树桩，围住像素小马！</span>
+      <span class="status-pill" id="status-text"></span>
     </div>
 
     <div class="board-wrap">
       <canvas id="board" width="448" height="384" aria-label="9x9 围住小马六边形像素棋盘"></canvas>
       <div class="legend-line" id="legend-line">
-        点击空草地放木桩，围住小马 · 每日 0 点更新同题
+        点击空草地放木桩，围住小马 · 每日 0 点更新谜题
       </div>
     </div>
   </div>
@@ -1698,7 +1698,7 @@
         elStatus.classList.add('is-warn');
         elStatus.textContent = '⚠️ 小马距边界只差一步！';
       } else if (state.steps === 0) {
-        elStatus.textContent = '全站同图 · 步数越少越好';
+        elStatus.textContent = '';
       } else {
         elStatus.textContent = '提前封住远端出口更省步数';
       }
