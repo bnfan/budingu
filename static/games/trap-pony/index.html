@@ -145,8 +145,8 @@
     .stats-bar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      justify-content: center;
+      gap: 6px 12px;
       flex-wrap: wrap;
       padding: 7px 11px;
       margin-bottom: 10px;
@@ -154,11 +154,13 @@
       border: 1px solid var(--border-soft);
       border-radius: 8px;
       font-size: 12.5px;
+      text-align: center;
     }
 
     .stat-group {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 12px;
       flex-wrap: wrap;
     }
@@ -178,6 +180,10 @@
       color: var(--muted);
     }
 
+    .status-pill:empty {
+      display: none;
+    }
+
     .status-pill.is-warn {
       color: var(--maple);
       font-weight: 600;
@@ -194,7 +200,7 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px 6px 8px;
+      padding: 8px 6px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -212,11 +218,11 @@
     }
 
     .legend-line {
-      margin-top: 6px;
-      font-size: 11.5px;
+      margin-top: 10px;
+      font-size: 12px;
       color: var(--muted);
       text-align: center;
-      line-height: 1.45;
+      line-height: 1.6;
     }
 
     /* Result Modal Overlay (centered over game viewport) */
@@ -454,12 +460,12 @@
         font-size: 11.5px;
       }
       .board-wrap {
-        padding: 6px 2px 6px;
+        padding: 6px 2px;
         border-radius: 8px;
       }
       .legend-line {
-        margin-top: 4px;
-        font-size: 11px;
+        margin-top: 8px;
+        font-size: 11.5px;
       }
     }
   </style>
@@ -486,9 +492,11 @@
 
     <div class="board-wrap">
       <canvas id="board" width="448" height="384" aria-label="9x9 围住小马六边形像素棋盘"></canvas>
-      <div class="legend-line" id="legend-line">
-        点击空草地放木桩，围住小马 · 每日 0 点更新谜题
-      </div>
+    </div>
+
+    <div class="legend-line" id="legend-line">
+      <div>点击空草地放木桩，围住小马，步数越少越好</div>
+      <div>每日 0 点更新谜题</div>
     </div>
   </div>
 
