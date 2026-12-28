@@ -1034,7 +1034,7 @@ def profile(request, username: str):
             "active_trees": active_trees,
             "archived_trees": archived_trees,
             "max_active_trees": max_active_trees,
-            "can_plant_more_trees": len(active_trees) < max_active_trees,
+            "can_plant_more_trees": max_active_trees is None or len(active_trees) < max_active_trees,
             "adopted_feedback_count": adopted_feedback_count,
             "watered_trees_count": watered_trees_count,
             "adopted_notes": adopted_notes,
@@ -1627,7 +1627,7 @@ def forest(request):
     if request.user.is_authenticated:
         request.user.try_unlock_invites()
         my_max_active_trees = request.user.max_active_trees
-        if my_max_active_trees > 0:
+        if my_max_active_trees is None or my_max_active_trees > 0:
             my_active_trees = list(
                 ProjectTree.objects.filter(owner=request.user)
                 .exclude(stage=ProjectTree.STAGE_WITHERED)
@@ -1637,8 +1637,10 @@ def forest(request):
     my_active_trees_count = len(my_active_trees)
     can_plant_more = (
         request.user.is_authenticated
-        and my_max_active_trees > 0
-        and my_active_trees_count < my_max_active_trees
+        and (
+            my_max_active_trees is None
+            or (my_max_active_trees > 0 and my_active_trees_count < my_max_active_trees)
+        )
     )
 
     return render(
@@ -1665,7 +1667,7 @@ def forest(request):
 
 @login_required
 def tree_plant(request):
-    """种下一棵益智游戏树 (/forest/plant/)：仅种树人可种，L1=1 / L2=2 / L3=3 棵活树，归档一棵补一棵。"""
+    """种下一棵益智游戏树 (/forest/plant/)：仅种树人可种，L1=3 / L2=6 / L3=12 棵活树，站长不限，归档一棵补一棵。"""
     request.user.try_unlock_invites()
     if request.user.is_player and not (request.user.is_staff or request.user.is_superuser):
         messages.info(
@@ -1681,18 +1683,10 @@ def tree_plant(request):
         .order_by("-stage_updated_at", "-created_at")
     )
     active_count = len(existing_trees)
-    if active_count >= max_active_trees:
-        if max_active_trees == 1 and existing_trees:
-            first_tree = existing_trees[0]
-            messages.info(
-                request,
-                f"你当前是「{request.user.member_tier_label}」，最多同时种 1 棵活树（正在种「{first_tree.name}」）。"
-                f"满 {first_tree.min_archive_days} 天归档后可补种新树，晋升 L2 布丁耕者可同时种 2 棵、L3 布丁老农可种 3 棵。",
-            )
-            return redirect("tree_detail", pk=first_tree.pk)
+    if max_active_trees is not None and active_count >= max_active_trees:
         messages.info(
             request,
-            f"你当前已种满 {active_count} / {max_active_trees} 棵活树（{request.user.member_tier_label}上限，归档一棵即可补种一棵）。",
+            f"你当前已种满 {active_count} / {max_active_trees} 棵活树（{request.user.member_tier_label}上限，归档一棵即可补种一棵；晋升 L2 布丁耕者可种 6 棵、L3 布丁老农可种 12 棵）。",
         )
         return redirect("forest")
 
@@ -1708,7 +1702,7 @@ def tree_plant(request):
                     .exclude(stage=ProjectTree.STAGE_WITHERED)
                     .count()
                 )
-                if locked_active >= locked_max:
+                if locked_max is not None and locked_active >= locked_max:
                     messages.warning(
                         request,
                         f"你当前已达同时种树上限（{locked_active} / {locked_max} 棵），归档一棵后即可补种。",

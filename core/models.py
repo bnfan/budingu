@@ -597,23 +597,32 @@ class User(AbstractUser):
         return self.is_l3_cultivator()
 
     @property
-    def max_active_trees(self) -> int:
-        """Tiered active game-tree quota for Creators (种树人): L1=1, L2=2, L3/staff=3. Players (试玩官) = 0."""
+    def has_unlimited_trees(self) -> bool:
+        return bool(self.is_active and (self.is_staff or self.is_superuser))
+
+    @property
+    def max_active_trees(self) -> int | None:
+        """Tiered active game-tree quota for Creators: L1=3, L2=6, L3=12, staff=None (unlimited). Players=0."""
         if not self.is_active:
             return 0
-        if self.is_player and not (self.is_staff or self.is_superuser):
+        if self.is_staff or self.is_superuser:
+            return None
+        if self.is_player:
             return 0
-        if self.is_staff or self.is_superuser or self.is_l3_cultivator():
-            return 3
+        if self.is_l3_cultivator():
+            return 12
         if self.invite_unlocked and not self.invite_revoked and not self.is_invite_frozen:
-            return 2
-        return 1
+            return 6
+        return 3
 
     def active_trees_count(self) -> int:
         return self.project_trees.exclude(stage=ProjectTree.STAGE_WITHERED).count()
 
     def can_plant_tree(self) -> bool:
-        return self.active_trees_count() < self.max_active_trees
+        limit = self.max_active_trees
+        if limit is None:
+            return True
+        return self.active_trees_count() < limit
 
     def grant_invite_quota(self, amount: int = 1) -> int:
         """Atomically add invite quota up to this user's tier cap (unified cap = 1 for L2/L3)."""
@@ -1184,7 +1193,7 @@ class ProjectTree(models.Model):
                     .count()
                 )
                 max_allowed = self.owner.max_active_trees
-                if other_active >= max_allowed:
+                if max_allowed is not None and other_active >= max_allowed:
                     raise ValidationError(
                         f"当前等级最多可同时种 {max_allowed} 棵活树（归档一棵即可再补种一棵）。"
                     )

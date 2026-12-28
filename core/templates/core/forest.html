@@ -18,15 +18,15 @@
           <span class="role-badge role-badge-player">🎮 {{ user.member_tier_label }}</span>
         {% elif can_plant_more %}
           {% if my_active_trees_count == 1 %}
-            <a class="btn btn-ghost btn-sm" href="{% url 'tree_detail' my_active_tree.pk %}">我的树 ({{ my_active_trees_count }}/{{ my_max_active_trees }})</a>
+            <a class="btn btn-ghost btn-sm" href="{% url 'tree_detail' my_active_tree.pk %}">我的树 ({{ my_active_trees_count }}/{% if my_max_active_trees is None %}∞{% else %}{{ my_max_active_trees }}{% endif %})</a>
           {% elif my_active_trees_count > 1 %}
-            <a class="btn btn-ghost btn-sm" href="{% url 'profile' user.username %}">我的树 ({{ my_active_trees_count }}/{{ my_max_active_trees }})</a>
+            <a class="btn btn-ghost btn-sm" href="{% url 'profile' user.username %}">我的树 ({{ my_active_trees_count }}/{% if my_max_active_trees is None %}∞{% else %}{{ my_max_active_trees }}{% endif %})</a>
           {% endif %}
           <a class="btn btn-sm" href="{% url 'tree_plant' %}">+ 种下游戏树</a>
         {% elif my_active_trees_count == 1 %}
           <a class="btn btn-ghost btn-sm" href="{% url 'tree_detail' my_active_tree.pk %}">我的树：{{ my_active_tree.name }}</a>
         {% else %}
-          <a class="btn btn-ghost btn-sm" href="{% url 'profile' user.username %}">我的树 ({{ my_active_trees_count }}/{{ my_max_active_trees }})</a>
+          <a class="btn btn-ghost btn-sm" href="{% url 'profile' user.username %}">我的树 ({{ my_active_trees_count }}/{% if my_max_active_trees is None %}∞{% else %}{{ my_max_active_trees }}{% endif %})</a>
         {% endif %}
       {% else %}
         <a class="btn btn-ghost btn-sm" href="{% url 'knock' %}">敲门入谷</a>

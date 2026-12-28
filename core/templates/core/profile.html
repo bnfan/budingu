@@ -140,7 +140,7 @@
                 {% endfor %}
                 {% if user == member and can_plant_more_trees %}
                   <div>
-                    <a href="{% url 'tree_plant' %}" class="help" style="color:var(--maple);text-decoration:underline;margin:0;">+ 去谷林再种一棵游戏树（已种 {{ active_trees|length }}/{{ max_active_trees }} 棵）&rarr;</a>
+                    <a href="{% url 'tree_plant' %}" class="help" style="color:var(--maple);text-decoration:underline;margin:0;">+ 去谷林再种一棵游戏树（已种 {{ active_trees|length }}/{% if max_active_trees is None %}不限{% else %}{{ max_active_trees }}{% endif %} 棵）&rarr;</a>
                   </div>
                 {% endif %}
                 {% if archived_trees %}
