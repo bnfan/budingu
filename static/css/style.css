@@ -1600,19 +1600,47 @@ textarea { resize: vertical; }
   color: var(--ink);
   line-height: 1.55;
 }
-.profile-tree-card {
+.profile-forest-grid {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.profile-tree-chip {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 11px;
+  gap: 6px;
+  padding: 5px 10px 5px 7px;
   border-radius: 6px;
   background: var(--bg);
   border: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.12s ease, background 0.12s ease;
 }
-.profile-tree-card img {
-  width: 34px;
-  height: 34px;
+.profile-tree-chip:hover {
+  border-color: var(--maple);
+  background: var(--maple-bg);
+  color: var(--maple);
+}
+.profile-tree-chip img {
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
+}
+.profile-tree-chip-name {
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile-tree-chip.is-mystic {
+  border-color: rgba(139, 92, 246, 0.36);
+  background: rgba(139, 92, 246, 0.06);
+}
+.profile-tree-chip.is-withered {
+  opacity: 0.62;
+  font-weight: 500;
 }
 
 /* Valley Forest Watering & Resident Feedback */

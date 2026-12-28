@@ -2023,7 +2023,7 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(detail_resp, "成树 · 上线")
         self.assertContains(detail_resp, "解锁")
         profile_resp = self.client.get(reverse("profile", args=[self.alice.username]))
-        self.assertContains(profile_resp, "益智游戏树")
+        self.assertContains(profile_resp, "个人森林")
         self.assertContains(profile_resp, "BudNote")
 
         # 6. Archive blocked when started_on is < 7 days ago

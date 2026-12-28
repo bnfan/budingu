@@ -119,53 +119,46 @@
             </div>
           {% endif %}
         {% else %}
-          <!-- Creator Game Trees -->
+          <!-- Creator Personal Forest (compact grove preview) -->
           {% if active_trees or archived_trees %}
             <div class="hn-profile-row">
-              <dt>益智游戏树</dt>
+              <dt>个人森林</dt>
               <dd style="display:flex;flex-direction:column;gap:8px;">
-                {% for t in active_trees %}
-                  <a class="profile-tree-card" href="{% url 'tree_detail' t.pk %}">
-                    <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
-                    <div style="min-width:0;flex:1;">
-                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                        <strong>{{ t.name }}</strong>
-                        <span class="tree-stage-badge stage-{{ t.stage }}">{{ t.get_stage_display }}</span>
-                        <span class="meta-pill">{{ t.get_genre_display }}</span>
-                        {% if t.is_mystic %}<span class="tree-mystic-badge">神秘树</span>{% endif %}
-                      </div>
-                      <div class="help" style="margin:2px 0 0;">{{ t.tagline }}</div>
-                    </div>
-                  </a>
-                {% endfor %}
-                {% if user == member and can_plant_more_trees %}
-                  <div>
-                    <a href="{% url 'tree_plant' %}" class="help" style="color:var(--maple);text-decoration:underline;margin:0;">+ 去谷林再种一棵游戏树（已种 {{ active_trees|length }}/{% if max_active_trees is None %}不限{% else %}{{ max_active_trees }}{% endif %} 棵）&rarr;</a>
-                  </div>
-                {% endif %}
-                {% if archived_trees %}
-                  <div style="display:flex;flex-direction:column;gap:6px;">
-                    {% for t in archived_trees %}
-                      <a class="profile-tree-card" style="opacity:0.82;" href="{% url 'tree_detail' t.pk %}">
-                        <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
-                        <div style="min-width:0;flex:1;">
-                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                            <span>{{ t.name }}</span>
-                            <span class="tree-stage-badge stage-withered">{{ t.get_stage_display }}</span>
-                          </div>
-                          {% if t.epitaph %}
-                            <div class="help" style="margin:2px 0 0;">“{{ t.epitaph }}”</div>
-                          {% endif %}
-                        </div>
-                      </a>
-                    {% endfor %}
-                  </div>
-                {% endif %}
+                <div class="profile-forest-grid">
+                  {% for t in active_trees %}
+                    <a
+                      class="profile-tree-chip{% if t.is_mystic %} is-mystic{% endif %}"
+                      href="{% url 'tree_detail' t.pk %}"
+                      title="{{ t.name }} · {{ t.get_stage_display }}{% if t.tagline %} · {{ t.tagline }}{% endif %}"
+                    >
+                      <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
+                      <span class="profile-tree-chip-name">{{ t.name }}</span>
+                    </a>
+                  {% endfor %}
+                  {% for t in archived_trees %}
+                    <a
+                      class="profile-tree-chip is-withered"
+                      href="{% url 'tree_detail' t.pk %}"
+                      title="{{ t.name }} · {{ t.get_stage_display }}{% if t.epitaph %} · “{{ t.epitaph }}”{% endif %}"
+                    >
+                      <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
+                      <span class="profile-tree-chip-name">{{ t.name }}</span>
+                    </a>
+                  {% endfor %}
+                </div>
+                <div class="help" style="margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span>
+                    活树 {{ active_trees|length }}/{% if max_active_trees is None %}不限{% else %}{{ max_active_trees }}{% endif %} 棵{% if archived_trees %} · 枯木 {{ archived_trees|length }} 棵{% endif %}
+                  </span>
+                  {% if user == member and can_plant_more_trees %}
+                    <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">+ 种下新树 &rarr;</a>
+                  {% endif %}
+                </div>
               </dd>
             </div>
           {% elif user == member %}
             <div class="hn-profile-row">
-              <dt>益智游戏树</dt>
+              <dt>个人森林</dt>
               <dd>
                 <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">去谷林种下你的第一棵游戏树 &rarr;</a>
               </dd>
