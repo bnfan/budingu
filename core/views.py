@@ -2357,20 +2357,25 @@ def _build_daily_stats_payload(
             my_row.pk if my_row is not None else None,
         )
 
-    leaderboard = []
-    for idx, row in enumerate(all_rows[:5], start=1):
-        leaderboard.append(
-            {
-                "rank": idx,
-                "name": row.user.username if row.user_id else "匿名旅人",
-                "profile_url": f"/u/{row.user.username}/" if row.user_id else "",
-                "is_guest": row.user_id is None,
-                "score": row.score,
-                "steps": row.steps,
-                "used_undo": row.used_undo,
-                "is_me": bool(my_row is not None and row.pk == my_row.pk),
-            }
-        )
+    def _serialize_rank_row(rank_num: int, row: GameDailyScore, is_divider: bool = False) -> dict:
+        return {
+            "rank": rank_num,
+            "name": row.user.username if row.user_id else "匿名旅人",
+            "profile_url": f"/u/{row.user.username}/" if row.user_id else "",
+            "is_guest": row.user_id is None,
+            "score": row.score,
+            "steps": row.steps,
+            "used_undo": row.used_undo,
+            "is_me": bool(my_row is not None and row.pk == my_row.pk),
+            "is_divider": is_divider,
+        }
+
+    leaderboard = [
+        _serialize_rank_row(idx, row, is_divider=False)
+        for idx, row in enumerate(all_rows[:10], start=1)
+    ]
+    if my_row is not None and my_rank is not None and my_rank > 10:
+        leaderboard.append(_serialize_rank_row(my_rank, my_row, is_divider=True))
 
     _, yesterday_key = _beijing_day_keys()
     yesterday_replay_available = GameDailyScore.objects.filter(

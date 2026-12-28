@@ -481,6 +481,14 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
+      max-height: 224px;
+      overflow-y: auto;
+    }
+
+    .daily-rank-sep {
+      border-top: 1px dashed var(--border);
+      margin: 3px 2px;
+      height: 0;
     }
 
     .daily-rank-row {
@@ -1992,6 +2000,9 @@
         html += '<ul class="daily-rank-list">';
         for (var i = 0; i < stats.leaderboard.length; i++) {
           var row = stats.leaderboard[i];
+          if (row.is_divider) {
+            html += '<li class="daily-rank-sep" aria-hidden="true"></li>';
+          }
           var cls = 'daily-rank-row' + (row.is_me ? ' is-me' : '');
           var nameLabel = escapeHtml(row.name) + (row.is_me ? '（你）' : '');
           var nameHtml = (!row.is_guest && row.profile_url)
@@ -2454,9 +2465,9 @@
         var enc = state.enclosure.length;
         elResult.className = 'result-modal is-win';
         renderResultSprite(SPRITE_PONY_TRAPPED);
-        if (enc >= 26) {
+        if (enc >= 20) {
           elResultTitle.textContent = '🏆 传奇大牧场！圈出 ' + enc + ' 格草地！';
-        } else if (enc >= 18) {
+        } else if (enc >= 15) {
           elResultTitle.textContent = '🎉 豪华牧场！圈出 ' + enc + ' 格草地！';
         } else if (enc >= 10) {
           elResultTitle.textContent = '🎉 围堵成功！圈出 ' + enc + ' 格舒适牧场';

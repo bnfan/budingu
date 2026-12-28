@@ -3085,6 +3085,25 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertTrue(d_claim["leaderboard"][1]["is_me"])
         self.assertEqual(GameDailyScore.objects.filter(slug="trap-pony", day_key=day_key).count(), 3)
 
+        # Seed 9 more high-scoring guests -> total 12 players; verify Top 10 + 12th player pinned at bottom
+        for i in range(9):
+            GameDailyScore.objects.create(
+                slug="trap-pony",
+                day_key=day_key,
+                guest_token=f"tp_extra_{i:02d}",
+                score=22 + (i % 4),
+                steps=11,
+            )
+        self.client.logout()
+        r_12th = self.client.get(stats_url + f"?day={day_key}&guest_token=tp_guest_aaa")
+        d_12th = r_12th.json()
+        self.assertEqual(d_12th["total_players"], 12)
+        self.assertEqual(d_12th["my_best"]["rank"], 12)
+        self.assertEqual(len(d_12th["leaderboard"]), 11)  # Top 10 + divider row for #12
+        self.assertEqual(d_12th["leaderboard"][-1]["rank"], 12)
+        self.assertTrue(d_12th["leaderboard"][-1]["is_me"])
+        self.assertTrue(d_12th["leaderboard"][-1]["is_divider"])
+
     def test_yesterday_champion_replay_unlock_and_no_today_spoilers(self):
         """Today's moves are saved privately and never leaked; yesterday's #1 champion replay unlocks after midnight."""
         import json
