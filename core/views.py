@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import timedelta
 import hashlib
 import ipaddress
@@ -30,6 +31,7 @@ from .avatar import (
     render_avatar_svg,
 )
 from .emotes import EMOTE_VERSION, is_valid_emote, render_emote_svg
+from .game_optimal import get_game_optimal_score
 from .forms import (
     CommentForm,
     InviteRegisterForm,
@@ -2388,12 +2390,23 @@ def _build_daily_stats_payload(
         day_key=yesterday_key,
     ).exclude(moves_json="").exists()
 
+    optimal_score = get_game_optimal_score(slug, day_key)
+    score_histogram = []
+    if slug == "trap-pony" and all_rows:
+        counts = Counter(r.score for r in all_rows)
+        score_histogram = [
+            {"score": sc, "count": counts[sc]}
+            for sc in sorted(counts.keys())
+        ]
+
     next_target = urllib.parse.quote(f"/play/{slug}/?fullscreen=1", safe="")
     return {
         "day_key": day_key,
         "total_players": total_players,
         "top_score": all_rows[0].score if all_rows else 0,
         "top_holder": (all_rows[0].user.username if all_rows[0].user_id else "匿名旅人") if all_rows else "",
+        "optimal_score": optimal_score,
+        "score_histogram": score_histogram,
         "is_authenticated": request.user.is_authenticated,
         "username": request.user.username if request.user.is_authenticated else "",
         "register_url": f"/register/?role=player&next={next_target}",

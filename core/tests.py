@@ -3026,6 +3026,9 @@ class PuzzleCommunityV1Tests(TestCase):
         d0 = r0.json()
         self.assertEqual(d0["total_players"], 0)
         self.assertEqual(d0["leaderboard"], [])
+        self.assertEqual(d0["score_histogram"], [])
+        from core.game_optimal import get_game_optimal_score
+        self.assertEqual(d0["optimal_score"], get_game_optimal_score("trap-pony", day_key))
 
         # Invalid out-of-range score or exceeding 12-post cap rejected
         bad = self.client.post(
@@ -3082,6 +3085,14 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(d_g2["leaderboard"][0]["name"], "maker_one")
         self.assertEqual(d_g2["leaderboard"][1]["name"], "匿名旅人")
         self.assertTrue(d_g2["leaderboard"][1]["is_me"])
+        self.assertEqual(
+            d_g2["score_histogram"],
+            [
+                {"score": 14, "count": 1},
+                {"score": 21, "count": 1},
+                {"score": 26, "count": 1},
+            ],
+        )
 
         # Guest 2 registers as a player with ?next=/play/trap-pony/?fullscreen=1 and gets redirected back
         next_path = "/play/trap-pony/?fullscreen=1"

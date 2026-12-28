@@ -587,6 +587,184 @@
       padding: 6px 0;
     }
 
+    /* Optimal Medal Banner */
+    .optimal-medal-card {
+      margin: 0 0 10px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-soft);
+      text-align: left;
+    }
+    .optimal-medal-card.tier-perfect {
+      border-color: #d97706;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(45, 134, 89, 0.10));
+    }
+    .optimal-medal-card.tier-gold {
+      border-color: rgba(217, 119, 6, 0.65);
+      background: rgba(245, 158, 11, 0.09);
+    }
+    .optimal-medal-card.tier-silver {
+      border-color: rgba(100, 116, 139, 0.55);
+      background: rgba(148, 163, 184, 0.09);
+    }
+    .optimal-medal-card.tier-bronze {
+      border-color: rgba(180, 83, 9, 0.45);
+      background: rgba(180, 83, 9, 0.07);
+    }
+    .optimal-medal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .optimal-medal-badge {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .optimal-medal-gap {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .optimal-medal-card.tier-perfect .optimal-medal-gap {
+      color: #b45309;
+    }
+    html[data-theme="dark"] .optimal-medal-card.tier-perfect .optimal-medal-gap {
+      color: #fbbf24;
+    }
+    .optimal-medal-card.tier-gold .optimal-medal-gap {
+      color: var(--maple);
+    }
+    .optimal-bar-track {
+      height: 6px;
+      border-radius: 99px;
+      background: var(--border-soft);
+      overflow: hidden;
+    }
+    .optimal-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--green);
+      transition: width 0.35s ease;
+    }
+    .optimal-medal-card.tier-perfect .optimal-bar-fill {
+      background: linear-gradient(90deg, #f59e0b, #16a34a);
+    }
+    .optimal-medal-card.tier-gold .optimal-bar-fill {
+      background: #f59e0b;
+    }
+    .optimal-medal-card.tier-silver .optimal-bar-fill {
+      background: #64748b;
+    }
+    .optimal-medal-card.tier-bronze .optimal-bar-fill {
+      background: #b45309;
+    }
+
+    /* Score Distribution Histogram */
+    .score-hist {
+      margin: 0 0 9px;
+      padding: 8px 8px 6px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+    }
+    .score-hist-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .score-hist-opt-tag {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--amber);
+    }
+    .score-hist-bars {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      height: 58px;
+      padding-top: 2px;
+    }
+    .score-hist-col {
+      flex: 1 1 0;
+      min-width: 22px;
+      max-width: 38px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+    }
+    .score-hist-count {
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1;
+      color: var(--muted);
+      margin-bottom: 3px;
+      height: 10px;
+    }
+    .score-hist-col.is-me .score-hist-count {
+      color: var(--maple);
+      font-weight: 700;
+    }
+    .score-hist-bar-wrap {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .score-hist-bar {
+      width: 78%;
+      min-height: 4px;
+      border-radius: 3px 3px 1px 1px;
+      background: var(--border);
+      transition: height 0.25s ease;
+    }
+    .score-hist-col.is-optimal .score-hist-bar {
+      background: #f59e0b;
+    }
+    .score-hist-col.is-me .score-hist-bar {
+      background: var(--maple);
+    }
+    .score-hist-col.is-me.is-optimal .score-hist-bar {
+      background: linear-gradient(180deg, #f59e0b, var(--green));
+    }
+    .score-hist-col.is-empty .score-hist-bar {
+      background: transparent;
+      border: 1px dashed rgba(217, 119, 6, 0.7);
+      min-height: 5px;
+    }
+    .score-hist-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 3px;
+      white-space: nowrap;
+      line-height: 1;
+    }
+    .score-hist-col.is-optimal .score-hist-label {
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .score-hist-col.is-me .score-hist-label {
+      color: var(--maple);
+      font-weight: 700;
+    }
+    .daily-rank-opt-star {
+      color: var(--amber);
+      margin-right: 2px;
+    }
+
     /* Yesterday Champion Replay Mode */
     .replay-bar {
       display: none;
@@ -763,6 +941,7 @@
       </div>
       <div class="result-title" id="result-title"></div>
       <div class="result-metrics" id="result-metrics"></div>
+      <div class="optimal-medal-card" id="result-medal-card" style="display:none;"></div>
       <div class="daily-rank-box" id="result-rank-box" style="display:none;"></div>
       <p class="result-desc" id="result-desc"></p>
       <div class="result-actions">
@@ -1619,7 +1798,11 @@
       var modeTitle = '🐴 围住小马 ' + state.dailyIssue + ' · ' + state.dailyKey;
       var encSize = state.enclosure.length;
       var undoLabel = state.usedUndo ? '含悔棋' : '无悔棋';
-      var summary = '成功圈出 ' + encSize + ' 格牧场（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）';
+      var opt = (!previewDayKey && liveStats && liveStats.optimal_score > 0) ? liveStats.optimal_score : 0;
+      var medal = computeMedalInfo(encSize, opt);
+      var summary = medal
+        ? '成功圈出 ' + encSize + '/' + opt + ' 格牧场 ' + medal.emoji + medal.label + '（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）'
+        : '成功圈出 ' + encSize + ' 格牧场（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）';
       var lines = [modeTitle, summary];
       if (includeUrl !== false) {
         lines.push('https://budingu.com/play/trap-pony/?fullscreen=1');
@@ -1899,6 +2082,7 @@
     var elBtnCloseResult = document.getElementById('btn-close-result');
     var elResultTitle = document.getElementById('result-title');
     var elResultMetrics = document.getElementById('result-metrics');
+    var elResultMedalCard = document.getElementById('result-medal-card');
     var elResultDesc = document.getElementById('result-desc');
     var elBtnShareNotes = document.getElementById('btn-share-notes');
     var elBtnCopyCard = document.getElementById('btn-copy-card');
@@ -1988,6 +2172,188 @@
         .replace(/"/g, '&quot;');
     }
 
+    function computeMedalInfo(enc, optimal) {
+      if (!optimal || optimal <= 0) return null;
+      var diff = Math.max(0, optimal - enc);
+      var pct = Math.min(100, Math.max(6, Math.round((enc / optimal) * 100)));
+      if (diff === 0) {
+        return {
+          tier: 'perfect',
+          emoji: '🏆',
+          label: '完美满分',
+          title: '🏆 完美满分！圈出 ' + enc + ' 格极限牧场！',
+          gapText: '已达今日理论满分（' + optimal + '/' + optimal + ' 格）！',
+          desc: '你找到了今日数学理论极限解！明早 0 点更新全网新题，记得继续卫冕。',
+          pct: 100,
+          diff: 0,
+        };
+      }
+      if (diff <= 2) {
+        return {
+          tier: 'gold',
+          emoji: '🥇',
+          label: '金牌',
+          title: '🥇 金牌牧场！圈出 ' + enc + ' 格草地',
+          gapText: '距理论满分（' + optimal + ' 格）仅差 ' + diff + ' 格！',
+          desc: '离今日理论极限只差一步之遥！换个先手落子顺序再冲一把？',
+          pct: pct,
+          diff: diff,
+        };
+      }
+      if (diff <= 5) {
+        return {
+          tier: 'silver',
+          emoji: '🥈',
+          label: '银牌',
+          title: '🥈 银牌牧场！圈出 ' + enc + ' 格草地',
+          gapText: '理论满分 ' + optimal + ' 格 · 还差 ' + diff + ' 格',
+          desc: '已经圈出很不错的牧场！试着把外围天然树桩也串联进来，冲刺金牌吧。',
+          pct: pct,
+          diff: diff,
+        };
+      }
+      return {
+        tier: 'bronze',
+        emoji: '🥉',
+        label: '铜牌',
+        title: '🥉 围堵成功！圈出 ' + enc + ' 格牧场',
+        gapText: '理论满分 ' + optimal + ' 格 · 还差 ' + diff + ' 格',
+        desc: '成功拦住了小马！下次可以早几步从外围借力树桩合拢，把牧场撑得更大。',
+        pct: pct,
+        diff: diff,
+      };
+    }
+
+    function renderWinResultMedalAndCopy() {
+      if (!state || state.status !== 'won') return;
+      var enc = state.enclosure.length;
+      var opt = (!previewDayKey && liveStats && liveStats.optimal_score > 0) ? liveStats.optimal_score : 0;
+      var medal = computeMedalInfo(enc, opt);
+      if (medal) {
+        elResultTitle.textContent = medal.title;
+        elResultDesc.textContent = medal.desc;
+        if (elResultMedalCard) {
+          elResultMedalCard.className = 'optimal-medal-card tier-' + medal.tier;
+          elResultMedalCard.style.display = 'block';
+          elResultMedalCard.innerHTML =
+            '<div class="optimal-medal-top">' +
+              '<span class="optimal-medal-badge">' + medal.emoji + ' ' + medal.label + '</span>' +
+              '<span class="optimal-medal-gap">' + escapeHtml(medal.gapText) + '</span>' +
+            '</div>' +
+            '<div class="optimal-bar-track"><div class="optimal-bar-fill" style="width:' + medal.pct + '%;"></div></div>';
+        }
+      } else {
+        if (enc >= 20) {
+          elResultTitle.textContent = '🏆 传奇大牧场！圈出 ' + enc + ' 格草地！';
+        } else if (enc >= 15) {
+          elResultTitle.textContent = '🎉 豪华牧场！圈出 ' + enc + ' 格草地！';
+        } else if (enc >= 10) {
+          elResultTitle.textContent = '🎉 围堵成功！圈出 ' + enc + ' 格舒适牧场';
+        } else {
+          elResultTitle.textContent = '🎉 成功围住小马！（圈地 ' + enc + ' 格）';
+        }
+        elResultDesc.textContent = '善用地图上的天然树桩串联围栏，12 根木桩也能围出超大牧场！';
+        if (elResultMedalCard) {
+          elResultMedalCard.style.display = 'none';
+          elResultMedalCard.innerHTML = '';
+        }
+      }
+    }
+
+    function buildHistogramHtml(stats, isVictoryContext) {
+      if (!stats || !stats.total_players || !Array.isArray(stats.score_histogram) || !stats.score_histogram.length) {
+        return '';
+      }
+      var opt = (stats.optimal_score && stats.optimal_score > 0) ? stats.optimal_score : 0;
+      var items = stats.score_histogram.map(function (b) {
+        return {
+          minScore: b.score,
+          maxScore: b.score,
+          label: String(b.score),
+          count: b.count,
+          isOptimal: opt > 0 && b.score === opt,
+          isEmpty: false,
+        };
+      });
+
+      if (opt > 0 && !items.some(function (it) { return it.maxScore >= opt; })) {
+        items.push({
+          minScore: opt,
+          maxScore: opt,
+          label: String(opt),
+          count: 0,
+          isOptimal: true,
+          isEmpty: true,
+        });
+      }
+
+      // Keep at most 9 columns so 360px mobile never wraps or overflows
+      var MAX_COLS = 9;
+      if (items.length > MAX_COLS) {
+        var overflow = items.length - (MAX_COLS - 1);
+        var headSlice = items.slice(0, overflow);
+        var tailSlice = items.slice(overflow);
+        var sumCount = 0;
+        for (var k = 0; k < headSlice.length; k++) sumCount += headSlice[k].count;
+        var mergedMax = headSlice[headSlice.length - 1].maxScore;
+        items = [{
+          minScore: headSlice[0].minScore,
+          maxScore: mergedMax,
+          label: '≤' + mergedMax,
+          count: sumCount,
+          isOptimal: false,
+          isEmpty: false,
+        }].concat(tailSlice);
+      }
+
+      var maxCount = 1;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].count > maxCount) maxCount = items[i].count;
+      }
+
+      var myScore = null;
+      if (isVictoryContext && state && state.status === 'won') {
+        myScore = state.enclosure.length;
+      } else if (stats.my_best) {
+        myScore = stats.my_best.score;
+      }
+
+      var optTag = opt > 0 ? '<span class="score-hist-opt-tag">★ 理论满分 ' + opt + ' 格</span>' : '';
+      var html =
+        '<div class="score-hist">' +
+          '<div class="score-hist-head">' +
+            '<span>今日全网分数分布</span>' +
+            optTag +
+          '</div>' +
+          '<div class="score-hist-bars">';
+
+      for (var j = 0; j < items.length; j++) {
+        var it = items[j];
+        var isMe = myScore !== null && myScore >= it.minScore && myScore <= it.maxScore;
+        var cls = 'score-hist-col'
+          + (isMe ? ' is-me' : '')
+          + (it.isOptimal ? ' is-optimal' : '')
+          + (it.isEmpty ? ' is-empty' : '');
+        var pctH = it.count > 0 ? Math.max(14, Math.round((it.count / maxCount) * 100)) : 12;
+        var countText = it.isEmpty ? '0' : String(it.count);
+        var lbl = escapeHtml(it.label) + (it.isOptimal ? '★' : '');
+        var titleAttr = it.isEmpty
+          ? '理论满分 ' + it.maxScore + ' 格（今日暂无人达成）'
+          : (it.minScore === it.maxScore ? it.maxScore + ' 格：' : it.label + ' 格：') + it.count + ' 人' + (isMe ? '（你在这一档）' : '');
+        html +=
+          '<div class="' + cls + '" title="' + escapeHtml(titleAttr) + '">' +
+            '<span class="score-hist-count">' + countText + '</span>' +
+            '<div class="score-hist-bar-wrap">' +
+              '<div class="score-hist-bar" style="height:' + pctH + '%;"></div>' +
+            '</div>' +
+            '<span class="score-hist-label">' + lbl + '</span>' +
+          '</div>';
+      }
+
+      html += '</div></div>';
+      return html;
+    }
+
     function buildRankBoxHtml(stats, isVictoryContext) {
       if (!stats) {
         return '<div class="daily-rank-empty">正在加载今日全网牧场榜…</div>';
@@ -2018,8 +2384,10 @@
       }
 
       var html = '<div class="daily-rank-headline">' + headline + '</div>';
+      html += buildHistogramHtml(stats, isVictoryContext);
 
       if (stats.leaderboard && stats.leaderboard.length) {
+        var optScore = (stats.optimal_score && stats.optimal_score > 0) ? stats.optimal_score : 0;
         html += '<ul class="daily-rank-list">';
         for (var i = 0; i < stats.leaderboard.length; i++) {
           var row = stats.leaderboard[i];
@@ -2031,13 +2399,16 @@
           var nameHtml = (!row.is_guest && row.profile_url)
             ? '<a class="daily-rank-name" href="' + escapeHtml(row.profile_url) + '" target="_top">' + nameLabel + '</a>'
             : '<span class="daily-rank-name' + (row.is_guest ? ' is-guest' : '') + '">' + nameLabel + '</span>';
+          var optStar = (optScore > 0 && row.score >= optScore)
+            ? '<span class="daily-rank-opt-star" title="达成理论满分">★</span>'
+            : '';
           html +=
             '<li class="' + cls + '">' +
               '<span class="daily-rank-left">' +
                 '<span class="daily-rank-num">#' + row.rank + '</span>' +
                 nameHtml +
               '</span>' +
-              '<span class="daily-rank-score">' + row.score + ' 格<span class="daily-rank-steps">' + row.steps + '桩</span></span>' +
+              '<span class="daily-rank-score">' + optStar + row.score + ' 格<span class="daily-rank-steps">' + row.steps + '桩</span></span>' +
             '</li>';
         }
         html += '</ul>';
@@ -2069,12 +2440,16 @@
         elBtnReplayBar.style.display = (liveStats && liveStats.yesterday_replay_available) ? 'inline-flex' : 'none';
       }
       if (elBoardSub && state && !replay.active) {
-        elBoardSub.textContent = '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + '（圈地越大排名越高）';
+        var optNote = (liveStats && liveStats.optimal_score > 0)
+          ? ' · 理论满分 ' + liveStats.optimal_score + ' 格'
+          : '（圈地越大排名越高）';
+        elBoardSub.textContent = '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + optNote;
       }
       if (elBoardRankBox) {
         elBoardRankBox.innerHTML = buildRankBoxHtml(liveStats, false);
       }
       if (elResultRankBox && state && state.status === 'won' && !replay.active && !previewDayKey) {
+        renderWinResultMedalAndCopy();
         elResultRankBox.style.display = 'block';
         elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
       }
@@ -2493,22 +2868,13 @@
         var enc = state.enclosure.length;
         elResult.className = 'result-modal is-win';
         renderResultSprite(SPRITE_PONY_TRAPPED);
-        if (enc >= 20) {
-          elResultTitle.textContent = '🏆 传奇大牧场！圈出 ' + enc + ' 格草地！';
-        } else if (enc >= 15) {
-          elResultTitle.textContent = '🎉 豪华牧场！圈出 ' + enc + ' 格草地！';
-        } else if (enc >= 10) {
-          elResultTitle.textContent = '🎉 围堵成功！圈出 ' + enc + ' 格舒适牧场';
-        } else {
-          elResultTitle.textContent = '🎉 成功围住小马！（圈地 ' + enc + ' 格）';
-        }
+        renderWinResultMedalAndCopy();
         elResultMetrics.innerHTML =
           '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);font-weight:700;">圈地 ' + enc + ' 格</span>' +
           '<span class="metric-chip">用桩 ' + state.steps + '/' + MAX_POSTS + ' 根</span>' +
           (state.usedUndo
             ? '<span class="metric-chip">含悔棋</span>'
             : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">无悔棋</span>');
-        elResultDesc.textContent = '善用地图上的天然树桩串联围栏，12 根木桩也能围出超大牧场！';
         if (elResultRankBox) {
           if (previewDayKey) {
             elResultRankBox.style.display = 'block';
@@ -2533,6 +2899,10 @@
           elResultTitle.textContent = '🐴 围堵失败！小马跑到边界啦';
           elResultMetrics.innerHTML = '<span class="metric-chip">已用 ' + state.steps + '/' + MAX_POSTS + ' 根木桩</span>';
           elResultDesc.textContent = '小马只要踏上最外圈边界就会立刻脱逃。试试提前几步封住它最短的逃生方向，再借树桩合拢！';
+        }
+        if (elResultMedalCard) {
+          elResultMedalCard.style.display = 'none';
+          elResultMedalCard.innerHTML = '';
         }
         if (elResultRankBox) elResultRankBox.style.display = 'none';
         elBtnShareNotes.style.display = 'none';
