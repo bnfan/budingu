@@ -597,16 +597,10 @@ class User(AbstractUser):
         return self.is_l3_cultivator()
 
     @property
-    def has_unlimited_trees(self) -> bool:
-        return bool(self.is_active and (self.is_staff or self.is_superuser))
-
-    @property
-    def max_active_trees(self) -> int | None:
-        """Tiered active game-tree quota for Creators: L1=3, L2=6, L3=12, staff=None (unlimited). Players=0."""
+    def max_active_trees(self) -> int:
+        """Tiered active game-tree quota for Creators (including staff): L1=3, L2=6, L3=12. Players=0."""
         if not self.is_active:
             return 0
-        if self.is_staff or self.is_superuser:
-            return None
         if self.is_player:
             return 0
         if self.is_l3_cultivator():
@@ -619,10 +613,7 @@ class User(AbstractUser):
         return self.project_trees.exclude(stage=ProjectTree.STAGE_WITHERED).count()
 
     def can_plant_tree(self) -> bool:
-        limit = self.max_active_trees
-        if limit is None:
-            return True
-        return self.active_trees_count() < limit
+        return self.active_trees_count() < self.max_active_trees
 
     def grant_invite_quota(self, amount: int = 1) -> int:
         """Atomically add invite quota up to this user's tier cap (unified cap = 1 for L2/L3)."""
@@ -1193,7 +1184,7 @@ class ProjectTree(models.Model):
                     .count()
                 )
                 max_allowed = self.owner.max_active_trees
-                if max_allowed is not None and other_active >= max_allowed:
+                if other_active >= max_allowed:
                     raise ValidationError(
                         f"当前等级最多可同时种 {max_allowed} 棵活树（归档一棵即可再补种一棵）。"
                     )

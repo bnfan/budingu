@@ -92,7 +92,7 @@ def site_sidebar(request):
         }
         unread_notifications_count = request.user.unread_notifications_count()
         user_max_active_trees = request.user.max_active_trees
-        if user_max_active_trees is None or user_max_active_trees > 0:
+        if user_max_active_trees > 0:
             user_active_trees = list(
                 ProjectTree.objects.filter(owner=request.user)
                 .exclude(stage=ProjectTree.STAGE_WITHERED)
@@ -100,9 +100,7 @@ def site_sidebar(request):
             )
             user_active_tree = user_active_trees[0] if user_active_trees else None
             user_active_trees_count = len(user_active_trees)
-            user_can_plant_tree = (
-                user_max_active_trees is None or user_active_trees_count < user_max_active_trees
-            )
+            user_can_plant_tree = user_active_trees_count < user_max_active_trees
         if request.user.is_player:
             user_adopted_feedback_count = request.user.adopted_feedback_count()
 

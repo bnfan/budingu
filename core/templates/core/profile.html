@@ -148,7 +148,7 @@
                 </div>
                 <div class="help" style="margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                   <span>
-                    活树 {{ active_trees|length }}/{% if max_active_trees is None %}不限{% else %}{{ max_active_trees }}{% endif %} 棵{% if archived_trees %} · 枯木 {{ archived_trees|length }} 棵{% endif %}
+                    活树 {{ active_trees|length }}/{{ max_active_trees }} 棵{% if archived_trees %} · 枯木 {{ archived_trees|length }} 棵{% endif %}
                   </span>
                   {% if user == member and can_plant_more_trees %}
                     <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">+ 种下新树 &rarr;</a>

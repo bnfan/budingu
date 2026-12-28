@@ -2573,14 +2573,15 @@ class CoreModelAndFlowTests(TestCase):
         self.assertEqual(self.alice.active_trees_count(), 6)
         self.assertTrue(ProjectTree.objects.filter(owner=self.alice, name="AliceTree7").exists())
 
-        # 3. Staff has unlimited active trees (max_active_trees is None)
-        self.assertIsNone(self.staff.max_active_trees)
-        self.assertTrue(self.staff.can_plant_tree())
+        # 3. Staff follows the exact same tier quota (no special unlimited privilege)
+        self.assertEqual(self.staff.member_tier_label, "布丁小农")
+        self.assertEqual(self.staff.max_active_trees, 3)
         self.client.force_login(self.staff)
-        for idx in range(1, 5):
+        for idx in range(1, 4):
             plant_tree(f"StaffTree{idx}", species="palm")
-        self.assertEqual(self.staff.active_trees_count(), 4)
-        self.assertEqual(self.client.get(reverse("tree_plant")).status_code, 200)
+        self.assertEqual(self.staff.active_trees_count(), 3)
+        self.assertRedirects(plant_tree("StaffTree4"), reverse("forest"))
+        self.assertEqual(self.staff.active_trees_count(), 3)
 
         # 4. Real L3 布丁老农 (non-staff) gets max_active_trees == 12
         old_date = timezone.now() - timedelta(days=95)
