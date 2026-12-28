@@ -2193,12 +2193,31 @@ def _clean_guest_token(raw: str) -> str:
     return token
 
 
+LOWER_IS_BETTER_GAME_SLUGS = {"cat-territory"}
+
+
+def _game_rank_order(slug: str) -> tuple[str, ...]:
+    if slug in LOWER_IS_BETTER_GAME_SLUGS:
+        return ("score", "used_undo", "steps", "updated_at", "id")
+    return ("-score", "steps", "used_undo", "updated_at", "id")
+
+
+def _is_better_game_run(slug: str, score: int, steps: int, used_undo: bool, other: GameDailyScore) -> bool:
+    if slug in LOWER_IS_BETTER_GAME_SLUGS:
+        if score != other.score:
+            return score < other.score
+        if used_undo != other.used_undo:
+            return (not used_undo) and other.used_undo
+        return steps < other.steps
+    return GameDailyScore.is_better_run(score, steps, used_undo, other)
+
+
 def _normalize_game_moves(slug: str, raw_moves, expected_steps: int) -> str:
     """Validate and serialize move list into compact JSON [[r,c], ...] for next-day replay."""
-    if not isinstance(raw_moves, list) or len(raw_moves) != expected_steps:
+    if not isinstance(raw_moves, list):
         return ""
     if slug == "trap-pony":
-        if not (1 <= len(raw_moves) <= 12):
+        if len(raw_moves) != expected_steps or not (1 <= len(raw_moves) <= 12):
             return ""
         cleaned = []
         seen = set()
@@ -2212,6 +2231,27 @@ def _normalize_game_moves(slug: str, raw_moves, expected_steps: int) -> str:
             if not isinstance(r, int) or not isinstance(c, int) or isinstance(r, bool) or isinstance(c, bool):
                 return ""
             if not (0 <= r < 9 and 0 <= c < 9) or (r == 4 and c == 4):
+                return ""
+            if (r, c) in seen:
+                return ""
+            seen.add((r, c))
+            cleaned.append([r, c])
+        return json.dumps(cleaned, separators=(",", ":"))
+    if slug == "cat-territory":
+        if len(raw_moves) != 7:
+            return ""
+        cleaned = []
+        seen = set()
+        for item in raw_moves:
+            if isinstance(item, dict):
+                r, c = item.get("r"), item.get("c")
+            elif isinstance(item, (list, tuple)) and len(item) == 2:
+                r, c = item[0], item[1]
+            else:
+                return ""
+            if not isinstance(r, int) or not isinstance(c, int) or isinstance(r, bool) or isinstance(c, bool):
+                return ""
+            if not (0 <= r < 7 and 0 <= c < 7):
                 return ""
             if (r, c) in seen:
                 return ""
@@ -2254,7 +2294,7 @@ def _claim_guest_daily_score(slug: str, day_key: str, user: User, guest_token: s
             guest_row.guest_token = ""
             guest_row.save(update_fields=["user", "guest_token", "updated_at"])
         else:
-            if GameDailyScore.is_better_run(guest_row.score, guest_row.steps, guest_row.used_undo, user_row):
+            if _is_better_game_run(slug, guest_row.score, guest_row.steps, guest_row.used_undo, user_row):
                 user_row.score = guest_row.score
                 user_row.steps = guest_row.steps
                 user_row.used_undo = guest_row.used_undo
@@ -2283,7 +2323,7 @@ def _build_daily_stats_payload(
     all_rows = list(
         GameDailyScore.objects.filter(slug=slug, day_key=day_key)
         .select_related("user")
-        .order_by("-score", "steps", "used_undo", "updated_at", "id")
+        .order_by(*_game_rank_order(slug))
     )
     total_players = len(all_rows)
 
@@ -2303,7 +2343,7 @@ def _build_daily_stats_payload(
         others = [r for r in all_rows if r.pk != exclude_pk]
         if not others:
             return 100
-        beaten = sum(1 for r in others if GameDailyScore.is_better_run(sc, st, undo, r))
+        beaten = sum(1 for r in others if _is_better_game_run(slug, sc, st, undo, r))
         return int(round(beaten * 100 / len(others)))
 
     my_best = None
@@ -2408,6 +2448,9 @@ def game_daily_score_submit(request, slug: str):
     if slug == "trap-pony":
         if not (1 <= score <= 69 and 1 <= steps <= 12 and score + steps <= 81):
             return JsonResponse({"error": "成绩超出合理范围"}, status=400)
+    elif slug == "cat-territory":
+        if not (1 <= score <= 3600 and 0 <= steps <= 500):
+            return JsonResponse({"error": "成绩超出合理范围"}, status=400)
     else:
         if not (1 <= score <= 10000 and 0 <= steps <= 10000):
             return JsonResponse({"error": "成绩超出合理范围"}, status=400)
@@ -2438,7 +2481,7 @@ def game_daily_score_submit(request, slug: str):
                     used_undo=used_undo,
                     moves_json=moves_json,
                 )
-            elif GameDailyScore.is_better_run(score, steps, used_undo, existing):
+            elif _is_better_game_run(slug, score, steps, used_undo, existing):
                 existing.score = score
                 existing.steps = steps
                 existing.used_undo = used_undo
@@ -2467,7 +2510,7 @@ def game_daily_score_submit(request, slug: str):
                     used_undo=used_undo,
                     moves_json=moves_json,
                 )
-            elif GameDailyScore.is_better_run(score, steps, used_undo, existing):
+            elif _is_better_game_run(slug, score, steps, used_undo, existing):
                 existing.score = score
                 existing.steps = steps
                 existing.used_undo = used_undo
@@ -2504,7 +2547,7 @@ def game_yesterday_champion(request, slug: str):
     total_players = qs.count()
     champ = (
         qs.exclude(moves_json="")
-        .order_by("-score", "steps", "used_undo", "updated_at", "id")
+        .order_by(*_game_rank_order(slug))
         .first()
     )
     if champ is None:

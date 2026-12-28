@@ -1,0 +1,2613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>猫咪领地 · 布丁谷每日逻辑挑战</title>
+  <style>
+    :root {
+      --bg: #faf9f5;
+      --surface: #ffffff;
+      --border: #e5e2d9;
+      --border-soft: #efede6;
+      --ink: #262522;
+      --muted: #6f6c64;
+      --maple: #c44b25;
+      --maple-soft: rgba(196, 75, 37, 0.1);
+      --green: #2d8a4e;
+      --green-bg: #eef8f1;
+      --green-border: #bfe3cb;
+      --amber: #b4690e;
+      --shadow: rgba(38, 37, 34, 0.08);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #141517;
+      --surface: #1c1e22;
+      --border: #2e3239;
+      --border-soft: #252930;
+      --ink: #ebeae6;
+      --muted: #989ca6;
+      --maple: #e06b44;
+      --maple-soft: rgba(224, 107, 68, 0.16);
+      --green: #4ec478;
+      --green-bg: rgba(78, 196, 120, 0.12);
+      --green-border: rgba(78, 196, 120, 0.32);
+      --amber: #e2a246;
+      --shadow: rgba(0, 0, 0, 0.32);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 12px 14px 14px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      user-select: none;
+    }
+
+    .app {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    /* Top Daily Badge & Controls Bar */
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .daily-badge {
+      display: inline-flex;
+      align-items: center;
+      background: var(--maple);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+
+    .hud-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tool-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      border-color: var(--maple);
+      color: var(--maple);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 28px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .icon-btn.is-muted {
+      color: var(--muted);
+    }
+
+    .px-svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    /* Centered Stats Strip */
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 12px;
+      flex-wrap: wrap;
+      padding: 7px 11px;
+      margin-bottom: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      font-size: 12.5px;
+      text-align: center;
+    }
+
+    .stat-group {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-item {
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .stat-item strong {
+      color: var(--ink);
+      font-size: 13.5px;
+    }
+
+    .stat-cap {
+      font-size: 11px;
+      opacity: 0.72;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status-pill:empty {
+      display: none;
+    }
+
+    .status-pill.is-warn {
+      color: var(--maple);
+      font-weight: 600;
+    }
+
+    .status-pill.is-win {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    /* Board Container */
+    .board-wrap {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 2px 8px var(--shadow);
+    }
+
+    canvas#board {
+      display: block;
+      width: 100%;
+      max-width: 406px;
+      height: auto;
+      cursor: pointer;
+      touch-action: none;
+      image-rendering: pixelated;
+    }
+
+    .board-sub-bar {
+      width: 100%;
+      max-width: 406px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-soft);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .auto-x-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .auto-x-toggle input {
+      accent-color: var(--maple);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .legend-line {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    /* Modals */
+    .result-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 16, 18, 0.54);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      animation: fadeIn 0.16s ease;
+    }
+
+    .result-overlay.is-open {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .result-modal {
+      position: relative;
+      width: 100%;
+      max-width: 360px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 16px 16px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+      text-align: center;
+    }
+
+    .result-modal.is-win {
+      border-color: var(--green-border);
+    }
+
+    .result-close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .result-close:hover {
+      color: var(--ink);
+      border-color: var(--border);
+    }
+
+    .result-sprite-box {
+      width: 72px;
+      height: 72px;
+      margin: 2px auto 10px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+    }
+
+    #result-sprite-canvas {
+      width: 56px;
+      height: 56px;
+      image-rendering: pixelated;
+    }
+
+    .result-title {
+      font-size: 16.5px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      color: var(--ink);
+    }
+
+    .result-metrics {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    .metric-chip {
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    .result-desc {
+      margin: 0 0 12px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .result-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .result-actions-row {
+      display: flex;
+      gap: 7px;
+      justify-content: center;
+    }
+
+    .result-actions-row > button {
+      flex: 1;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      border: 0;
+      background: var(--maple);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+
+    .btn-green {
+      border: 0;
+      background: var(--green);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-green:hover { opacity: 0.92; }
+
+    .copy-toast {
+      display: block;
+      min-height: 16px;
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .reopen-result-btn {
+      margin-left: 6px;
+      padding: 1px 7px;
+      font-size: 11.5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+    }
+
+    .reopen-result-btn:hover {
+      border-color: var(--maple);
+      color: var(--maple);
+    }
+
+    /* Live Daily Leaderboard Trigger & Card */
+    .rank-trigger-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .rank-trigger-btn:hover {
+      border-color: var(--maple);
+      color: var(--maple);
+    }
+
+    .daily-rank-box {
+      margin: 0 0 12px;
+      padding: 10px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg);
+      text-align: left;
+    }
+
+    .daily-rank-headline {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      text-align: center;
+      margin-bottom: 8px;
+      line-height: 1.45;
+    }
+
+    .daily-rank-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .daily-rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+    }
+
+    .daily-rank-row.is-me {
+      border-color: var(--green-border);
+      background: var(--green-bg);
+    }
+
+    .daily-rank-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .daily-rank-num {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--muted);
+      width: 22px;
+      flex-shrink: 0;
+    }
+
+    .daily-rank-row:nth-child(1) .daily-rank-num { color: var(--amber); }
+
+    .daily-rank-name {
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-decoration: none;
+    }
+
+    a.daily-rank-name:hover {
+      color: var(--maple);
+      text-decoration: underline;
+    }
+
+    .daily-rank-name.is-guest {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .daily-rank-score {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--green);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .daily-rank-steps {
+      font-weight: 400;
+      font-size: 11px;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    .daily-rank-cta {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .daily-rank-cta a {
+      color: var(--maple);
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    .daily-rank-empty {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 0;
+    }
+
+    /* Yesterday Champion Replay Mode */
+    .replay-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 11px;
+      margin-bottom: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--green-border);
+      border-radius: 8px;
+      font-size: 12.5px;
+    }
+
+    .replay-bar.is-active {
+      display: flex;
+    }
+
+    .replay-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .replay-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .replay-controls {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .replay-controls.is-active {
+      display: flex;
+    }
+
+    .replay-btn-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .replay-step-badge {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 48px;
+      text-align: center;
+    }
+
+    .board-notice {
+      font-size: 12px;
+      color: var(--amber);
+      text-align: center;
+      margin: 0 0 8px;
+      line-height: 1.5;
+      display: none;
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 8px 6px 8px; }
+      .hud-top {
+        flex-wrap: nowrap;
+        gap: 5px;
+        margin-bottom: 8px;
+      }
+      .daily-badge {
+        padding: 5px 7px;
+        font-size: 11px;
+      }
+      .hud-actions {
+        gap: 3px;
+        flex-shrink: 0;
+      }
+      .hud-actions .tool-btn:not(.icon-btn) {
+        padding: 5px 6px;
+        font-size: 11px;
+      }
+      .hud-actions .icon-btn {
+        width: 28px;
+        height: 27px;
+        flex-shrink: 0;
+      }
+      .stats-bar {
+        padding: 6px 8px;
+        margin-bottom: 8px;
+        gap: 4px 8px;
+        font-size: 12px;
+      }
+      .stat-group {
+        gap: 8px;
+      }
+      .board-wrap {
+        padding: 8px 6px;
+        border-radius: 8px;
+      }
+      .legend-line {
+        margin-top: 8px;
+        font-size: 11.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="hud-top" id="hud-top">
+      <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-28</span></div>
+      <div class="hud-actions">
+        <button type="button" class="tool-btn" id="btn-undo" disabled title="撤销一步">↩ 撤销</button>
+        <button type="button" class="tool-btn" id="btn-hint" title="给出一步纯逻辑提示">提示</button>
+        <button type="button" class="tool-btn" id="btn-restart" title="清空重来">↻ 重来</button>
+        <button type="button" class="tool-btn icon-btn" id="btn-sound" title="音效：开（点击静音）" aria-label="开关音效" aria-pressed="true"></button>
+      </div>
+    </div>
+
+    <div class="stats-bar" id="stats-bar">
+      <div class="stat-group">
+        <span class="stat-item">⏱ <strong id="stat-time">00:00</strong></span>
+        <span class="stat-item">🐱 <strong id="stat-cats">0</strong><span class="stat-cap">/7</span></span>
+        <span class="stat-item" id="stat-best-wrap" style="display:none;">今日最佳 <strong id="stat-best">-</strong></span>
+        <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日全网极速榜">🏆 今日榜</button>
+        <button type="button" class="rank-trigger-btn" id="btn-replay-bar" style="display:none;" title="观看昨日冠军通关回放">🎬 昨日冠军</button>
+      </div>
+      <span class="status-pill" id="status-text"></span>
+    </div>
+
+    <div class="replay-bar" id="replay-bar">
+      <span class="replay-title" id="replay-title">🎬 昨日冠军回放</span>
+      <span class="replay-meta" id="replay-meta"></span>
+    </div>
+
+    <div class="board-wrap">
+      <canvas id="board" width="406" height="406" aria-label="7x7 猫咪领地逻辑棋盘"></canvas>
+      <div class="board-sub-bar" id="board-sub-bar">
+        <label class="auto-x-toggle" title="放猫时自动在同行、同列、同色块和周围 8 格标上浅色 ×">
+          <input type="checkbox" id="chk-auto-x" checked>
+          <span>放猫自动标 ×</span>
+        </label>
+        <span>点 1 下标 × · 点 2 下放猫 · 滑动连标 ×</span>
+      </div>
+    </div>
+
+    <div class="replay-controls" id="replay-controls">
+      <div class="replay-btn-row">
+        <button type="button" class="tool-btn" id="btn-replay-reset" title="回到开局">⏮</button>
+        <button type="button" class="tool-btn" id="btn-replay-prev" title="上一步">◀</button>
+        <button type="button" class="tool-btn" id="btn-replay-toggle" title="播放 / 暂停">⏸ 暂停</button>
+        <button type="button" class="tool-btn" id="btn-replay-next" title="下一步">▶</button>
+        <span class="replay-step-badge" id="replay-step-badge">0 / 7</span>
+        <button type="button" class="btn-primary" id="btn-replay-exit" style="padding:5px 11px;font-size:12px;">返回今日挑战</button>
+      </div>
+    </div>
+
+    <div class="legend-line" id="legend-line">
+      <div>每行、每列、每色块各放 1 只猫，任意两只猫不能相邻（含斜角）</div>
+      <div>每日 0 点更新谜题</div>
+    </div>
+  </div>
+
+  <!-- Victory Result Modal -->
+  <div class="result-overlay" id="result-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="result-modal is-win" id="result-card">
+      <button type="button" class="result-close" id="btn-close-result" aria-label="关闭弹窗查看棋盘">&times;</button>
+      <div class="result-sprite-box">
+        <canvas id="result-sprite-canvas" width="16" height="16"></canvas>
+      </div>
+      <div class="result-title" id="result-title"></div>
+      <div class="result-metrics" id="result-metrics"></div>
+      <div class="daily-rank-box" id="result-rank-box" style="display:none;"></div>
+      <p class="result-desc" id="result-desc"></p>
+      <div class="result-actions">
+        <button type="button" class="btn-green" id="btn-share-notes" style="display:none;">贴战绩到下方比解法</button>
+        <button type="button" class="btn-primary" id="btn-copy-card">复制分享战绩卡</button>
+        <div class="result-actions-row">
+          <button type="button" class="tool-btn" id="btn-retry-after">再来一局刷速</button>
+        </div>
+      </div>
+      <span class="copy-toast" id="copy-toast"></span>
+    </div>
+  </div>
+
+  <!-- Live Daily Leaderboard Modal -->
+  <div class="result-overlay" id="board-overlay" role="dialog" aria-modal="true" aria-labelledby="board-modal-title">
+    <div class="result-modal" id="board-modal-card">
+      <button type="button" class="result-close" id="btn-close-board" aria-label="关闭今日榜">&times;</button>
+      <div class="result-title" id="board-modal-title" style="margin-bottom:4px;">🏆 今日全网极速榜</div>
+      <p class="result-desc" id="board-modal-sub" style="margin-bottom:10px;">每日全网同题，通关用时越短排名越高</p>
+      <div class="daily-rank-box" id="board-rank-box" style="margin-bottom:10px;"></div>
+      <div class="board-notice" id="board-replay-notice"></div>
+      <div class="result-actions">
+        <div class="result-actions-row">
+          <button type="button" class="tool-btn" id="btn-board-replay" style="justify-content:center;">🎬 昨日冠军回放</button>
+          <button type="button" class="tool-btn" id="btn-board-ok" style="justify-content:center;">继续挑战</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // -----------------------------------------------------------------------
+    // 1. Theme Sync & Height Reporting with Budingu Host
+    // -----------------------------------------------------------------------
+    function applyTheme(theme) {
+      if (theme === 'dark' || theme === 'light') {
+        document.documentElement.dataset.theme = theme;
+        if (state) draw();
+      }
+    }
+
+    (function initTheme() {
+      var t = null;
+      try { t = window.parent && window.parent.document.documentElement.dataset.theme; } catch (e) {}
+      if (!t) {
+        try { t = localStorage.getItem('budingu-theme'); } catch (e) {}
+      }
+      applyTheme(t === 'dark' ? 'dark' : 'light');
+    })();
+
+    window.addEventListener('message', function (e) {
+      if (e.origin !== window.location.origin || !e.data) return;
+      if (e.data.type === 'budingu:theme') {
+        applyTheme(e.data.theme);
+      }
+    });
+
+    function notifyParentHeight() {
+      if (window.parent === window) return;
+      var app = document.getElementById('app');
+      if (!app) return;
+      var h = Math.ceil(app.getBoundingClientRect().height + 24);
+      try {
+        window.parent.postMessage({ type: 'budingu:resize', height: h }, window.location.origin);
+      } catch (e) {}
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. Retro 8-bit Web Audio Synthesizer
+    // -----------------------------------------------------------------------
+    var audioCtx = null;
+    var soundEnabled = true;
+    try {
+      soundEnabled = localStorage.getItem('budingu-cat-territory-sound') !== '0';
+    } catch (e) {}
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(function () {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, startOffset) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime + (startOffset || 0);
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(volume || 0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    function sfxCross() {
+      playTone(420, 0.04, 'triangle', 0.04, 0);
+    }
+
+    function sfxCat() {
+      playTone(587.3, 0.06, 'triangle', 0.055, 0);
+      playTone(880, 0.08, 'triangle', 0.05, 0.045);
+    }
+
+    function sfxConflict() {
+      playTone(220, 0.09, 'sawtooth', 0.04, 0);
+      playTone(185, 0.11, 'sawtooth', 0.035, 0.07);
+    }
+
+    function sfxHint() {
+      playTone(659.2, 0.06, 'sine', 0.05, 0);
+      playTone(987.7, 0.09, 'sine', 0.05, 0.05);
+    }
+
+    function sfxWin() {
+      var notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach(function (n, idx) {
+        playTone(n, idx === 3 ? 0.24 : 0.09, 'triangle', 0.065, idx * 0.085);
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. Crisp 16x16 Pixel Art Cat Sprites
+    // -----------------------------------------------------------------------
+    function makeSprite(grid, palette) {
+      var h = grid.length;
+      var w = grid[0].length;
+      var c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      var g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      for (var y = 0; y < h; y++) {
+        var row = grid[y];
+        for (var x = 0; x < w; x++) {
+          var ch = row[x];
+          if (ch !== '.' && palette[ch]) {
+            g.fillStyle = palette[ch];
+            g.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+      return c;
+    }
+
+    var CAT_PALETTE = {
+      'O': '#2a1d17', // crisp dark pixel outline
+      'B': '#f29f4b', // warm ginger tabby coat
+      'T': '#c46822', // tabby stripes
+      'C': '#fff4df', // cozy cream belly
+      'W': '#ffffff', // white paws & eye glint
+      'E': '#1f1916', // glossy dark eyes
+      'P': '#f48fa1', // pink inner ears & nose
+      'R': '#d9483b', // collar red
+      'G': '#f6c844', // tiny gold bell
+      'A': '#dc2626', // angry blush/brow
+    };
+
+    var SPRITE_CAT_IDLE = makeSprite([
+      '................',
+      '..OO........OO..',
+      '..OPO......OPO..',
+      '.OBBBOOOOOOBBBO.',
+      '.OBBBTBBBBTBBBO.',
+      '.OBBBBBBBBBBBBO.',
+      '.OBBWEBBBBWEBBO.',
+      '.OBBEEBPPBEEBBO.',
+      '..OBBBBBBBBBBO..',
+      '...ORRRGGRRRO...',
+      '..OBBBCCCCBBBO..',
+      '..OBBCCCCCCBBOO.',
+      '..OBBCCCCCCBOBO.',
+      '..OBBBCCCCBBOO..',
+      '...OWWOBBOWWO...',
+      '....OO.OO.OO....',
+    ], CAT_PALETTE);
+
+    var SPRITE_CAT_HAPPY = makeSprite([
+      '................',
+      '..OO........OO..',
+      '..OPO......OPO..',
+      '.OBBBOOOOOOBBBO.',
+      '.OBBBTBBBBTBBBO.',
+      '.OBBBBBBBBBBBBO.',
+      '.OBBEEBBBBEEBBO.',
+      '.OBPBBBPPBBBPBO.',
+      '..OBBBBBBBBBBO..',
+      '...ORRRGGRRRO...',
+      '..OBBBCCCCBBBO..',
+      '..OBBCCCCCCBBOO.',
+      '..OBBCCCCCCBOBO.',
+      '..OBBBCCCCBBOO..',
+      '...OWWOBBOWWO...',
+      '....OO.OO.OO....',
+    ], CAT_PALETTE);
+
+    var SPRITE_CAT_ANGRY = makeSprite([
+      '................',
+      '..OO........OO..',
+      '..OPO......OPO..',
+      '.OBBBOOOOOOBBBO.',
+      '.OBBBTBBBBTBBBO.',
+      '.OBBABBBBBBABBO.',
+      '.OBBEABBBBAEBBO.',
+      '.OBBEEBPPBEEBBO.',
+      '..OBBBBBBBBBBO..',
+      '...ORRRGGRRRO...',
+      '..OBBBCCCCBBBO..',
+      '..OBBCCCCCCBBOO.',
+      '..OBBCCCCCCBOBO.',
+      '..OBBBCCCCBBOO..',
+      '...OWWOBBOWWO...',
+      '....OO.OO.OO....',
+    ], CAT_PALETTE);
+
+    // 7 distinct cozy pastel palettes for Light & Dark themes
+    var REGION_COLORS_LIGHT = [
+      '#ffd9ce', // soft coral peach
+      '#fff0b8', // buttercream yellow
+      '#d2f0d8', // mint sage
+      '#cfe7ff', // sky blue
+      '#e5d8ff', // lavender
+      '#ffd8ec', // blush pink
+      '#e9e2d2', // warm oat sand
+    ];
+
+    var REGION_COLORS_DARK = [
+      '#59342d', // muted coral
+      '#524726', // muted ochre
+      '#284a36', // deep sage
+      '#28425e', // slate sky
+      '#423561', // deep lavender
+      '#59324a', // muted rose
+      '#474136', // warm stone
+    ];
+
+    // -----------------------------------------------------------------------
+    // 4. Deterministic Daily 7x7 Unique-Solution Queens Generator
+    // -----------------------------------------------------------------------
+    var N = 7;
+    var EPOCH_UTC_MS = Date.UTC(2026, 11, 28); // 2026-12-28 -> #001
+
+    function getShanghaiDateInfo() {
+      var now = new Date();
+      var utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      var shanghai = new Date(utcMs + 8 * 3600000);
+      var y = shanghai.getFullYear();
+      var m = shanghai.getMonth() + 1;
+      var d = shanghai.getDate();
+      var mm = String(m).padStart(2, '0');
+      var dd = String(d).padStart(2, '0');
+      var key = y + '-' + mm + '-' + dd;
+      var todayUtc = Date.UTC(y, m - 1, d);
+      var issue = Math.max(1, Math.floor((todayUtc - EPOCH_UTC_MS) / 86400000) + 1);
+      return { key: key, issue: issue, issueLabel: '#' + String(issue).padStart(3, '0') };
+    }
+
+    function hashString(str) {
+      var h = 2166136261 >>> 0;
+      for (var i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      return h >>> 0;
+    }
+
+    function mulberry32(seed) {
+      var a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function shuffleArray(arr, rng) {
+      for (var i = arr.length - 1; i > 0; i--) {
+        var j = Math.floor(rng() * (i + 1));
+        var tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+      }
+      return arr;
+    }
+
+    // Generate a random valid 7-cat placement (one per row/col, no 8-neighbor touching)
+    function pickRandomValidSolution(rng) {
+      var cols = new Array(N).fill(-1);
+      var used = 0;
+      function dfs(row) {
+        if (row === N) return true;
+        var order = [0, 1, 2, 3, 4, 5, 6];
+        shuffleArray(order, rng);
+        for (var i = 0; i < N; i++) {
+          var c = order[i];
+          if (used & (1 << c)) continue;
+          if (row > 0 && Math.abs(cols[row - 1] - c) <= 1) continue;
+          cols[row] = c;
+          used |= (1 << c);
+          if (dfs(row + 1)) return true;
+          used &= ~(1 << c);
+          cols[row] = -1;
+        }
+        return false;
+      }
+      dfs(0);
+      return cols;
+    }
+
+    // Find up to `limit` valid solutions with MRV region ordering
+    function findSolutions(regions, limit) {
+      var regionCells = [];
+      for (var i = 0; i < N; i++) regionCells.push([]);
+      for (var r = 0; r < N; r++) {
+        for (var c = 0; c < N; c++) {
+          regionCells[regions[r][c]].push([r, c]);
+        }
+      }
+      var order = [0, 1, 2, 3, 4, 5, 6];
+      order.sort(function (a, b) { return regionCells[a].length - regionCells[b].length; });
+
+      var usedRow = 0;
+      var usedCol = 0;
+      var placed = [];
+      var solutions = [];
+
+      function search(idx) {
+        if (solutions.length >= limit) return;
+        if (idx === N) {
+          var solCols = new Array(N).fill(-1);
+          for (var p = 0; p < placed.length; p++) solCols[placed[p][0]] = placed[p][1];
+          solutions.push(solCols);
+          return;
+        }
+        var cells = regionCells[order[idx]];
+        for (var i = 0; i < cells.length; i++) {
+          var r = cells[i][0];
+          var c = cells[i][1];
+          if ((usedRow & (1 << r)) || (usedCol & (1 << c))) continue;
+          var touches = false;
+          for (var j = 0; j < placed.length; j++) {
+            if (Math.abs(placed[j][0] - r) <= 1 && Math.abs(placed[j][1] - c) <= 1) {
+              touches = true;
+              break;
+            }
+          }
+          if (touches) continue;
+          usedRow |= (1 << r);
+          usedCol |= (1 << c);
+          placed.push([r, c]);
+          search(idx + 1);
+          placed.pop();
+          usedRow &= ~(1 << r);
+          usedCol &= ~(1 << c);
+          if (solutions.length >= limit) return;
+        }
+      }
+      search(0);
+      return solutions;
+    }
+
+    function countSolutions(regions, limit) {
+      return findSolutions(regions, limit).length;
+    }
+
+    var ORTHO_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+    function isRegionConnectedWithout(regions, regId, skipR, skipC) {
+      var cells = [];
+      for (var r = 0; r < N; r++) {
+        for (var c = 0; c < N; c++) {
+          if (regions[r][c] === regId && !(r === skipR && c === skipC)) {
+            cells.push([r, c]);
+          }
+        }
+      }
+      if (cells.length < 2) return false; // Keep every region at least 2 cells
+      var vis = {};
+      var q = [cells[0]];
+      vis[cells[0][0] + ',' + cells[0][1]] = true;
+      var head = 0;
+      while (head < q.length) {
+        var cur = q[head++];
+        for (var d = 0; d < 4; d++) {
+          var nr = cur[0] + ORTHO_DIRS[d][0];
+          var nc = cur[1] + ORTHO_DIRS[d][1];
+          var k = nr + ',' + nc;
+          if (nr >= 0 && nr < N && nc >= 0 && nc < N && !vis[k] && regions[nr][nc] === regId && !(nr === skipR && nc === skipC)) {
+            vis[k] = true;
+            q.push([nr, nc]);
+          }
+        }
+      }
+      return q.length === cells.length;
+    }
+
+    function generateDailyPuzzle(dayKey) {
+      var baseSeed = hashString('budingu-cat-territory-' + dayKey);
+      for (var attempt = 0; attempt < 80; attempt++) {
+        var rng = mulberry32(baseSeed + attempt * 104729);
+        var sol = pickRandomValidSolution(rng);
+
+        var regions = [];
+        for (var r = 0; r < N; r++) regions.push(new Array(N).fill(-1));
+        var sizes = new Array(N).fill(1);
+        var frontiers = [];
+        for (var k = 0; k < N; k++) {
+          regions[k][sol[k]] = k;
+          frontiers.push([]);
+        }
+
+        function addFrontier(reg, rr, cc) {
+          for (var d = 0; d < 4; d++) {
+            var nr = rr + ORTHO_DIRS[d][0];
+            var nc = cc + ORTHO_DIRS[d][1];
+            if (nr >= 0 && nr < N && nc >= 0 && nc < N && regions[nr][nc] === -1) {
+              frontiers[reg].push([nr, nc]);
+            }
+          }
+        }
+        for (var k2 = 0; k2 < N; k2++) addFrontier(k2, k2, sol[k2]);
+
+        // Varied target region sizes for fun organic shapes
+        var targets = [];
+        for (var t = 0; t < N; t++) targets.push(3 + Math.floor(rng() * 8));
+
+        var remaining = N * N - N;
+        var guard = 0;
+        while (remaining > 0 && guard < 1200) {
+          guard++;
+          var candidates = [];
+          for (var reg = 0; reg < N; reg++) {
+            var f = frontiers[reg];
+            var clean = [];
+            for (var fi = 0; fi < f.length; fi++) {
+              if (regions[f[fi][0]][f[fi][1]] === -1) clean.push(f[fi]);
+            }
+            frontiers[reg] = clean;
+            if (clean.length > 0) candidates.push(reg);
+          }
+          if (!candidates.length) break;
+
+          var weights = [];
+          var totalW = 0;
+          for (var ci = 0; ci < candidates.length; ci++) {
+            var rId = candidates[ci];
+            var w = sizes[rId] < targets[rId] ? (targets[rId] - sizes[rId] + 2) : 0.45;
+            if (sizes[rId] < 2) w *= 4;
+            weights.push(w);
+            totalW += w;
+          }
+          var pickVal = rng() * totalW;
+          var chosenReg = candidates[candidates.length - 1];
+          for (var wi = 0; wi < candidates.length; wi++) {
+            pickVal -= weights[wi];
+            if (pickVal <= 0) {
+              chosenReg = candidates[wi];
+              break;
+            }
+          }
+
+          var fList = frontiers[chosenReg];
+          var cell = fList[Math.floor(rng() * fList.length)];
+          regions[cell[0]][cell[1]] = chosenReg;
+          sizes[chosenReg]++;
+          remaining--;
+          addFrontier(chosenReg, cell[0], cell[1]);
+        }
+
+        if (remaining > 0) continue;
+
+        // Iterative border-flip refinement: kill alternate solutions while keeping regions connected
+        for (var refine = 0; refine < 30; refine++) {
+          var sols = findSolutions(regions, 2);
+          if (sols.length === 1) break;
+          if (sols.length === 0) break;
+
+          // Pick the alternate solution that differs from `sol`
+          var alt = sols[0];
+          var sameAsTarget = true;
+          for (var sr = 0; sr < N; sr++) {
+            if (alt[sr] !== sol[sr]) { sameAsTarget = false; break; }
+          }
+          if (sameAsTarget) alt = sols[1];
+
+          // Try reassigning one non-target cell from `alt` to an adjacent region
+          var diffRows = [];
+          for (var dr = 0; dr < N; dr++) {
+            if (alt[dr] !== sol[dr]) diffRows.push(dr);
+          }
+          shuffleArray(diffRows, rng);
+
+          var flipped = false;
+          for (var di = 0; di < diffRows.length && !flipped; di++) {
+            var fr = diffRows[di];
+            var fc = alt[fr];
+            var curReg = regions[fr][fc];
+            var neighborRegs = [];
+            for (var d2 = 0; d2 < 4; d2++) {
+              var nr2 = fr + ORTHO_DIRS[d2][0];
+              var nc2 = fc + ORTHO_DIRS[d2][1];
+              if (nr2 >= 0 && nr2 < N && nc2 >= 0 && nc2 < N) {
+                var nReg = regions[nr2][nc2];
+                if (nReg !== curReg && neighborRegs.indexOf(nReg) === -1) {
+                  neighborRegs.push(nReg);
+                }
+              }
+            }
+            shuffleArray(neighborRegs, rng);
+            if (!neighborRegs.length) continue;
+            if (!isRegionConnectedWithout(regions, curReg, fr, fc)) continue;
+            var targetReg = neighborRegs[0];
+            regions[fr][fc] = targetReg;
+            sizes[curReg]--;
+            sizes[targetReg]++;
+            flipped = true;
+          }
+          if (!flipped) break;
+        }
+
+        var minS = Math.min.apply(null, sizes);
+        var maxS = Math.max.apply(null, sizes);
+        if (minS < 2 || maxS > 16) continue;
+
+        if (countSolutions(regions, 2) === 1) {
+          var perm = shuffleArray([0, 1, 2, 3, 4, 5, 6], rng);
+          var remapped = [];
+          for (var rr2 = 0; rr2 < N; rr2++) {
+            var rowArr = [];
+            for (var cc2 = 0; cc2 < N; cc2++) {
+              rowArr.push(perm[regions[rr2][cc2]]);
+            }
+            remapped.push(rowArr);
+          }
+          return { regions: remapped, solution: sol };
+        }
+      }
+
+      // Guaranteed verified unique 7x7 fallback
+      var fbRegions = [
+        [0, 0, 1, 1, 2, 2, 2],
+        [0, 3, 1, 1, 2, 4, 2],
+        [3, 3, 3, 1, 4, 4, 4],
+        [3, 5, 5, 5, 4, 6, 4],
+        [5, 5, 6, 6, 6, 6, 4],
+        [5, 6, 6, 6, 6, 6, 4],
+        [5, 5, 6, 6, 6, 6, 6],
+      ];
+      return { regions: fbRegions, solution: [0, 3, 5, 1, 6, 2, 4] };
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. Game State, Conflict Detection & Local Persistence
+    // -----------------------------------------------------------------------
+    var STORAGE_KEY = 'budingu-cat-territory-v1';
+    var dailyInfo = getShanghaiDateInfo();
+
+    function loadProgress() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { daily: {} };
+    }
+
+    function saveProgress(data) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+
+    var progress = loadProgress();
+    var autoXEnabled = true;
+    try {
+      autoXEnabled = localStorage.getItem('budingu-cat-territory-autox') !== '0';
+    } catch (e) {}
+
+    var state = null;
+    var anim = {
+      pops: [], // [{r, c, start}]
+      hintCell: null, // {r, c, until}
+      particles: [],
+    };
+    var timerInterval = null;
+
+    function cloneMarks(m) {
+      return m.map(function (row) { return row.slice(); });
+    }
+
+    function formatTime(sec) {
+      var s = Math.max(0, Math.floor(sec));
+      var mm = Math.floor(s / 60);
+      var ss = s % 60;
+      return String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+    }
+
+    function computeConflicts(marks, regions) {
+      var cats = [];
+      for (var r = 0; r < N; r++) {
+        for (var c = 0; c < N; c++) {
+          if (marks[r][c] === 2) cats.push({ r: r, c: c, reg: regions[r][c] });
+        }
+      }
+      var conflictSet = {};
+      var reason = '';
+
+      for (var i = 0; i < cats.length; i++) {
+        for (var j = i + 1; j < cats.length; j++) {
+          var a = cats[i];
+          var b = cats[j];
+          var bad = false;
+          if (a.r === b.r) {
+            bad = true;
+            if (!reason) reason = '⚠️ 第 ' + (a.r + 1) + ' 行放了两只猫';
+          } else if (a.c === b.c) {
+            bad = true;
+            if (!reason) reason = '⚠️ 第 ' + (a.c + 1) + ' 列放了两只猫';
+          } else if (a.reg === b.reg) {
+            bad = true;
+            if (!reason) reason = '⚠️ 同一色块只能放 1 只猫';
+          } else if (Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1) {
+            bad = true;
+            if (!reason) reason = '⚠️ 两只猫相邻贴贴啦（斜角也不行）';
+          }
+          if (bad) {
+            conflictSet[a.r + ',' + a.c] = true;
+            conflictSet[b.r + ',' + b.c] = true;
+          }
+        }
+      }
+      return { cats: cats, conflictSet: conflictSet, hasConflict: Object.keys(conflictSet).length > 0, reason: reason };
+    }
+
+    function computeAutoXSet(marks, regions) {
+      var set = {};
+      if (!autoXEnabled) return set;
+      for (var r = 0; r < N; r++) {
+        for (var c = 0; c < N; c++) {
+          if (marks[r][c] !== 2) continue;
+          var reg = regions[r][c];
+          for (var rr = 0; rr < N; rr++) {
+            for (var cc = 0; cc < N; cc++) {
+              if (rr === r && cc === c) continue;
+              if (marks[rr][cc] !== 0) continue;
+              if (
+                rr === r ||
+                cc === c ||
+                regions[rr][cc] === reg ||
+                (Math.abs(rr - r) <= 1 && Math.abs(cc - c) <= 1)
+              ) {
+                set[rr + ',' + cc] = true;
+              }
+            }
+          }
+        }
+      }
+      return set;
+    }
+
+    function startTimer() {
+      stopTimer();
+      timerInterval = setInterval(function () {
+        if (!state || state.status !== 'playing' || (replay && replay.active)) return;
+        if (!state.startedAt) return;
+        state.elapsedSec = Math.max(1, Math.floor((Date.now() - state.startedAt) / 1000));
+        if (elTime) elTime.textContent = formatTime(state.elapsedSec);
+      }, 250);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function startNewGame() {
+      dailyInfo = getShanghaiDateInfo();
+      var puzzle = generateDailyPuzzle(dailyInfo.key);
+      var emptyMarks = [];
+      for (var r = 0; r < N; r++) emptyMarks.push(new Array(N).fill(0)); // 0=empty, 1=manual X, 2=cat
+      state = {
+        mode: 'daily',
+        dailyKey: dailyInfo.key,
+        dailyIssue: dailyInfo.issueLabel,
+        regions: puzzle.regions,
+        solution: puzzle.solution,
+        marks: emptyMarks,
+        history: [],
+        catOrder: [], // [[r,c], ...] order cats were placed
+        taps: 0,
+        hintsUsed: 0,
+        startedAt: null,
+        elapsedSec: 0,
+        status: 'playing', // 'playing' | 'won'
+        conflicts: { cats: [], conflictSet: {}, hasConflict: false, reason: '' },
+      };
+      anim.pops = [];
+      anim.hintCell = null;
+      anim.particles = [];
+      startTimer();
+      updateUI();
+      draw();
+      notifyParentHeight();
+    }
+
+    function restartCurrentBoard() {
+      if (!state) return;
+      var emptyMarks = [];
+      for (var r = 0; r < N; r++) emptyMarks.push(new Array(N).fill(0));
+      state.marks = emptyMarks;
+      state.history = [];
+      state.catOrder = [];
+      state.taps = 0;
+      state.hintsUsed = 0;
+      state.startedAt = null;
+      state.elapsedSec = 0;
+      state.status = 'playing';
+      state.conflicts = { cats: [], conflictSet: {}, hasConflict: false, reason: '' };
+      anim.pops = [];
+      anim.hintCell = null;
+      anim.particles = [];
+      startTimer();
+      updateUI();
+      draw();
+      notifyParentHeight();
+    }
+
+    function pushHistorySnapshot() {
+      state.history.push({
+        marks: cloneMarks(state.marks),
+        catOrder: state.catOrder.map(function (p) { return [p[0], p[1]]; }),
+      });
+      if (state.history.length > 120) state.history.shift();
+    }
+
+    function undoMove() {
+      if (!state || !state.history.length || state.status !== 'playing') return;
+      var snap = state.history.pop();
+      state.marks = snap.marks;
+      state.catOrder = snap.catOrder;
+      state.conflicts = computeConflicts(state.marks, state.regions);
+      updateUI();
+      draw();
+    }
+
+    function spawnSparkles(px, py) {
+      var colors = ['#f6c844', '#4ec478', '#f29f4b', '#f48fa1'];
+      for (var i = 0; i < 8; i++) {
+        var ang = (Math.PI * 2 * i) / 8 + Math.random() * 0.35;
+        anim.particles.push({
+          x: px,
+          y: py,
+          vx: Math.cos(ang) * (1.2 + Math.random() * 1.4),
+          vy: Math.sin(ang) * (1.2 + Math.random() * 1.4) - 0.4,
+          life: 1,
+          size: 3 + Math.floor(Math.random() * 2),
+          color: colors[i % colors.length],
+        });
+      }
+    }
+
+    function recordDailyWin() {
+      var key = state.dailyKey;
+      var prev = progress.daily[key];
+      var sec = Math.max(1, state.elapsedSec);
+      var usedHint = state.hintsUsed > 0;
+      if (
+        !prev ||
+        sec < prev.seconds ||
+        (sec === prev.seconds && !usedHint && prev.usedHint)
+      ) {
+        progress.daily[key] = {
+          seconds: sec,
+          taps: state.taps,
+          usedHint: usedHint,
+        };
+        saveProgress(progress);
+      }
+    }
+
+    function checkWinAfterChange() {
+      state.conflicts = computeConflicts(state.marks, state.regions);
+      if (state.conflicts.cats.length === N && !state.conflicts.hasConflict) {
+        state.status = 'won';
+        if (state.startedAt) {
+          state.elapsedSec = Math.max(1, Math.floor((Date.now() - state.startedAt) / 1000));
+        } else {
+          state.elapsedSec = 1;
+        }
+        stopTimer();
+        recordDailyWin();
+
+        // Build clean ordered list of the 7 placed cats for next-day replay
+        var finalCatSet = {};
+        state.conflicts.cats.forEach(function (ct) { finalCatSet[ct.r + ',' + ct.c] = true; });
+        var orderedCats = [];
+        var seen = {};
+        state.catOrder.forEach(function (p) {
+          var k = p[0] + ',' + p[1];
+          if (finalCatSet[k] && !seen[k]) {
+            seen[k] = true;
+            orderedCats.push([p[0], p[1]]);
+          }
+        });
+        state.conflicts.cats.forEach(function (ct) {
+          var k = ct.r + ',' + ct.c;
+          if (!seen[k]) {
+            seen[k] = true;
+            orderedCats.push([ct.r, ct.c]);
+          }
+        });
+        state.catOrder = orderedCats;
+
+        submitDailyScore(state.elapsedSec, state.taps, state.hintsUsed > 0, orderedCats);
+        sfxWin();
+        state.conflicts.cats.forEach(function (ct) {
+          var ctr = cellCenter(ct.r, ct.c);
+          spawnSparkles(ctr.x, ctr.y);
+        });
+        if (window.parent !== window) {
+          try {
+            window.parent.postMessage({ type: 'budingu:latest_card', text: buildShareCard() }, window.location.origin);
+          } catch (e) {}
+        }
+        scheduleResultModal();
+      }
+    }
+
+    function setCellValue(r, c, newVal, recordSnapshot) {
+      if (replay && replay.active) return;
+      if (!state || state.status !== 'playing') return;
+      if (state.marks[r][c] === newVal) return;
+
+      if (!state.startedAt) state.startedAt = Date.now();
+      if (recordSnapshot) pushHistorySnapshot();
+
+      state.marks[r][c] = newVal;
+      state.taps += 1;
+
+      if (newVal === 2) {
+        state.catOrder = state.catOrder.filter(function (p) { return !(p[0] === r && p[1] === c); });
+        state.catOrder.push([r, c]);
+        anim.pops.push({ r: r, c: c, start: performance.now() });
+      } else {
+        state.catOrder = state.catOrder.filter(function (p) { return !(p[0] === r && p[1] === c); });
+      }
+
+      checkWinAfterChange();
+      if (state.status !== 'won') {
+        if (newVal === 2) {
+          if (state.conflicts.hasConflict) sfxConflict();
+          else sfxCat();
+        } else if (newVal === 1) {
+          sfxCross();
+        }
+      }
+      updateUI();
+      draw();
+    }
+
+    function applyLogicHint() {
+      if (replay && replay.active) return;
+      if (!state || state.status !== 'playing') return;
+      if (!state.startedAt) state.startedAt = Date.now();
+
+      // 1. First check if player placed any wrong cat
+      for (var r = 0; r < N; r++) {
+        for (var c = 0; c < N; c++) {
+          if (state.marks[r][c] === 2 && state.solution[r] !== c) {
+            pushHistorySnapshot();
+            state.marks[r][c] = 1;
+            state.catOrder = state.catOrder.filter(function (p) { return !(p[0] === r && p[1] === c); });
+            state.hintsUsed += 1;
+            anim.hintCell = { r: r, c: c, until: performance.now() + 1800 };
+            state.conflicts = computeConflicts(state.marks, state.regions);
+            sfxHint();
+            updateUI();
+            if (elStatus) {
+              elStatus.className = 'status-pill is-warn';
+              elStatus.textContent = '💡 已帮你撤回第 ' + (r + 1) + ' 行一只放错位置的猫';
+            }
+            draw();
+            return;
+          }
+        }
+      }
+
+      // 2. Otherwise reveal one unplaced true cat (preferring smallest unplaced region)
+      var regionSize = new Array(N).fill(0);
+      for (var rr = 0; rr < N; rr++) {
+        for (var cc = 0; cc < N; cc++) regionSize[state.regions[rr][cc]]++;
+      }
+      var bestRow = -1;
+      var bestSize = 999;
+      for (var row = 0; row < N; row++) {
+        var col = state.solution[row];
+        if (state.marks[row][col] !== 2) {
+          var rs = regionSize[state.regions[row][col]];
+          if (rs < bestSize) {
+            bestSize = rs;
+            bestRow = row;
+          }
+        }
+      }
+      if (bestRow !== -1) {
+        var targetCol = state.solution[bestRow];
+        pushHistorySnapshot();
+        state.marks[bestRow][targetCol] = 2;
+        state.catOrder.push([bestRow, targetCol]);
+        state.hintsUsed += 1;
+        state.taps += 1;
+        anim.pops.push({ r: bestRow, c: targetCol, start: performance.now() });
+        anim.hintCell = { r: bestRow, c: targetCol, until: performance.now() + 1800 };
+        sfxHint();
+        checkWinAfterChange();
+        updateUI();
+        draw();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. Clean Plain-Text Share Card Generator
+    // -----------------------------------------------------------------------
+    function buildShareCard(includeUrl) {
+      var modeTitle = '🐱 猫咪领地 ' + state.dailyIssue + ' · ' + state.dailyKey;
+      var hintTag = state.hintsUsed > 0 ? ('含提示 ' + state.hintsUsed + ' 次') : '无提示';
+      var summary = '用时 ' + formatTime(state.elapsedSec) + ' 完成 7×7 推理（' + hintTag + '）';
+      var lines = [modeTitle, summary];
+      if (includeUrl !== false) {
+        lines.push('https://budingu.com/play/cat-territory/?fullscreen=1');
+      }
+      return lines.join('\n');
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. Canvas Layout, Drag-to-Mark-X & Crisp Pixel Render Loop
+    // -----------------------------------------------------------------------
+    var canvas = document.getElementById('board');
+    var ctx = canvas.getContext('2d');
+
+    var LOGICAL_SIZE = 406;
+    var PAD = 7;
+    var BOARD_PX = LOGICAL_SIZE - PAD * 2; // 392 -> 56px per cell!
+    var CELL_PX = BOARD_PX / N; // 56
+
+    function setupCanvasDPI() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(LOGICAL_SIZE * dpr);
+      canvas.height = Math.round(LOGICAL_SIZE * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+    }
+    setupCanvasDPI();
+
+    function cellCenter(r, c) {
+      return {
+        x: PAD + c * CELL_PX + CELL_PX / 2,
+        y: PAD + r * CELL_PX + CELL_PX / 2,
+      };
+    }
+
+    function cellFromPointer(ev) {
+      var rect = canvas.getBoundingClientRect();
+      var sx = (ev.clientX - rect.left) * (LOGICAL_SIZE / rect.width);
+      var sy = (ev.clientY - rect.top) * (LOGICAL_SIZE / rect.height);
+      var c = Math.floor((sx - PAD) / CELL_PX);
+      var r = Math.floor((sy - PAD) / CELL_PX);
+      if (r >= 0 && r < N && c >= 0 && c < N) return { r: r, c: c };
+      return null;
+    }
+
+    function drawPixelX(cx, cy, size, color, lineW) {
+      var half = Math.floor(size / 2);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineW || 2;
+      ctx.lineCap = 'square';
+      ctx.beginPath();
+      ctx.moveTo(cx - half, cy - half);
+      ctx.lineTo(cx + half, cy + half);
+      ctx.moveTo(cx + half, cy - half);
+      ctx.lineTo(cx - half, cy + half);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw(ts) {
+      if (!state) return;
+      var now = ts || performance.now();
+      var isDark = document.documentElement.dataset.theme === 'dark';
+      var palette = isDark ? REGION_COLORS_DARK : REGION_COLORS_LIGHT;
+      var thickBorder = isDark ? '#0f1012' : '#2c2925';
+      var thinBorder = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(38,37,34,0.15)';
+      var manualXColor = isDark ? 'rgba(235,234,230,0.72)' : 'rgba(38,37,34,0.58)';
+      var autoXColor = isDark ? 'rgba(235,234,230,0.28)' : 'rgba(38,37,34,0.22)';
+
+      ctx.clearRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
+      var autoXSet = (replay && replay.active) ? {} : computeAutoXSet(state.marks, state.regions);
+
+      // 1. Fill 7 colored regions
+      for (var r = 0; r < N; r++) {
+        for (var c = 0; c < N; c++) {
+          var x = PAD + c * CELL_PX;
+          var y = PAD + r * CELL_PX;
+          var regId = state.regions[r][c];
+          ctx.fillStyle = palette[regId % palette.length];
+          ctx.fillRect(x, y, CELL_PX, CELL_PX);
+
+          // Conflict red tint
+          if (state.conflicts && state.conflicts.conflictSet[r + ',' + c]) {
+            ctx.fillStyle = isDark ? 'rgba(239, 68, 68, 0.34)' : 'rgba(220, 38, 38, 0.22)';
+            ctx.fillRect(x, y, CELL_PX, CELL_PX);
+          }
+
+          // Hint flash highlight
+          if (anim.hintCell && anim.hintCell.r === r && anim.hintCell.c === c) {
+            if (now < anim.hintCell.until) {
+              var pulse = 0.22 + 0.16 * Math.sin(now / 90);
+              ctx.fillStyle = 'rgba(246, 200, 68, ' + pulse.toFixed(2) + ')';
+              ctx.fillRect(x, y, CELL_PX, CELL_PX);
+            } else {
+              anim.hintCell = null;
+            }
+          }
+        }
+      }
+
+      // 2. Thin inner grid lines
+      ctx.save();
+      ctx.strokeStyle = thinBorder;
+      ctx.lineWidth = 1;
+      for (var i = 1; i < N; i++) {
+        var gx = PAD + i * CELL_PX + 0.5;
+        var gy = PAD + i * CELL_PX + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(gx, PAD);
+        ctx.lineTo(gx, PAD + BOARD_PX);
+        ctx.moveTo(PAD, gy);
+        ctx.lineTo(PAD + BOARD_PX, gy);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3. Thick crisp region borders + outer frame
+      ctx.save();
+      ctx.strokeStyle = thickBorder;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'square';
+      ctx.strokeRect(PAD, PAD, BOARD_PX, BOARD_PX);
+      ctx.beginPath();
+      for (var r2 = 0; r2 < N; r2++) {
+        for (var c2 = 0; c2 < N; c2++) {
+          var reg = state.regions[r2][c2];
+          var cx0 = PAD + c2 * CELL_PX;
+          var cy0 = PAD + r2 * CELL_PX;
+          if (c2 + 1 < N && state.regions[r2][c2 + 1] !== reg) {
+            ctx.moveTo(cx0 + CELL_PX, cy0);
+            ctx.lineTo(cx0 + CELL_PX, cy0 + CELL_PX);
+          }
+          if (r2 + 1 < N && state.regions[r2 + 1][c2] !== reg) {
+            ctx.moveTo(cx0, cy0 + CELL_PX);
+            ctx.lineTo(cx0 + CELL_PX, cy0 + CELL_PX);
+          }
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. Draw marks (manual X, auto X, or pixel cat!)
+      var activePops = [];
+      for (var pi = 0; pi < anim.pops.length; pi++) {
+        if (now - anim.pops[pi].start < 180) activePops.push(anim.pops[pi]);
+      }
+      anim.pops = activePops;
+
+      for (var r3 = 0; r3 < N; r3++) {
+        for (var c3 = 0; c3 < N; c3++) {
+          var val = state.marks[r3][c3];
+          var center = cellCenter(r3, c3);
+          var key = r3 + ',' + c3;
+
+          if (val === 1) {
+            drawPixelX(center.x, center.y, 14, manualXColor, 2.2);
+          } else if (val === 0 && autoXSet[key]) {
+            drawPixelX(center.x, center.y, 10, autoXColor, 1.6);
+          } else if (val === 2) {
+            var scale = 1;
+            for (var k = 0; k < anim.pops.length; k++) {
+              if (anim.pops[k].r === r3 && anim.pops[k].c === c3) {
+                var t = (now - anim.pops[k].start) / 180;
+                scale = t < 0.5 ? (0.65 + 0.5 * (t / 0.5)) : (1.15 - 0.15 * ((t - 0.5) / 0.5));
+              }
+            }
+            var isBad = state.conflicts && state.conflicts.conflictSet[key];
+            var sprite = isBad
+              ? SPRITE_CAT_ANGRY
+              : (state.status === 'won' ? SPRITE_CAT_HAPPY : SPRITE_CAT_IDLE);
+            var bob = state.status === 'won' ? Math.sin(now / 180 + r3) * 2.2 : 0;
+            var drawSize = Math.round(42 * scale);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(
+              sprite,
+              Math.round(center.x - drawSize / 2),
+              Math.round(center.y - drawSize / 2 + bob),
+              drawSize,
+              drawSize
+            );
+            ctx.restore();
+
+            if (replay && replay.active && state.moveOrderMap) {
+              var ord = state.moveOrderMap[key];
+              if (ord) {
+                ctx.save();
+                ctx.font = 'bold 11px ui-monospace, Menlo, Consolas, monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = 'rgba(0,0,0,0.72)';
+                ctx.beginPath();
+                ctx.arc(center.x + 16, center.y - 16, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(String(ord), center.x + 16, center.y - 15.5);
+                ctx.restore();
+              }
+            }
+          }
+        }
+      }
+
+      // 5. Victory Sparkles
+      for (var si = anim.particles.length - 1; si >= 0; si--) {
+        var part = anim.particles[si];
+        part.x += part.vx;
+        part.y += part.vy;
+        part.vy += 0.06;
+        part.life -= 0.035;
+        if (part.life <= 0) {
+          anim.particles.splice(si, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, part.life);
+        ctx.fillStyle = part.color;
+        ctx.fillRect(Math.round(part.x), Math.round(part.y), part.size, part.size);
+        ctx.restore();
+      }
+    }
+
+    function loop(ts) {
+      draw(ts);
+      requestAnimationFrame(loop);
+    }
+
+    // Pointer interaction: single tap cycles (0 -> 1 -> 2 -> 0), dragging paints X cleanly!
+    var drag = {
+      active: false,
+      moved: false,
+      startCell: null,
+      paintVal: 1,
+      snapshotTaken: false,
+      visited: {},
+    };
+
+    canvas.addEventListener('pointerdown', function (ev) {
+      if (replay && replay.active) return;
+      if (!state || state.status !== 'playing') return;
+      var cell = cellFromPointer(ev);
+      if (!cell) return;
+      canvas.setPointerCapture && canvas.setPointerCapture(ev.pointerId);
+      drag.active = true;
+      drag.moved = false;
+      drag.startCell = cell;
+      drag.snapshotTaken = false;
+      drag.visited = {};
+      drag.visited[cell.r + ',' + cell.c] = true;
+      var cur = state.marks[cell.r][cell.c];
+      drag.paintVal = (cur === 1) ? 0 : 1; // Dragging from empty paints X; dragging from X erases X
+    });
+
+    canvas.addEventListener('pointermove', function (ev) {
+      if (!drag.active) return;
+      var cell = cellFromPointer(ev);
+      if (!cell) return;
+      var k = cell.r + ',' + cell.c;
+      if (!drag.moved) {
+        if (cell.r === drag.startCell.r && cell.c === drag.startCell.c) return;
+        drag.moved = true;
+        // Apply paintVal to start cell too if it isn't a cat
+        var sc = drag.startCell;
+        if (state.marks[sc.r][sc.c] !== 2) {
+          pushHistorySnapshot();
+          drag.snapshotTaken = true;
+          setCellValue(sc.r, sc.c, drag.paintVal, false);
+        }
+      }
+      if (!drag.visited[k]) {
+        drag.visited[k] = true;
+        if (state.marks[cell.r][cell.c] !== 2) {
+          if (!drag.snapshotTaken) {
+            pushHistorySnapshot();
+            drag.snapshotTaken = true;
+          }
+          setCellValue(cell.r, cell.c, drag.paintVal, false);
+        }
+      }
+    });
+
+    function finishPointer() {
+      if (!drag.active) return;
+      var wasMoved = drag.moved;
+      var sc = drag.startCell;
+      drag.active = false;
+      drag.moved = false;
+      drag.startCell = null;
+      if (!wasMoved && sc && state && state.status === 'playing') {
+        var cur = state.marks[sc.r][sc.c];
+        var next = (cur + 1) % 3; // 0 (empty) -> 1 (X) -> 2 (cat) -> 0 (empty)
+        setCellValue(sc.r, sc.c, next, true);
+      }
+    }
+
+    canvas.addEventListener('pointerup', finishPointer);
+    canvas.addEventListener('pointercancel', finishPointer);
+
+    // -----------------------------------------------------------------------
+    // 8. UI Sync, Live Leaderboard & Yesterday Champion Replay
+    // -----------------------------------------------------------------------
+    var elDailyBadge = document.getElementById('daily-badge');
+    var elDailyDate = document.getElementById('daily-date');
+    var elDailyIssue = document.getElementById('daily-issue');
+    var elUndoBtn = document.getElementById('btn-undo');
+    var elHintBtn = document.getElementById('btn-hint');
+    var elRestartBtn = document.getElementById('btn-restart');
+    var elSoundBtn = document.getElementById('btn-sound');
+    var elTime = document.getElementById('stat-time');
+    var elCats = document.getElementById('stat-cats');
+    var elBestWrap = document.getElementById('stat-best-wrap');
+    var elBest = document.getElementById('stat-best');
+    var elStatus = document.getElementById('status-text');
+    var elAutoX = document.getElementById('chk-auto-x');
+    var elBoardSubBar = document.getElementById('board-sub-bar');
+    var elOverlay = document.getElementById('result-overlay');
+    var elResultSprite = document.getElementById('result-sprite-canvas');
+    var elBtnCloseResult = document.getElementById('btn-close-result');
+    var elResultTitle = document.getElementById('result-title');
+    var elResultMetrics = document.getElementById('result-metrics');
+    var elResultRankBox = document.getElementById('result-rank-box');
+    var elResultDesc = document.getElementById('result-desc');
+    var elBtnShareNotes = document.getElementById('btn-share-notes');
+    var elBtnCopyCard = document.getElementById('btn-copy-card');
+    var elBtnRetryAfter = document.getElementById('btn-retry-after');
+    var elCopyToast = document.getElementById('copy-toast');
+    var elBtnOpenBoard = document.getElementById('btn-open-board');
+    var elBoardOverlay = document.getElementById('board-overlay');
+    var elBtnCloseBoard = document.getElementById('btn-close-board');
+    var elBtnBoardOk = document.getElementById('btn-board-ok');
+    var elBoardRankBox = document.getElementById('board-rank-box');
+    var elBoardSub = document.getElementById('board-modal-sub');
+    var elBoardReplayBtn = document.getElementById('btn-board-replay');
+    var elBoardReplayNotice = document.getElementById('board-replay-notice');
+    var elHudTop = document.getElementById('hud-top');
+    var elStatsBar = document.getElementById('stats-bar');
+    var elLegendLine = document.getElementById('legend-line');
+    var elBtnReplayBar = document.getElementById('btn-replay-bar');
+    var elReplayBar = document.getElementById('replay-bar');
+    var elReplayTitle = document.getElementById('replay-title');
+    var elReplayMeta = document.getElementById('replay-meta');
+    var elReplayControls = document.getElementById('replay-controls');
+    var elBtnReplayReset = document.getElementById('btn-replay-reset');
+    var elBtnReplayPrev = document.getElementById('btn-replay-prev');
+    var elBtnReplayToggle = document.getElementById('btn-replay-toggle');
+    var elBtnReplayNext = document.getElementById('btn-replay-next');
+    var elReplayStepBadge = document.getElementById('replay-step-badge');
+    var elBtnReplayExit = document.getElementById('btn-replay-exit');
+    var resultModalTimer = null;
+
+    if (elAutoX) {
+      elAutoX.checked = autoXEnabled;
+      elAutoX.addEventListener('change', function () {
+        autoXEnabled = Boolean(elAutoX.checked);
+        try { localStorage.setItem('budingu-cat-territory-autox', autoXEnabled ? '1' : '0'); } catch (e) {}
+        draw();
+      });
+    }
+
+    var GUEST_TOKEN_KEY = 'budingu-cat-territory-guest-v1';
+    var API_STATS_URL = '/api/games/cat-territory/daily-stats/';
+    var API_SUBMIT_URL = '/api/games/cat-territory/daily-score/';
+    var API_YESTERDAY_URL = '/api/games/cat-territory/yesterday-champion/';
+    var liveStats = null;
+    var replay = {
+      active: false,
+      savedTodayState: null,
+      data: null,
+      frames: [],
+      step: 0,
+      playing: false,
+      timer: null,
+    };
+
+    function getOrCreateGuestToken() {
+      try {
+        var existing = localStorage.getItem(GUEST_TOKEN_KEY);
+        if (existing && /^[A-Za-z0-9_-]{8,40}$/.test(existing)) return existing;
+        var arr = new Uint8Array(12);
+        if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(arr);
+        else for (var i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+        var hex = Array.prototype.map.call(arr, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        var token = 'ct_' + hex;
+        localStorage.setItem(GUEST_TOKEN_KEY, token);
+        return token;
+      } catch (e) {
+        return 'ct_fallback0001';
+      }
+    }
+
+    function getCookie(name) {
+      var cookies = (document.cookie || '').split(';');
+      for (var i = 0; i < cookies.length; i++) {
+        var c = cookies[i].trim();
+        if (c.indexOf(name + '=') === 0) return decodeURIComponent(c.slice(name.length + 1));
+      }
+      return '';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function buildRankBoxHtml(stats, isVictoryContext) {
+      if (!stats) {
+        return '<div class="daily-rank-empty">正在加载今日全网极速榜…</div>';
+      }
+      var headline = '';
+      if (stats.total_players === 0) {
+        headline = '今日还没有人通关，来拿下全网首位最快纪录吧！';
+      } else if (isVictoryContext) {
+        var pct = typeof stats.run_percentile === 'number'
+          ? stats.run_percentile
+          : (stats.my_best ? stats.my_best.percentile : null);
+        if (stats.total_players === 1) {
+          headline = '🎉 你是今日全网首位通关玩家！';
+        } else if (stats.my_best && stats.my_best.rank === 1 && state && state.elapsedSec <= stats.top_score) {
+          headline = '👑 暂列今日全网第 1！共 ' + stats.total_players + ' 人通关';
+        } else if (pct !== null) {
+          headline = '今日 ' + stats.total_players + ' 人通关 · 最快 ' + formatTime(stats.top_score) + ' · 超过 ' + pct + '% 玩家';
+        } else {
+          headline = '今日全网已有 ' + stats.total_players + ' 人通关 · 最快 ' + formatTime(stats.top_score);
+        }
+      } else {
+        if (stats.my_best) {
+          headline = '今日 ' + stats.total_players + ' 人通关 · 你的最佳 ' + formatTime(stats.my_best.score) + '（第 ' + stats.my_best.rank + ' 名）';
+        } else {
+          headline = '今日全网已有 ' + stats.total_players + ' 人通关 · 当前最快 ' + formatTime(stats.top_score);
+        }
+      }
+
+      var html = '<div class="daily-rank-headline">' + headline + '</div>';
+      if (stats.leaderboard && stats.leaderboard.length) {
+        html += '<ul class="daily-rank-list">';
+        for (var i = 0; i < stats.leaderboard.length; i++) {
+          var row = stats.leaderboard[i];
+          var cls = 'daily-rank-row' + (row.is_me ? ' is-me' : '');
+          var nameLabel = escapeHtml(row.name) + (row.is_me ? '（你）' : '');
+          var nameHtml = (!row.is_guest && row.profile_url)
+            ? '<a class="daily-rank-name" href="' + escapeHtml(row.profile_url) + '" target="_top">' + nameLabel + '</a>'
+            : '<span class="daily-rank-name' + (row.is_guest ? ' is-guest' : '') + '">' + nameLabel + '</span>';
+          var hintMark = row.used_undo ? '含提示' : '无提示';
+          html +=
+            '<li class="' + cls + '">' +
+              '<span class="daily-rank-left">' +
+                '<span class="daily-rank-num">#' + row.rank + '</span>' +
+                nameHtml +
+              '</span>' +
+              '<span class="daily-rank-score">' + formatTime(row.score) + '<span class="daily-rank-steps">' + hintMark + '</span></span>' +
+            '</li>';
+        }
+        html += '</ul>';
+      }
+
+      if (!stats.is_authenticated) {
+        var ctaPrefix = stats.my_best
+          ? '想把你的 <strong>' + formatTime(stats.my_best.score) + '</strong> 成绩挂上名字？'
+          : '想把你的极速通关纪录挂上全网今日榜？';
+        html +=
+          '<div class="daily-rank-cta">' +
+            ctaPrefix + '<br>' +
+            '<a href="' + escapeHtml(stats.register_url || '/register/?role=player') + '" target="_top">10 秒注册试玩官（自动认领成绩）&rarr;</a>' +
+            ' · <a href="' + escapeHtml(stats.login_url || '/login/') + '" target="_top">登录</a>' +
+          '</div>';
+      }
+      return html;
+    }
+
+    function renderLiveStatsUI() {
+      if (elBtnOpenBoard) {
+        if (liveStats && liveStats.top_score > 0) {
+          elBtnOpenBoard.textContent = '🏆 最快 ' + formatTime(liveStats.top_score);
+        } else {
+          elBtnOpenBoard.textContent = '🏆 今日榜';
+        }
+      }
+      if (elBtnReplayBar) {
+        elBtnReplayBar.style.display = (liveStats && liveStats.yesterday_replay_available) ? 'inline-flex' : 'none';
+      }
+      if (elBoardSub && state && !replay.active) {
+        elBoardSub.textContent = '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + '（用时越短排名越高）';
+      }
+      if (elBoardRankBox) {
+        elBoardRankBox.innerHTML = buildRankBoxHtml(liveStats, false);
+      }
+      if (elResultRankBox && state && state.status === 'won' && !replay.active) {
+        elResultRankBox.style.display = 'block';
+        elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
+      }
+    }
+
+    function fetchDailyStats() {
+      if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+      var dayKey = (state && !replay.active && state.dailyKey) || dailyInfo.key;
+      var url = API_STATS_URL + '?day=' + encodeURIComponent(dayKey) + '&guest_token=' + encodeURIComponent(getOrCreateGuestToken());
+      fetch(url, { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          liveStats = data;
+          renderLiveStatsUI();
+        })
+        .catch(function () {});
+    }
+
+    function submitDailyScore(seconds, taps, usedHint, movesList) {
+      if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+      var payload = {
+        day_key: state.dailyKey,
+        score: seconds,
+        steps: taps,
+        used_undo: Boolean(usedHint),
+        moves: movesList || [],
+        guest_token: getOrCreateGuestToken(),
+      };
+      fetch(API_SUBMIT_URL, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken'),
+        },
+        body: JSON.stringify(payload),
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          liveStats = data;
+          renderLiveStatsUI();
+        })
+        .catch(function () {});
+    }
+
+    // Yesterday Champion Replay Logic
+    function stopReplayTimer() {
+      if (replay.timer) {
+        clearInterval(replay.timer);
+        replay.timer = null;
+      }
+      replay.playing = false;
+      if (elBtnReplayToggle) elBtnReplayToggle.textContent = '▶ 播放';
+    }
+
+    function buildReplayFrames(dayKey, moves) {
+      var puzzle = generateDailyPuzzle(dayKey);
+      var marks = [];
+      for (var r = 0; r < N; r++) marks.push(new Array(N).fill(0));
+      var moveOrderMap = {};
+      var frames = [{
+        regions: puzzle.regions,
+        marks: cloneMarks(marks),
+        status: 'playing',
+        moveOrderMap: {},
+        lastMove: null,
+      }];
+      for (var i = 0; i < moves.length; i++) {
+        var mv = moves[i];
+        var mr = Array.isArray(mv) ? mv[0] : mv.r;
+        var mc = Array.isArray(mv) ? mv[1] : mv.c;
+        if (mr < 0 || mr >= N || mc < 0 || mc >= N) break;
+        marks[mr][mc] = 2;
+        moveOrderMap[mr + ',' + mc] = i + 1;
+        frames.push({
+          regions: puzzle.regions,
+          marks: cloneMarks(marks),
+          status: (i === moves.length - 1) ? 'won' : 'playing',
+          moveOrderMap: Object.assign({}, moveOrderMap),
+          lastMove: { r: mr, c: mc },
+        });
+      }
+      return frames;
+    }
+
+    function applyReplayFrame(stepIdx, animateForward) {
+      if (!replay.active || !replay.frames.length) return;
+      var clamped = Math.max(0, Math.min(replay.frames.length - 1, stepIdx));
+      replay.step = clamped;
+      var f = replay.frames[clamped];
+      state = {
+        mode: 'replay',
+        dailyKey: replay.data.day_key,
+        dailyIssue: '',
+        regions: f.regions,
+        marks: cloneMarks(f.marks),
+        status: f.status,
+        conflicts: { cats: [], conflictSet: {}, hasConflict: false, reason: '' },
+        moveOrderMap: f.moveOrderMap,
+      };
+      if (animateForward && clamped > 0 && f.lastMove) {
+        anim.pops.push({ r: f.lastMove.r, c: f.lastMove.c, start: performance.now() });
+        if (f.status === 'won') sfxWin();
+        else sfxCat();
+      }
+      var totalSteps = replay.frames.length - 1;
+      if (elReplayStepBadge) elReplayStepBadge.textContent = clamped + ' / ' + totalSteps;
+      if (elBtnReplayPrev) elBtnReplayPrev.disabled = clamped <= 0;
+      if (elBtnReplayNext) elBtnReplayNext.disabled = clamped >= totalSteps;
+      draw();
+    }
+
+    function startReplayAutoPlay() {
+      stopReplayTimer();
+      if (!replay.active) return;
+      if (replay.step >= replay.frames.length - 1) applyReplayFrame(0, false);
+      replay.playing = true;
+      if (elBtnReplayToggle) elBtnReplayToggle.textContent = '⏸ 暂停';
+      replay.timer = setInterval(function () {
+        if (!replay.active) { stopReplayTimer(); return; }
+        if (replay.step < replay.frames.length - 1) {
+          applyReplayFrame(replay.step + 1, true);
+          if (replay.step >= replay.frames.length - 1) stopReplayTimer();
+        } else {
+          stopReplayTimer();
+        }
+      }, 650);
+    }
+
+    function enterReplayMode(data) {
+      if (!data || !data.has_replay || !data.champion || !data.champion.moves || !data.champion.moves.length) return;
+      closeBoardModal();
+      closeResultModal();
+      if (!replay.active) replay.savedTodayState = state;
+      replay.active = true;
+      replay.data = data;
+      replay.frames = buildReplayFrames(data.day_key, data.champion.moves);
+      replay.step = 0;
+
+      if (elHudTop) elHudTop.style.display = 'none';
+      if (elStatsBar) elStatsBar.style.display = 'none';
+      if (elBoardSubBar) elBoardSubBar.style.display = 'none';
+      if (elLegendLine) elLegendLine.style.display = 'none';
+      if (elReplayBar) elReplayBar.classList.add('is-active');
+      if (elReplayControls) elReplayControls.classList.add('is-active');
+      if (elReplayTitle) elReplayTitle.textContent = '🎬 昨日冠军 · ' + data.day_key;
+      if (elReplayMeta) {
+        elReplayMeta.textContent = '👑 ' + data.champion.name + ' · ' + formatTime(data.champion.score);
+      }
+      applyReplayFrame(0, false);
+      notifyParentHeight();
+      startReplayAutoPlay();
+    }
+
+    function exitReplayMode() {
+      if (!replay.active) return;
+      stopReplayTimer();
+      replay.active = false;
+      if (replay.savedTodayState) {
+        state = replay.savedTodayState;
+        replay.savedTodayState = null;
+      }
+      if (elHudTop) elHudTop.style.display = '';
+      if (elStatsBar) elStatsBar.style.display = '';
+      if (elBoardSubBar) elBoardSubBar.style.display = '';
+      if (elLegendLine) elLegendLine.style.display = '';
+      if (elReplayBar) elReplayBar.classList.remove('is-active');
+      if (elReplayControls) elReplayControls.classList.remove('is-active');
+      updateUI();
+      draw();
+      notifyParentHeight();
+    }
+
+    function requestYesterdayReplay(fromBoardModal) {
+      if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+      if (elBoardReplayNotice) {
+        elBoardReplayNotice.style.display = 'none';
+        elBoardReplayNotice.textContent = '';
+      }
+      fetch(API_YESTERDAY_URL, { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (data && data.has_replay) {
+            enterReplayMode(data);
+          } else {
+            var msg = '昨日（' + ((data && data.day_key) || '前一天') + '）暂无带回放的冠军纪录——今天拿下最快第 1 名，明天 0 点全网就能围观你的落猫回放！';
+            if (fromBoardModal && elBoardReplayNotice) {
+              elBoardReplayNotice.textContent = msg;
+              elBoardReplayNotice.style.display = 'block';
+            } else {
+              openBoardModal();
+              if (elBoardReplayNotice) {
+                elBoardReplayNotice.textContent = msg;
+                elBoardReplayNotice.style.display = 'block';
+              }
+            }
+          }
+        })
+        .catch(function () {});
+    }
+
+    function openBoardModal() {
+      if (!elBoardOverlay) return;
+      if (elBoardReplayNotice) {
+        elBoardReplayNotice.style.display = 'none';
+        elBoardReplayNotice.textContent = '';
+      }
+      renderLiveStatsUI();
+      elBoardOverlay.classList.add('is-open');
+      fetchDailyStats();
+    }
+
+    function closeBoardModal() {
+      if (elBoardOverlay) elBoardOverlay.classList.remove('is-open');
+    }
+
+    function openResultModal() {
+      if (!state || state.status !== 'won') return;
+      elOverlay.classList.add('is-open');
+    }
+
+    function closeResultModal() {
+      clearTimeout(resultModalTimer);
+      elOverlay.classList.remove('is-open');
+    }
+
+    function scheduleResultModal() {
+      clearTimeout(resultModalTimer);
+      resultModalTimer = setTimeout(openResultModal, 280);
+    }
+
+    function renderResultSprite() {
+      if (!elResultSprite) return;
+      var sctx = elResultSprite.getContext('2d');
+      sctx.clearRect(0, 0, 16, 16);
+      sctx.imageSmoothingEnabled = false;
+      sctx.drawImage(SPRITE_CAT_HAPPY, 0, 0, 16, 16);
+    }
+
+    var ICON_SOUND_ON =
+      '<svg class="px-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
+        '<rect x="2" y="6" width="3" height="4" fill="currentColor"/>' +
+        '<rect x="5" y="5" width="1" height="6" fill="currentColor"/>' +
+        '<rect x="6" y="4" width="1" height="8" fill="currentColor"/>' +
+        '<rect x="7" y="3" width="2" height="10" fill="currentColor"/>' +
+        '<rect x="11" y="6" width="1" height="4" fill="var(--maple)"/>' +
+        '<rect x="10" y="5" width="1" height="1" fill="var(--maple)"/>' +
+        '<rect x="10" y="10" width="1" height="1" fill="var(--maple)"/>' +
+        '<rect x="13" y="4" width="1" height="8" fill="var(--maple)"/>' +
+        '<rect x="12" y="3" width="1" height="1" fill="var(--maple)"/>' +
+        '<rect x="12" y="12" width="1" height="1" fill="var(--maple)"/>' +
+      '</svg>';
+
+    var ICON_SOUND_OFF =
+      '<svg class="px-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
+        '<rect x="2" y="6" width="3" height="4" fill="currentColor" opacity="0.55"/>' +
+        '<rect x="5" y="5" width="1" height="6" fill="currentColor" opacity="0.55"/>' +
+        '<rect x="6" y="4" width="1" height="8" fill="currentColor" opacity="0.55"/>' +
+        '<rect x="7" y="3" width="2" height="10" fill="currentColor" opacity="0.55"/>' +
+        '<rect x="11" y="6" width="1" height="1" fill="currentColor"/>' +
+        '<rect x="14" y="6" width="1" height="1" fill="currentColor"/>' +
+        '<rect x="12" y="7" width="2" height="2" fill="currentColor"/>' +
+        '<rect x="11" y="9" width="1" height="1" fill="currentColor"/>' +
+        '<rect x="14" y="9" width="1" height="1" fill="currentColor"/>' +
+      '</svg>';
+
+    function updateSoundButton() {
+      elSoundBtn.innerHTML = soundEnabled ? ICON_SOUND_ON : ICON_SOUND_OFF;
+      elSoundBtn.classList.toggle('is-muted', !soundEnabled);
+      elSoundBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+      elSoundBtn.title = soundEnabled ? '音效：开（点击静音）' : '音效：关（点击开启）';
+    }
+    updateSoundButton();
+
+    function updateUI() {
+      if (elDailyDate) elDailyDate.textContent = dailyInfo.key;
+      if (elDailyBadge) elDailyBadge.title = '全网挑战' + dailyInfo.issueLabel + ' · ' + dailyInfo.key;
+      if (elDailyIssue) elDailyIssue.textContent = dailyInfo.issueLabel;
+      if (elTime) elTime.textContent = formatTime(state.elapsedSec);
+      if (elCats) elCats.textContent = String(state.conflicts ? state.conflicts.cats.length : 0);
+      elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
+      elHintBtn.disabled = state.status !== 'playing';
+      elCopyToast.textContent = '';
+
+      var dailyBest = progress.daily[state.dailyKey];
+      if (dailyBest) {
+        elBestWrap.style.display = 'inline';
+        elBest.textContent = formatTime(dailyBest.seconds);
+      } else {
+        elBestWrap.style.display = 'none';
+      }
+
+      elStatus.className = 'status-pill';
+      if (state.status === 'won') {
+        elStatus.classList.add('is-win');
+        elStatus.innerHTML = '🎉 推理通关！（用时 ' + formatTime(state.elapsedSec) + '）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
+      } else if (state.conflicts && state.conflicts.hasConflict) {
+        elStatus.classList.add('is-warn');
+        elStatus.textContent = state.conflicts.reason;
+      } else {
+        elStatus.textContent = '';
+      }
+
+      var reopenBtn = document.getElementById('btn-reopen-result');
+      if (reopenBtn) reopenBtn.addEventListener('click', openResultModal);
+
+      if (state.status === 'playing') {
+        closeResultModal();
+      } else if (state.status === 'won') {
+        renderResultSprite();
+        var sec = state.elapsedSec;
+        if (sec <= 30 && state.hintsUsed === 0) {
+          elResultTitle.textContent = '🏆 闪电猫神！' + formatTime(sec) + ' 秒杀通关！';
+        } else if (sec <= 75) {
+          elResultTitle.textContent = '🎉 丝滑推理！' + formatTime(sec) + ' 全部就位！';
+        } else {
+          elResultTitle.textContent = '🎉 全部 7 只高冷猫咪安家成功！';
+        }
+        elResultMetrics.innerHTML =
+          '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);font-weight:700;">用时 ' + formatTime(sec) + '</span>' +
+          '<span class="metric-chip">7×7 唯一解</span>' +
+          (state.hintsUsed > 0
+            ? '<span class="metric-chip">提示 ' + state.hintsUsed + ' 次</span>'
+            : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">无提示</span>');
+        elResultDesc.textContent = '每只猫咪都有了自己的专属领地，互不打扰！';
+        if (elResultRankBox) {
+          elResultRankBox.style.display = 'block';
+          elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
+        }
+        elBtnShareNotes.style.display = (window.parent !== window) ? 'block' : 'none';
+      }
+    }
+
+    elUndoBtn.addEventListener('click', undoMove);
+    elHintBtn.addEventListener('click', applyLogicHint);
+    elRestartBtn.addEventListener('click', restartCurrentBoard);
+    elBtnRetryAfter.addEventListener('click', restartCurrentBoard);
+    elBtnCloseResult.addEventListener('click', closeResultModal);
+    elOverlay.addEventListener('click', function (e) {
+      if (e.target === elOverlay) closeResultModal();
+    });
+    if (elBtnOpenBoard) elBtnOpenBoard.addEventListener('click', openBoardModal);
+    if (elBtnReplayBar) elBtnReplayBar.addEventListener('click', function () { requestYesterdayReplay(false); });
+    if (elBoardReplayBtn) elBoardReplayBtn.addEventListener('click', function () { requestYesterdayReplay(true); });
+    if (elBtnReplayReset) elBtnReplayReset.addEventListener('click', function () { stopReplayTimer(); applyReplayFrame(0, false); });
+    if (elBtnReplayPrev) elBtnReplayPrev.addEventListener('click', function () { stopReplayTimer(); applyReplayFrame(replay.step - 1, false); });
+    if (elBtnReplayNext) elBtnReplayNext.addEventListener('click', function () { stopReplayTimer(); applyReplayFrame(replay.step + 1, true); });
+    if (elBtnReplayToggle) {
+      elBtnReplayToggle.addEventListener('click', function () {
+        if (replay.playing) stopReplayTimer();
+        else startReplayAutoPlay();
+      });
+    }
+    if (elBtnReplayExit) elBtnReplayExit.addEventListener('click', exitReplayMode);
+    if (elBtnCloseBoard) elBtnCloseBoard.addEventListener('click', closeBoardModal);
+    if (elBtnBoardOk) elBtnBoardOk.addEventListener('click', closeBoardModal);
+    if (elBoardOverlay) {
+      elBoardOverlay.addEventListener('click', function (e) {
+        if (e.target === elBoardOverlay) closeBoardModal();
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (elOverlay.classList.contains('is-open')) closeResultModal();
+        else if (elBoardOverlay && elBoardOverlay.classList.contains('is-open')) closeBoardModal();
+        else if (replay.active) exitReplayMode();
+      }
+    });
+    elSoundBtn.addEventListener('click', function () {
+      soundEnabled = !soundEnabled;
+      try { localStorage.setItem('budingu-cat-territory-sound', soundEnabled ? '1' : '0'); } catch (e) {}
+      updateSoundButton();
+      if (soundEnabled) sfxCat();
+    });
+
+    function copyResultText(text, onDone) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onDone).catch(function () { fallbackCopyText(text, onDone); });
+      } else {
+        fallbackCopyText(text, onDone);
+      }
+    }
+
+    function fallbackCopyText(text, onDone) {
+      var tmp = document.createElement('textarea');
+      tmp.value = text;
+      tmp.setAttribute('readonly', '');
+      tmp.style.position = 'fixed';
+      tmp.style.opacity = '0';
+      document.body.appendChild(tmp);
+      tmp.focus();
+      tmp.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(tmp);
+      if (ok) onDone();
+      else window.prompt('复制你的战绩卡：', text);
+    }
+
+    elBtnCopyCard.addEventListener('click', function () {
+      var text = buildShareCard();
+      copyResultText(text, function () {
+        elCopyToast.textContent = '已复制战绩卡！';
+      });
+    });
+
+    elBtnShareNotes.addEventListener('click', function () {
+      var text = buildShareCard(false);
+      try {
+        window.parent.postMessage({ type: 'budingu:share_to_notes', text: text }, window.location.origin);
+        closeResultModal();
+      } catch (e) {}
+    });
+
+    window.addEventListener('resize', notifyParentHeight);
+
+    startNewGame();
+    fetchDailyStats();
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

@@ -3170,3 +3170,79 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(dc["champion"]["steps"], 10)
         self.assertEqual(dc["champion"]["moves"], yest_moves)
 
+    def test_cat_territory_game_shell_and_lower_is_better_time_leaderboard(self):
+        """Cat Territory loads cleanly, ranks faster times higher, and unlocks yesterday's fastest replay."""
+        import json
+        from core.models import GameDailyScore
+
+        play_resp = self.client.get(reverse("play_game", args=["cat-territory"]) + "?fullscreen=1")
+        self.assertEqual(play_resp.status_code, 200)
+        self.assertContains(play_resp, "/static/games/cat-territory/index.html?v=")
+        self.assertContains(play_resp, 'class="card play-inline-card is-fullscreen"')
+
+        stats_url = reverse("game_daily_stats", args=["cat-territory"])
+        submit_url = reverse("game_daily_score_submit", args=["cat-territory"])
+        replay_url = reverse("game_yesterday_champion", args=["cat-territory"])
+
+        now_bj = timezone.now() + timedelta(hours=8)
+        today_key = now_bj.date().strftime("%Y-%m-%d")
+        yesterday_key = (now_bj.date() - timedelta(days=1)).strftime("%Y-%m-%d")
+        cats_7 = [[0, 0], [1, 3], [2, 5], [3, 1], [4, 6], [5, 2], [6, 4]]
+
+        # Player 1 finishes in 95s, Player 2 finishes faster in 42s -> 42s ranks #1!
+        self.client.force_login(self.creator)
+        r1 = self.client.post(
+            submit_url,
+            data=json.dumps({"day_key": today_key, "score": 95, "steps": 20, "used_undo": False, "moves": cats_7}),
+            content_type="application/json",
+        )
+        self.assertEqual(r1.status_code, 200)
+        self.assertEqual(r1.json()["top_score"], 95)
+
+        # Slower time (120s) does NOT overwrite 95s best
+        r1_slow = self.client.post(
+            submit_url,
+            data=json.dumps({"day_key": today_key, "score": 120, "steps": 18, "used_undo": False, "moves": cats_7}),
+            content_type="application/json",
+        )
+        self.assertEqual(r1_slow.json()["my_best"]["score"], 95)
+
+        self.client.force_login(self.player)
+        r2 = self.client.post(
+            submit_url,
+            data=json.dumps({"day_key": today_key, "score": 42, "steps": 14, "used_undo": False, "moves": cats_7}),
+            content_type="application/json",
+        )
+        self.assertEqual(r2.status_code, 200)
+        d2 = r2.json()
+        self.assertEqual(d2["total_players"], 2)
+        self.assertEqual(d2["top_score"], 42)
+        self.assertEqual(d2["top_holder"], "tester_one")
+        self.assertEqual(d2["my_best"]["rank"], 1)
+        self.assertEqual(d2["my_best"]["percentile"], 100)
+
+        # Yesterday's fastest champion unlocks properly (38s beats 70s)
+        GameDailyScore.objects.create(
+            slug="cat-territory",
+            day_key=yesterday_key,
+            user=self.creator,
+            score=70,
+            steps=22,
+            moves_json=json.dumps(cats_7),
+        )
+        GameDailyScore.objects.create(
+            slug="cat-territory",
+            day_key=yesterday_key,
+            user=self.player,
+            score=38,
+            steps=15,
+            moves_json=json.dumps(cats_7),
+        )
+        r_champ = self.client.get(replay_url)
+        self.assertEqual(r_champ.status_code, 200)
+        dc = r_champ.json()
+        self.assertTrue(dc["has_replay"])
+        self.assertEqual(dc["champion"]["name"], "tester_one")
+        self.assertEqual(dc["champion"]["score"], 38)
+        self.assertEqual(dc["champion"]["moves"], cats_7)
+
