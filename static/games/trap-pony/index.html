@@ -92,6 +92,10 @@
       line-height: 1.2;
     }
 
+    .daily-badge.is-preview {
+      background: #6d28d9;
+    }
+
     .hud-actions {
       display: inline-flex;
       align-items: center;
@@ -825,6 +829,14 @@
       if (e.data.type === 'budingu:theme') {
         applyTheme(e.data.theme);
       }
+      if (e.data.type === 'budingu:preview_day') {
+        var nextKey = (typeof e.data.day_key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.data.day_key))
+          ? e.data.day_key
+          : '';
+        if (replay && replay.active) exitReplayMode();
+        previewDayKey = nextKey;
+        startNewGame();
+      }
     });
 
     function notifyParentHeight() {
@@ -1133,7 +1145,22 @@
     var MAX_POSTS = 12;
     var EPOCH_UTC_MS = Date.UTC(2026, 11, 26); // 2026-12-26 -> #001
 
+    var previewDayKey = '';
+
+    function getDateInfoForKey(keyStr) {
+      var parts = keyStr.split('-').map(Number);
+      var y = parts[0], m = parts[1], d = parts[2];
+      var mm = String(m).padStart(2, '0');
+      var dd = String(d).padStart(2, '0');
+      var key = y + '-' + mm + '-' + dd;
+      var shortDate = mm + '-' + dd;
+      var targetUtc = Date.UTC(y, m - 1, d);
+      var issue = Math.max(1, Math.floor((targetUtc - EPOCH_UTC_MS) / 86400000) + 1);
+      return { key: key, shortDate: shortDate, issue: issue, issueLabel: '#' + String(issue).padStart(3, '0') };
+    }
+
     function getShanghaiDateInfo() {
+      if (previewDayKey) return getDateInfoForKey(previewDayKey);
       var now = new Date();
       var utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
       var shanghai = new Date(utcMs + 8 * 3600000);
@@ -1142,11 +1169,7 @@
       var d = shanghai.getDate();
       var mm = String(m).padStart(2, '0');
       var dd = String(d).padStart(2, '0');
-      var key = y + '-' + mm + '-' + dd;
-      var shortDate = mm + '-' + dd;
-      var todayUtc = Date.UTC(y, m - 1, d);
-      var issue = Math.max(1, Math.floor((todayUtc - EPOCH_UTC_MS) / 86400000) + 1);
-      return { key: key, shortDate: shortDate, issue: issue, issueLabel: '#' + String(issue).padStart(3, '0') };
+      return getDateInfoForKey(y + '-' + mm + '-' + dd);
     }
 
     function hashString(str) {
@@ -1475,7 +1498,7 @@
     }
 
     function recordDailyWin() {
-      if (state.mode !== 'daily') return;
+      if (state.mode !== 'daily' || previewDayKey) return;
       var key = state.dailyKey;
       var prev = progress.daily[key];
       if (prev && prev.steps > MAX_POSTS) prev = null;
@@ -2051,13 +2074,14 @@
       if (elBoardRankBox) {
         elBoardRankBox.innerHTML = buildRankBoxHtml(liveStats, false);
       }
-      if (elResultRankBox && state && state.status === 'won' && !replay.active) {
+      if (elResultRankBox && state && state.status === 'won' && !replay.active && !previewDayKey) {
         elResultRankBox.style.display = 'block';
         elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
       }
     }
 
     function fetchDailyStats() {
+      if (previewDayKey) return;
       if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
       var dayKey = (state && !replay.active && state.dailyKey) || dailyInfo.key;
       var url = API_STATS_URL + '?day=' + encodeURIComponent(dayKey) + '&guest_token=' + encodeURIComponent(getOrCreateGuestToken());
@@ -2072,6 +2096,7 @@
     }
 
     function submitDailyScore(encSize, steps, usedUndo, movesList) {
+      if (previewDayKey) return;
       if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
       var encodedMoves = Array.isArray(movesList)
         ? movesList.map(function (m) { return [m.r, m.c]; })
@@ -2407,9 +2432,12 @@
     updateSoundButton();
 
     function updateUI() {
-      if (elDailyDate) elDailyDate.textContent = dailyInfo.key;
-      if (elDailyBadge) elDailyBadge.title = '全网挑战' + dailyInfo.issueLabel + ' · ' + dailyInfo.key;
-      elDailyIssue.textContent = dailyInfo.issueLabel;
+      if (elDailyBadge) {
+        elDailyBadge.classList.toggle('is-preview', Boolean(previewDayKey));
+        var prefix = previewDayKey ? '明日预览' : '全网挑战';
+        elDailyBadge.innerHTML = prefix + '<span id="daily-issue">' + dailyInfo.issueLabel + '</span>&nbsp;·&nbsp;<span id="daily-date">' + dailyInfo.key + '</span>';
+        elDailyBadge.title = prefix + dailyInfo.issueLabel + ' · ' + dailyInfo.key;
+      }
       var remaining = Math.max(0, MAX_POSTS - state.steps);
       elSteps.textContent = String(remaining);
       elSteps.classList.toggle('is-low', remaining <= 3);
@@ -2482,11 +2510,16 @@
             : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">无悔棋</span>');
         elResultDesc.textContent = '善用地图上的天然树桩串联围栏，12 根木桩也能围出超大牧场！';
         if (elResultRankBox) {
-          elResultRankBox.style.display = 'block';
-          elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
+          if (previewDayKey) {
+            elResultRankBox.style.display = 'block';
+            elResultRankBox.innerHTML = '<div class="daily-rank-empty">🧪 站长明日预览模式（不计入榜单）</div>';
+          } else {
+            elResultRankBox.style.display = 'block';
+            elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
+          }
         }
-        elBtnShareNotes.style.display = (window.parent !== window) ? 'block' : 'none';
-        elBtnCopyCard.style.display = 'block';
+        elBtnShareNotes.style.display = (!previewDayKey && window.parent !== window) ? 'block' : 'none';
+        elBtnCopyCard.style.display = previewDayKey ? 'none' : 'block';
         elBtnRetryLose.style.display = 'none';
         elBtnRetryAfter.style.display = 'inline-flex';
       } else {

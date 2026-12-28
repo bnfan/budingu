@@ -2150,6 +2150,10 @@ def play_game(request, slug: str):
         )
 
     start_fullscreen = request.GET.get("fullscreen", "").strip().lower() in {"1", "true", "yes"}
+    staff_preview_tomorrow_key = ""
+    if request.user.is_authenticated and request.user.is_staff and slug in {"trap-pony", "cat-territory"}:
+        tomorrow_bj = (timezone.now() + timedelta(hours=8)).date() + timedelta(days=1)
+        staff_preview_tomorrow_key = tomorrow_bj.strftime("%Y-%m-%d")
 
     return render(
         request,
@@ -2166,6 +2170,7 @@ def play_game(request, slug: str):
             "water_daily_limit": water_daily_limit,
             "hint_post": hint_post,
             "start_fullscreen": start_fullscreen,
+            "staff_preview_tomorrow_key": staff_preview_tomorrow_key,
         },
     )
 

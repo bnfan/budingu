@@ -23,6 +23,15 @@
     </div>
 
     <div class="play-inline-actions">
+      {% if staff_preview_tomorrow_key %}
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          id="play-preview-tomorrow-btn"
+          data-tomorrow-key="{{ staff_preview_tomorrow_key }}"
+          title="仅站长可见：预览明日谜题（不计入榜单）"
+        >预览明日</button>
+      {% endif %}
       {% if hint_post %}
         <a class="btn btn-ghost btn-sm" href="{% url 'post_detail' hint_post.pk %}">无剧透提示</a>
       {% endif %}
@@ -234,6 +243,31 @@
   if (themeToggle) {
     themeToggle.addEventListener('click', function () {
       setTimeout(syncThemeToGame, 20);
+    });
+  }
+
+  var previewBtn = document.getElementById('play-preview-tomorrow-btn');
+  if (previewBtn) {
+    var isPreviewTomorrow = false;
+    var tomorrowKey = previewBtn.getAttribute('data-tomorrow-key') || '';
+    function syncPreviewToGame() {
+      if (!iframe.contentWindow) return;
+      try {
+        iframe.contentWindow.postMessage(
+          { type: 'budingu:preview_day', day_key: isPreviewTomorrow ? tomorrowKey : '' },
+          window.location.origin
+        );
+      } catch (e) {}
+    }
+    previewBtn.addEventListener('click', function () {
+      isPreviewTomorrow = !isPreviewTomorrow;
+      previewBtn.textContent = isPreviewTomorrow ? '返回今日' : '预览明日';
+      previewBtn.style.borderColor = isPreviewTomorrow ? 'var(--maple)' : '';
+      previewBtn.style.color = isPreviewTomorrow ? 'var(--maple)' : '';
+      syncPreviewToGame();
+    });
+    iframe.addEventListener('load', function () {
+      if (isPreviewTomorrow) syncPreviewToGame();
     });
   }
 

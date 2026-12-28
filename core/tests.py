@@ -2983,6 +2983,30 @@ class PuzzleCommunityV1Tests(TestCase):
             self.assertEqual(pony_fs_resp.status_code, 200)
             self.assertContains(pony_fs_resp, 'class="card play-inline-card is-fullscreen"')
             self.assertContains(pony_fs_resp, 'aria-pressed="true"')
+            # Guest / normal users MUST NOT see the staff-only tomorrow preview button
+            self.assertNotContains(pony_fs_resp, 'id="play-preview-tomorrow-btn"')
+
+            self.client.force_login(self.player)
+            self.assertNotContains(
+                self.client.get(reverse("play_game", args=["trap-pony"])),
+                'id="play-preview-tomorrow-btn"',
+            )
+            staff_admin = User.objects.create_user(
+                username="siteboss",
+                email="boss@example.com",
+                password="strong-password-123",
+                is_staff=True,
+            )
+            self.client.force_login(staff_admin)
+            self.assertContains(
+                self.client.get(reverse("play_game", args=["trap-pony"])),
+                'id="play-preview-tomorrow-btn"',
+            )
+            self.assertContains(
+                self.client.get(reverse("play_game", args=["cat-territory"])),
+                'id="play-preview-tomorrow-btn"',
+            )
+            self.client.logout()
         finally:
             if game_dir.exists():
                 shutil.rmtree(game_dir)
