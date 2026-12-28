@@ -1829,6 +1829,7 @@ class GameDailyScore(models.Model):
     score = models.PositiveSmallIntegerField(verbose_name="最佳成绩（如圈地格数）")
     steps = models.PositiveSmallIntegerField(default=0, verbose_name="用桩/步数")
     used_undo = models.BooleanField(default=False, verbose_name="是否使用悔棋")
+    moves_json = models.TextField(blank=True, default="", verbose_name="通关走法坐标")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

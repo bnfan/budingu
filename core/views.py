@@ -2193,6 +2193,46 @@ def _clean_guest_token(raw: str) -> str:
     return token
 
 
+def _normalize_game_moves(slug: str, raw_moves, expected_steps: int) -> str:
+    """Validate and serialize move list into compact JSON [[r,c], ...] for next-day replay."""
+    if not isinstance(raw_moves, list) or len(raw_moves) != expected_steps:
+        return ""
+    if slug == "trap-pony":
+        if not (1 <= len(raw_moves) <= 12):
+            return ""
+        cleaned = []
+        seen = set()
+        for item in raw_moves:
+            if isinstance(item, dict):
+                r, c = item.get("r"), item.get("c")
+            elif isinstance(item, (list, tuple)) and len(item) == 2:
+                r, c = item[0], item[1]
+            else:
+                return ""
+            if not isinstance(r, int) or not isinstance(c, int) or isinstance(r, bool) or isinstance(c, bool):
+                return ""
+            if not (0 <= r < 9 and 0 <= c < 9) or (r == 4 and c == 4):
+                return ""
+            if (r, c) in seen:
+                return ""
+            seen.add((r, c))
+            cleaned.append([r, c])
+        return json.dumps(cleaned, separators=(",", ":"))
+    return ""
+
+
+def _parse_moves_json(moves_json: str) -> list:
+    if not moves_json:
+        return []
+    try:
+        parsed = json.loads(moves_json)
+    except ValueError:
+        return []
+    if not isinstance(parsed, list):
+        return []
+    return parsed
+
+
 def _claim_guest_daily_score(slug: str, day_key: str, user: User, guest_token: str) -> None:
     if not user.is_authenticated or not guest_token:
         return
@@ -2218,7 +2258,16 @@ def _claim_guest_daily_score(slug: str, day_key: str, user: User, guest_token: s
                 user_row.score = guest_row.score
                 user_row.steps = guest_row.steps
                 user_row.used_undo = guest_row.used_undo
-                user_row.save(update_fields=["score", "steps", "used_undo", "updated_at"])
+                if guest_row.moves_json:
+                    user_row.moves_json = guest_row.moves_json
+                user_row.save(update_fields=["score", "steps", "used_undo", "moves_json", "updated_at"])
+            elif not user_row.moves_json and guest_row.moves_json and (
+                guest_row.score,
+                guest_row.steps,
+                guest_row.used_undo,
+            ) == (user_row.score, user_row.steps, user_row.used_undo):
+                user_row.moves_json = guest_row.moves_json
+                user_row.save(update_fields=["moves_json", "updated_at"])
             guest_row.delete()
 
 
@@ -2291,6 +2340,12 @@ def _build_daily_stats_payload(
             }
         )
 
+    _, yesterday_key = _beijing_day_keys()
+    yesterday_replay_available = GameDailyScore.objects.filter(
+        slug=slug,
+        day_key=yesterday_key,
+    ).exclude(moves_json="").exists()
+
     next_target = urllib.parse.quote(f"/play/{slug}/?fullscreen=1", safe="")
     return {
         "day_key": day_key,
@@ -2304,6 +2359,8 @@ def _build_daily_stats_payload(
         "my_best": my_best,
         "run_percentile": run_percentile,
         "leaderboard": leaderboard,
+        "yesterday_key": yesterday_key,
+        "yesterday_replay_available": yesterday_replay_available,
     }
 
 
@@ -2355,6 +2412,8 @@ def game_daily_score_submit(request, slug: str):
         if not (1 <= score <= 10000 and 0 <= steps <= 10000):
             return JsonResponse({"error": "成绩超出合理范围"}, status=400)
 
+    moves_json = _normalize_game_moves(slug, data.get("moves"), steps)
+
     guest_token = _clean_guest_token(str(data.get("guest_token") or ""))
     if not request.user.is_authenticated and not guest_token:
         return JsonResponse({"error": "缺少访客标识"}, status=400)
@@ -2377,12 +2436,21 @@ def game_daily_score_submit(request, slug: str):
                     score=score,
                     steps=steps,
                     used_undo=used_undo,
+                    moves_json=moves_json,
                 )
             elif GameDailyScore.is_better_run(score, steps, used_undo, existing):
                 existing.score = score
                 existing.steps = steps
                 existing.used_undo = used_undo
-                existing.save(update_fields=["score", "steps", "used_undo", "updated_at"])
+                existing.moves_json = moves_json
+                existing.save(update_fields=["score", "steps", "used_undo", "moves_json", "updated_at"])
+            elif not existing.moves_json and moves_json and (score, steps, used_undo) == (
+                existing.score,
+                existing.steps,
+                existing.used_undo,
+            ):
+                existing.moves_json = moves_json
+                existing.save(update_fields=["moves_json", "updated_at"])
         else:
             existing = (
                 GameDailyScore.objects.select_for_update()
@@ -2397,12 +2465,21 @@ def game_daily_score_submit(request, slug: str):
                     score=score,
                     steps=steps,
                     used_undo=used_undo,
+                    moves_json=moves_json,
                 )
             elif GameDailyScore.is_better_run(score, steps, used_undo, existing):
                 existing.score = score
                 existing.steps = steps
                 existing.used_undo = used_undo
-                existing.save(update_fields=["score", "steps", "used_undo", "updated_at"])
+                existing.moves_json = moves_json
+                existing.save(update_fields=["score", "steps", "used_undo", "moves_json", "updated_at"])
+            elif not existing.moves_json and moves_json and (score, steps, used_undo) == (
+                existing.score,
+                existing.steps,
+                existing.used_undo,
+            ):
+                existing.moves_json = moves_json
+                existing.save(update_fields=["moves_json", "updated_at"])
 
     payload = _build_daily_stats_payload(
         request,
@@ -2414,6 +2491,59 @@ def game_daily_score_submit(request, slug: str):
         run_used_undo=used_undo,
     )
     return JsonResponse(payload)
+
+
+@require_GET
+def game_yesterday_champion(request, slug: str):
+    """Unlock yesterday's #1 champion replay strictly after midnight (never exposes today's moves)."""
+    if not _find_hosted_game_index(slug):
+        raise Http404("游戏不存在")
+
+    _, yesterday_key = _beijing_day_keys()
+    qs = GameDailyScore.objects.filter(slug=slug, day_key=yesterday_key).select_related("user")
+    total_players = qs.count()
+    champ = (
+        qs.exclude(moves_json="")
+        .order_by("-score", "steps", "used_undo", "updated_at", "id")
+        .first()
+    )
+    if champ is None:
+        return JsonResponse(
+            {
+                "day_key": yesterday_key,
+                "has_replay": False,
+                "total_players": total_players,
+                "champion": None,
+            }
+        )
+
+    moves = _parse_moves_json(champ.moves_json)
+    if not moves:
+        return JsonResponse(
+            {
+                "day_key": yesterday_key,
+                "has_replay": False,
+                "total_players": total_players,
+                "champion": None,
+            }
+        )
+
+    return JsonResponse(
+        {
+            "day_key": yesterday_key,
+            "has_replay": True,
+            "total_players": total_players,
+            "champion": {
+                "name": champ.user.username if champ.user_id else "匿名旅人",
+                "profile_url": f"/u/{champ.user.username}/" if champ.user_id else "",
+                "is_guest": champ.user_id is None,
+                "score": champ.score,
+                "steps": champ.steps,
+                "used_undo": champ.used_undo,
+                "moves": moves,
+            },
+        }
+    )
 
 
 @require_GET

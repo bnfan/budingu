@@ -575,6 +575,78 @@
       padding: 6px 0;
     }
 
+    /* Yesterday Champion Replay Mode */
+    .replay-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 11px;
+      margin-bottom: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--green-border);
+      border-radius: 8px;
+      font-size: 12.5px;
+    }
+
+    .replay-bar.is-active {
+      display: flex;
+    }
+
+    .replay-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .replay-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .replay-controls {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .replay-controls.is-active {
+      display: flex;
+    }
+
+    .replay-btn-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .replay-step-badge {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 52px;
+      text-align: center;
+    }
+
+    .board-notice {
+      font-size: 12px;
+      color: var(--amber);
+      text-align: center;
+      margin: 0 0 8px;
+      line-height: 1.5;
+      display: none;
+    }
+
     @media (max-width: 520px) {
       body { padding: 8px 6px 8px; }
       .hud-top {
@@ -624,7 +696,7 @@
 </head>
 <body>
   <div class="app" id="app">
-    <div class="hud-top">
+    <div class="hud-top" id="hud-top">
       <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-26</span></div>
       <div class="hud-actions">
         <button type="button" class="tool-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
@@ -633,18 +705,35 @@
       </div>
     </div>
 
-    <div class="stats-bar">
+    <div class="stats-bar" id="stats-bar">
       <div class="stat-group">
         <span class="stat-item">剩余木桩 <strong id="stat-steps">12</strong><span class="stat-cap">/12</span></span>
         <span class="stat-item" id="stat-best-wrap" style="display:none;">今日最佳 <strong id="stat-best">-</strong></span>
         <span class="stat-item" id="stat-streak-wrap" style="display:none;">连胜 <strong id="stat-streak">0</strong> 天</span>
         <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日全网牧场榜">🏆 今日榜</button>
+        <button type="button" class="rank-trigger-btn" id="btn-replay-bar" style="display:none;" title="观看昨日冠军通关回放">🎬 昨日冠军</button>
       </div>
       <span class="status-pill" id="status-text"></span>
     </div>
 
+    <div class="replay-bar" id="replay-bar">
+      <span class="replay-title" id="replay-title">🎬 昨日冠军回放</span>
+      <span class="replay-meta" id="replay-meta"></span>
+    </div>
+
     <div class="board-wrap">
       <canvas id="board" width="448" height="384" aria-label="9x9 围住小马六边形像素棋盘"></canvas>
+    </div>
+
+    <div class="replay-controls" id="replay-controls">
+      <div class="replay-btn-row">
+        <button type="button" class="tool-btn" id="btn-replay-reset" title="回到开局">⏮</button>
+        <button type="button" class="tool-btn" id="btn-replay-prev" title="上一步">◀</button>
+        <button type="button" class="tool-btn" id="btn-replay-toggle" title="播放 / 暂停">⏸ 暂停</button>
+        <button type="button" class="tool-btn" id="btn-replay-next" title="下一步">▶</button>
+        <span class="replay-step-badge" id="replay-step-badge">0 / 12</span>
+        <button type="button" class="btn-primary" id="btn-replay-exit" style="padding:5px 11px;font-size:12px;">返回今日挑战</button>
+      </div>
     </div>
 
     <div class="legend-line" id="legend-line">
@@ -683,8 +772,12 @@
       <div class="result-title" id="board-modal-title" style="margin-bottom:4px;">🏆 今日全网牧场榜</div>
       <p class="result-desc" id="board-modal-sub" style="margin-bottom:10px;">每日全网同题，圈出草地越大排名越高</p>
       <div class="daily-rank-box" id="board-rank-box" style="margin-bottom:10px;"></div>
+      <div class="board-notice" id="board-replay-notice"></div>
       <div class="result-actions">
-        <button type="button" class="tool-btn" id="btn-board-ok" style="justify-content:center;">继续挑战</button>
+        <div class="result-actions-row">
+          <button type="button" class="tool-btn" id="btn-board-replay" style="justify-content:center;">🎬 昨日冠军回放</button>
+          <button type="button" class="tool-btn" id="btn-board-ok" style="justify-content:center;">继续挑战</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1402,6 +1495,7 @@
     }
 
     function handleCellClick(r, c) {
+      if (replay && replay.active) return;
       if (!state || state.status !== 'playing') return;
       if (state.steps >= MAX_POSTS) return;
       if (r === state.ponyR && c === state.ponyC) return;
@@ -1434,7 +1528,7 @@
         state.enclosure = decision.enclosure;
         state.nervous = false;
         recordDailyWin();
-        submitDailyScore(state.enclosure.length, state.steps, state.usedUndo);
+        submitDailyScore(state.enclosure.length, state.steps, state.usedUndo, state.moves);
         sfxWin();
         if (window.parent !== window) {
           try {
@@ -1629,6 +1723,22 @@
               if (pt >= 1) anim.placedPop = null;
             }
             drawSpriteCentered(SPRITE_PLAYER_POST, pos.x, pos.y - 2, Math.round(36 * popScale), 1);
+            if (replay && replay.active && state.moveOrderMap) {
+              var ord = state.moveOrderMap[r + ',' + c];
+              if (ord) {
+                ctx.save();
+                ctx.font = 'bold 11px ui-monospace, Menlo, Consolas, monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = 'rgba(0,0,0,0.65)';
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y - 1, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(String(ord), pos.x, pos.y);
+                ctx.restore();
+              }
+            }
           }
         }
       }
@@ -1771,15 +1881,41 @@
     var elBtnBoardOk = document.getElementById('btn-board-ok');
     var elBoardRankBox = document.getElementById('board-rank-box');
     var elBoardSub = document.getElementById('board-modal-sub');
+    var elBoardReplayBtn = document.getElementById('btn-board-replay');
+    var elBoardReplayNotice = document.getElementById('board-replay-notice');
+    var elHudTop = document.getElementById('hud-top');
+    var elStatsBar = document.getElementById('stats-bar');
+    var elLegendLine = document.getElementById('legend-line');
+    var elBtnReplayBar = document.getElementById('btn-replay-bar');
+    var elReplayBar = document.getElementById('replay-bar');
+    var elReplayTitle = document.getElementById('replay-title');
+    var elReplayMeta = document.getElementById('replay-meta');
+    var elReplayControls = document.getElementById('replay-controls');
+    var elBtnReplayReset = document.getElementById('btn-replay-reset');
+    var elBtnReplayPrev = document.getElementById('btn-replay-prev');
+    var elBtnReplayToggle = document.getElementById('btn-replay-toggle');
+    var elBtnReplayNext = document.getElementById('btn-replay-next');
+    var elReplayStepBadge = document.getElementById('replay-step-badge');
+    var elBtnReplayExit = document.getElementById('btn-replay-exit');
     var resultModalTimer = null;
 
     // -----------------------------------------------------------------------
-    // 8b. Live Daily Leaderboard & Percentile API Client
+    // 8b. Live Daily Leaderboard, Percentile & Yesterday Champion Replay
     // -----------------------------------------------------------------------
     var GUEST_TOKEN_KEY = 'budingu-trap-pony-guest-v1';
     var API_STATS_URL = '/api/games/trap-pony/daily-stats/';
     var API_SUBMIT_URL = '/api/games/trap-pony/daily-score/';
+    var API_YESTERDAY_URL = '/api/games/trap-pony/yesterday-champion/';
     var liveStats = null;
+    var replay = {
+      active: false,
+      savedTodayState: null,
+      data: null,
+      frames: [],
+      step: 0,
+      playing: false,
+      timer: null,
+    };
 
     function getOrCreateGuestToken() {
       try {
@@ -1895,13 +2031,16 @@
           elBtnOpenBoard.textContent = '🏆 今日榜';
         }
       }
-      if (elBoardSub && state) {
+      if (elBtnReplayBar) {
+        elBtnReplayBar.style.display = (liveStats && liveStats.yesterday_replay_available) ? 'inline-flex' : 'none';
+      }
+      if (elBoardSub && state && !replay.active) {
         elBoardSub.textContent = '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + '（圈地越大排名越高）';
       }
       if (elBoardRankBox) {
         elBoardRankBox.innerHTML = buildRankBoxHtml(liveStats, false);
       }
-      if (elResultRankBox && state && state.status === 'won') {
+      if (elResultRankBox && state && state.status === 'won' && !replay.active) {
         elResultRankBox.style.display = 'block';
         elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
       }
@@ -1909,7 +2048,7 @@
 
     function fetchDailyStats() {
       if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
-      var dayKey = (state && state.dailyKey) || dailyInfo.key;
+      var dayKey = (state && !replay.active && state.dailyKey) || dailyInfo.key;
       var url = API_STATS_URL + '?day=' + encodeURIComponent(dayKey) + '&guest_token=' + encodeURIComponent(getOrCreateGuestToken());
       fetch(url, { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
@@ -1921,13 +2060,17 @@
         .catch(function () {});
     }
 
-    function submitDailyScore(encSize, steps, usedUndo) {
+    function submitDailyScore(encSize, steps, usedUndo, movesList) {
       if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+      var encodedMoves = Array.isArray(movesList)
+        ? movesList.map(function (m) { return [m.r, m.c]; })
+        : [];
       var payload = {
         day_key: state.dailyKey,
         score: encSize,
         steps: steps,
         used_undo: Boolean(usedUndo),
+        moves: encodedMoves,
         guest_token: getOrCreateGuestToken(),
       };
       var csrf = getCookie('csrftoken');
@@ -1949,8 +2092,241 @@
         .catch(function () {});
     }
 
+    function stopReplayTimer() {
+      if (replay.timer) {
+        clearInterval(replay.timer);
+        replay.timer = null;
+      }
+      replay.playing = false;
+      if (elBtnReplayToggle) elBtnReplayToggle.textContent = '▶ 播放';
+    }
+
+    function buildReplayFrames(dayKey, moves) {
+      var seed = hashString('budingu-trap-pony-' + dayKey);
+      var grid = generateBoard(seed);
+      var pr = START_R;
+      var pc = START_C;
+      var facing = 1;
+      var moveOrderMap = {};
+      var frames = [{
+        grid: cloneGrid(grid),
+        ponyR: pr,
+        ponyC: pc,
+        facing: facing,
+        status: 'playing',
+        enclosure: [],
+        nervous: false,
+        moveOrderMap: {},
+        lastMove: null,
+        fromPonyR: pr,
+        fromPonyC: pc,
+      }];
+
+      for (var i = 0; i < moves.length; i++) {
+        var mv = moves[i];
+        var mr = Array.isArray(mv) ? mv[0] : mv.r;
+        var mc = Array.isArray(mv) ? mv[1] : mv.c;
+        if (!inBounds(mr, mc) || grid[mr][mc] !== 0 || (mr === pr && mc === pc)) break;
+        grid[mr][mc] = 2;
+        moveOrderMap[mr + ',' + mc] = i + 1;
+
+        var prevPr = pr, prevPc = pc;
+        var decision = choosePonyMove(grid, pr, pc);
+        var frameStatus = 'playing';
+        var enc = [];
+        var nervous = false;
+        if (decision.trapped) {
+          frameStatus = 'won';
+          enc = decision.enclosure;
+        } else if (decision.escaped) {
+          frameStatus = 'lost';
+        } else {
+          var oldPos = cellCenter(pr, pc);
+          pr = decision.move.r;
+          pc = decision.move.c;
+          var newPos = cellCenter(pr, pc);
+          if (newPos.x < oldPos.x - 1) facing = -1;
+          else if (newPos.x > oldPos.x + 1) facing = 1;
+          if (isEdge(pr, pc)) {
+            frameStatus = 'lost';
+          } else {
+            nervous = decision.nextDist <= 1;
+          }
+        }
+        frames.push({
+          grid: cloneGrid(grid),
+          ponyR: pr,
+          ponyC: pc,
+          facing: facing,
+          status: frameStatus,
+          enclosure: enc,
+          nervous: nervous,
+          moveOrderMap: Object.assign({}, moveOrderMap),
+          lastMove: { r: mr, c: mc },
+          fromPonyR: prevPr,
+          fromPonyC: prevPc,
+        });
+        if (frameStatus !== 'playing') break;
+      }
+      return frames;
+    }
+
+    function applyReplayFrame(stepIdx, animateForward) {
+      if (!replay.active || !replay.frames.length) return;
+      var clamped = Math.max(0, Math.min(replay.frames.length - 1, stepIdx));
+      replay.step = clamped;
+      var f = replay.frames[clamped];
+      state = {
+        mode: 'replay',
+        dailyKey: replay.data.day_key,
+        dailyIssue: '',
+        grid: cloneGrid(f.grid),
+        ponyR: f.ponyR,
+        ponyC: f.ponyC,
+        facing: f.facing,
+        steps: clamped,
+        status: f.status,
+        enclosure: f.enclosure,
+        nervous: f.nervous,
+        moveOrderMap: f.moveOrderMap,
+      };
+      if (animateForward && clamped > 0) {
+        if (f.lastMove) {
+          var lp = cellCenter(f.lastMove.r, f.lastMove.c);
+          anim.placedPop = { r: f.lastMove.r, c: f.lastMove.c, start: performance.now() };
+          spawnDust(lp.x, lp.y);
+          sfxPlace();
+        }
+        if (f.fromPonyR !== f.ponyR || f.fromPonyC !== f.ponyC) {
+          anim.ponyFrom = cellCenter(f.fromPonyR, f.fromPonyC);
+          anim.ponyTo = cellCenter(f.ponyR, f.ponyC);
+          anim.ponyStart = performance.now();
+        } else {
+          anim.ponyFrom = null;
+          anim.ponyTo = null;
+        }
+        if (f.status === 'won') sfxWin();
+      } else {
+        anim.ponyFrom = null;
+        anim.ponyTo = null;
+        anim.placedPop = null;
+      }
+
+      var totalSteps = replay.frames.length - 1;
+      if (elReplayStepBadge) elReplayStepBadge.textContent = clamped + ' / ' + totalSteps;
+      if (elBtnReplayPrev) elBtnReplayPrev.disabled = clamped <= 0;
+      if (elBtnReplayNext) elBtnReplayNext.disabled = clamped >= totalSteps;
+      draw();
+    }
+
+    function startReplayAutoPlay() {
+      stopReplayTimer();
+      if (!replay.active) return;
+      if (replay.step >= replay.frames.length - 1) {
+        applyReplayFrame(0, false);
+      }
+      replay.playing = true;
+      if (elBtnReplayToggle) elBtnReplayToggle.textContent = '⏸ 暂停';
+      replay.timer = setInterval(function () {
+        if (!replay.active) {
+          stopReplayTimer();
+          return;
+        }
+        if (replay.step < replay.frames.length - 1) {
+          applyReplayFrame(replay.step + 1, true);
+          if (replay.step >= replay.frames.length - 1) {
+            stopReplayTimer();
+          }
+        } else {
+          stopReplayTimer();
+        }
+      }, 650);
+    }
+
+    function enterReplayMode(data) {
+      if (!data || !data.has_replay || !data.champion || !data.champion.moves || !data.champion.moves.length) return;
+      closeBoardModal();
+      closeResultModal();
+      if (!replay.active) {
+        replay.savedTodayState = state;
+      }
+      replay.active = true;
+      replay.data = data;
+      replay.frames = buildReplayFrames(data.day_key, data.champion.moves);
+      replay.step = 0;
+
+      if (elHudTop) elHudTop.style.display = 'none';
+      if (elStatsBar) elStatsBar.style.display = 'none';
+      if (elLegendLine) elLegendLine.style.display = 'none';
+      if (elReplayBar) elReplayBar.classList.add('is-active');
+      if (elReplayControls) elReplayControls.classList.add('is-active');
+      if (elReplayTitle) {
+        elReplayTitle.textContent = '🎬 昨日冠军 · ' + data.day_key;
+      }
+      if (elReplayMeta) {
+        elReplayMeta.textContent = '👑 ' + data.champion.name + ' · ' + data.champion.score + ' 格（' + data.champion.steps + ' 桩）';
+      }
+
+      applyReplayFrame(0, false);
+      notifyParentHeight();
+      startReplayAutoPlay();
+    }
+
+    function exitReplayMode() {
+      if (!replay.active) return;
+      stopReplayTimer();
+      replay.active = false;
+      if (replay.savedTodayState) {
+        state = replay.savedTodayState;
+        replay.savedTodayState = null;
+      }
+      if (elHudTop) elHudTop.style.display = '';
+      if (elStatsBar) elStatsBar.style.display = '';
+      if (elLegendLine) elLegendLine.style.display = '';
+      if (elReplayBar) elReplayBar.classList.remove('is-active');
+      if (elReplayControls) elReplayControls.classList.remove('is-active');
+      anim.ponyFrom = null;
+      anim.ponyTo = null;
+      anim.placedPop = null;
+      updateUI();
+      draw();
+      notifyParentHeight();
+    }
+
+    function requestYesterdayReplay(fromBoardModal) {
+      if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+      if (elBoardReplayNotice) {
+        elBoardReplayNotice.style.display = 'none';
+        elBoardReplayNotice.textContent = '';
+      }
+      fetch(API_YESTERDAY_URL, { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (data && data.has_replay) {
+            enterReplayMode(data);
+          } else {
+            var msg = '昨日（' + ((data && data.day_key) || '前一天') + '）暂无带回放的冠军纪录——今天拿下第 1 名，明天 0 点全网就能围观你的神解！';
+            if (fromBoardModal && elBoardReplayNotice) {
+              elBoardReplayNotice.textContent = msg;
+              elBoardReplayNotice.style.display = 'block';
+            } else {
+              openBoardModal();
+              if (elBoardReplayNotice) {
+                elBoardReplayNotice.textContent = msg;
+                elBoardReplayNotice.style.display = 'block';
+              }
+            }
+          }
+        })
+        .catch(function () {});
+    }
+
     function openBoardModal() {
       if (!elBoardOverlay) return;
+      if (elBoardReplayNotice) {
+        elBoardReplayNotice.style.display = 'none';
+        elBoardReplayNotice.textContent = '';
+      }
       renderLiveStatsUI();
       elBoardOverlay.classList.add('is-open');
       fetchDailyStats();
@@ -2131,6 +2507,18 @@
       if (e.target === elOverlay) closeResultModal();
     });
     if (elBtnOpenBoard) elBtnOpenBoard.addEventListener('click', openBoardModal);
+    if (elBtnReplayBar) elBtnReplayBar.addEventListener('click', function () { requestYesterdayReplay(false); });
+    if (elBoardReplayBtn) elBoardReplayBtn.addEventListener('click', function () { requestYesterdayReplay(true); });
+    if (elBtnReplayReset) elBtnReplayReset.addEventListener('click', function () { stopReplayTimer(); applyReplayFrame(0, false); });
+    if (elBtnReplayPrev) elBtnReplayPrev.addEventListener('click', function () { stopReplayTimer(); applyReplayFrame(replay.step - 1, false); });
+    if (elBtnReplayNext) elBtnReplayNext.addEventListener('click', function () { stopReplayTimer(); applyReplayFrame(replay.step + 1, true); });
+    if (elBtnReplayToggle) {
+      elBtnReplayToggle.addEventListener('click', function () {
+        if (replay.playing) stopReplayTimer();
+        else startReplayAutoPlay();
+      });
+    }
+    if (elBtnReplayExit) elBtnReplayExit.addEventListener('click', exitReplayMode);
     if (elBtnCloseBoard) elBtnCloseBoard.addEventListener('click', closeBoardModal);
     if (elBtnBoardOk) elBtnBoardOk.addEventListener('click', closeBoardModal);
     if (elBoardOverlay) {
@@ -2141,7 +2529,8 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (elOverlay.classList.contains('is-open')) closeResultModal();
-        if (elBoardOverlay && elBoardOverlay.classList.contains('is-open')) closeBoardModal();
+        else if (elBoardOverlay && elBoardOverlay.classList.contains('is-open')) closeBoardModal();
+        else if (replay.active) exitReplayMode();
       }
     });
     elSoundBtn.addEventListener('click', function () {

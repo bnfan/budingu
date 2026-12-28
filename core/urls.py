@@ -86,6 +86,7 @@ urlpatterns = [
     path("play/<slug:slug>/", views.play_game, name="play_game"),
     path("api/games/<slug:slug>/daily-stats/", views.game_daily_stats, name="game_daily_stats"),
     path("api/games/<slug:slug>/daily-score/", views.game_daily_score_submit, name="game_daily_score_submit"),
+    path("api/games/<slug:slug>/yesterday-champion/", views.game_yesterday_champion, name="game_yesterday_champion"),
     path("emotes/<slug:emote_id>.svg", views.emote_svg, name="emote_svg"),
     path("sandbox/", views.sandbox, name="sandbox"),
     path("sandbox/<int:pk>/thank/", views.sandbox_thank, name="sandbox_thank"),

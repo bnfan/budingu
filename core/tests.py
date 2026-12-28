@@ -3094,3 +3094,79 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertTrue(d_claim["leaderboard"][1]["is_me"])
         self.assertEqual(GameDailyScore.objects.filter(slug="trap-pony", day_key=day_key).count(), 3)
 
+    def test_yesterday_champion_replay_unlock_and_no_today_spoilers(self):
+        """Today's moves are saved privately and never leaked; yesterday's #1 champion replay unlocks after midnight."""
+        import json
+        from core.models import GameDailyScore
+
+        stats_url = reverse("game_daily_stats", args=["trap-pony"])
+        submit_url = reverse("game_daily_score_submit", args=["trap-pony"])
+        replay_url = reverse("game_yesterday_champion", args=["trap-pony"])
+
+        now_bj = timezone.now() + timedelta(hours=8)
+        today_key = now_bj.date().strftime("%Y-%m-%d")
+        yesterday_key = (now_bj.date() - timedelta(days=1)).strftime("%Y-%m-%d")
+
+        # Submit today's run WITH moves: saved in DB, never exposed in stats or yesterday endpoint
+        today_moves = [[3, 4], [4, 5], [5, 4], [4, 3], [3, 5], [5, 5]]
+        self.client.force_login(self.creator)
+        resp_today = self.client.post(
+            submit_url,
+            data=json.dumps({
+                "day_key": today_key,
+                "score": 12,
+                "steps": 6,
+                "used_undo": False,
+                "moves": today_moves,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_today.status_code, 200)
+        d_today = resp_today.json()
+        self.assertFalse(d_today["yesterday_replay_available"])
+        self.assertNotIn("moves", json.dumps(d_today))
+
+        row_today = GameDailyScore.objects.get(slug="trap-pony", day_key=today_key, user=self.creator)
+        self.assertEqual(json.loads(row_today.moves_json), today_moves)
+
+        # Yesterday has no replay yet
+        r_empty = self.client.get(replay_url)
+        self.assertEqual(r_empty.status_code, 200)
+        self.assertFalse(r_empty.json()["has_replay"])
+
+        # Seed two completed records for yesterday: tester (24) beats guest (15)
+        yest_moves = [[2, 4], [2, 5], [3, 6], [4, 6], [5, 6], [6, 5], [6, 4], [5, 3], [4, 2], [3, 3]]
+        GameDailyScore.objects.create(
+            slug="trap-pony",
+            day_key=yesterday_key,
+            guest_token="tp_yest_guest",
+            score=15,
+            steps=9,
+            moves_json=json.dumps([[3, 4]] * 9),
+        )
+        GameDailyScore.objects.create(
+            slug="trap-pony",
+            day_key=yesterday_key,
+            user=self.player,
+            score=24,
+            steps=10,
+            used_undo=False,
+            moves_json=json.dumps(yest_moves),
+        )
+
+        # Stats now advertise yesterday_replay_available=True
+        r_stats = self.client.get(stats_url)
+        self.assertTrue(r_stats.json()["yesterday_replay_available"])
+
+        # Yesterday champion endpoint returns tester's exact moves
+        r_champ = self.client.get(replay_url)
+        self.assertEqual(r_champ.status_code, 200)
+        dc = r_champ.json()
+        self.assertTrue(dc["has_replay"])
+        self.assertEqual(dc["day_key"], yesterday_key)
+        self.assertEqual(dc["total_players"], 2)
+        self.assertEqual(dc["champion"]["name"], "tester_one")
+        self.assertEqual(dc["champion"]["score"], 24)
+        self.assertEqual(dc["champion"]["steps"], 10)
+        self.assertEqual(dc["champion"]["moves"], yest_moves)
+
