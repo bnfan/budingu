@@ -699,8 +699,8 @@
       background: rgba(245, 158, 11, 0.09);
     }
     .optimal-medal-card.tier-silver {
-      border-color: rgba(100, 116, 139, 0.55);
-      background: rgba(148, 163, 184, 0.09);
+      border-color: var(--green-border);
+      background: var(--green-bg);
     }
     .optimal-medal-card.tier-bronze {
       border-color: rgba(180, 83, 9, 0.45);
@@ -753,7 +753,7 @@
       background: #f59e0b;
     }
     .optimal-medal-card.tier-silver .optimal-bar-fill {
-      background: #64748b;
+      background: var(--green);
     }
     .optimal-medal-card.tier-bronze .optimal-bar-fill {
       background: #b45309;
@@ -1950,7 +1950,7 @@
       var opt = (!previewDayKey && liveStats && liveStats.optimal_score > 0) ? liveStats.optimal_score : 0;
       var medal = computeMedalInfo(encSize, opt);
       var summary = medal
-        ? '成功圈出 ' + encSize + '/' + opt + ' 格牧场 ' + medal.emoji + medal.label + '（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）'
+        ? '成功圈出 ' + encSize + '/' + opt + ' 格 · ' + medal.emoji + medal.label + '（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）'
         : '成功圈出 ' + encSize + ' 格牧场（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）';
       var lines = [modeTitle, summary];
       if (includeUrl !== false) {
@@ -2324,11 +2324,10 @@
       if (diff === 0) {
         return {
           tier: 'perfect',
-          emoji: '🏆',
-          label: '完美满分',
-          title: '🏆 完美满分！圈出 ' + enc + ' 格极限牧场！',
-          gapText: '已达今日理论满分（' + optimal + '/' + optimal + ' 格）！',
-          desc: '你找到了今日数学理论极限解！明早 0 点更新全网新题，记得继续卫冕。',
+          emoji: '👑',
+          label: '传奇大牧场',
+          title: '👑 传奇大牧场！圈出 ' + enc + ' 格极限草原！',
+          gapText: '已达今日极限（' + optimal + '/' + optimal + ' 格）',
           pct: 100,
           diff: 0,
         };
@@ -2336,11 +2335,10 @@
       if (diff <= 2) {
         return {
           tier: 'gold',
-          emoji: '🥇',
-          label: '金牌',
-          title: '🥇 金牌牧场！圈出 ' + enc + ' 格草地',
-          gapText: '距理论满分（' + optimal + ' 格）仅差 ' + diff + ' 格！',
-          desc: '离今日理论极限只差一步之遥！换个先手落子顺序再冲一把？',
+          emoji: '🏆',
+          label: '豪华牧场',
+          title: '🏆 豪华牧场！圈出 ' + enc + ' 格草地',
+          gapText: '距传奇大牧场仅差 ' + diff + ' 格！',
           pct: pct,
           diff: diff,
         };
@@ -2348,22 +2346,20 @@
       if (diff <= 5) {
         return {
           tier: 'silver',
-          emoji: '🥈',
-          label: '银牌',
-          title: '🥈 银牌牧场！圈出 ' + enc + ' 格草地',
-          gapText: '理论满分 ' + optimal + ' 格 · 还差 ' + diff + ' 格',
-          desc: '已经圈出很不错的牧场！试着把外围天然树桩也串联进来，冲刺金牌吧。',
+          emoji: '🌿',
+          label: '舒适牧场',
+          title: '🌿 舒适牧场！圈出 ' + enc + ' 格草地',
+          gapText: '今日极限 ' + optimal + ' 格 · 距传奇差 ' + diff + ' 格',
           pct: pct,
           diff: diff,
         };
       }
       return {
         tier: 'bronze',
-        emoji: '🥉',
-        label: '铜牌',
-        title: '🥉 围堵成功！圈出 ' + enc + ' 格牧场',
-        gapText: '理论满分 ' + optimal + ' 格 · 还差 ' + diff + ' 格',
-        desc: '成功拦住了小野马！下次可以早几步从外围借力树桩合拢，把牧场撑得更大。',
+        emoji: '🪵',
+        label: '小巧牧场',
+        title: '🪵 小巧牧场！成功围住小野马（' + enc + ' 格）',
+        gapText: '今日极限 ' + optimal + ' 格 · 距传奇差 ' + diff + ' 格',
         pct: pct,
         diff: diff,
       };
@@ -2379,14 +2375,6 @@
         elResultDesc.textContent = '';
         elResultDesc.style.display = 'none';
         if (elResultMedalCard) {
-          var guestHonorHtml = '';
-          if (!previewDayKey && liveStats && !liveStats.is_authenticated && (medal.tier === 'perfect' || medal.tier === 'gold')) {
-            var regHref = escapeHtml(liveStats.register_url || '/register/?role=player');
-            var ctaCopy = medal.tier === 'perfect'
-              ? '✨ 你打出了今日理论满分！10 秒留名，把名字刻进明日冠军回放 →'
-              : '✨ 你已冲进今日金牌梯队！10 秒留名，把名字刻进明日冠军回放 →';
-            guestHonorHtml = '<a class="optimal-medal-cta" href="' + regHref + '" target="_top">' + ctaCopy + '</a>';
-          }
           elResultMedalCard.className = 'optimal-medal-card tier-' + medal.tier;
           elResultMedalCard.style.display = 'block';
           elResultMedalCard.innerHTML =
@@ -2394,8 +2382,7 @@
               '<span class="optimal-medal-badge">' + medal.emoji + ' ' + medal.label + '</span>' +
               '<span class="optimal-medal-gap">' + escapeHtml(medal.gapText) + '</span>' +
             '</div>' +
-            '<div class="optimal-bar-track"><div class="optimal-bar-fill" style="width:' + medal.pct + '%;"></div></div>' +
-            guestHonorHtml;
+            '<div class="optimal-bar-track"><div class="optimal-bar-fill" style="width:' + medal.pct + '%;"></div></div>';
         }
       } else {
         if (enc >= 20) {
