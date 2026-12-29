@@ -893,8 +893,7 @@ textarea { resize: vertical; }
 }
 .site-footer {
   margin-top: 28px;
-  margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  padding: 16px 16px calc(36px + env(safe-area-inset-bottom, 0px));
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   font-size: 12.5px;
   color: var(--muted);
@@ -2390,7 +2389,7 @@ textarea { resize: vertical; }
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
 }
 .play-inline-card.is-fullscreen .play-inline-footer {
-  padding: 12px calc(18px + env(safe-area-inset-right, 0px)) calc(22px + env(safe-area-inset-bottom, 0px)) calc(18px + env(safe-area-inset-left, 0px));
+  padding: 10px calc(16px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
 }
 
 /* Share Button (matches .tree-water-btn style in footer) & Share Modal */
@@ -2664,7 +2663,7 @@ textarea { resize: vertical; }
     flex-wrap: nowrap;
   }
   .site-footer {
-    padding: 16px 18px calc(40px + env(safe-area-inset-bottom, 0px));
+    padding: 14px 16px calc(22px + env(safe-area-inset-bottom, 0px));
   }
   .play-inline-footer {
     padding: 10px 12px;
@@ -2672,7 +2671,7 @@ textarea { resize: vertical; }
     line-height: 1.5;
   }
   .play-inline-card.is-fullscreen .play-inline-footer {
-    padding: 12px calc(18px + env(safe-area-inset-right, 0px)) calc(26px + env(safe-area-inset-bottom, 0px)) calc(18px + env(safe-area-inset-left, 0px));
+    padding: 10px calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
   }
 
   .card-head { padding: 10px 12px; }
