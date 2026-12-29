@@ -2082,6 +2082,9 @@
       var hexTrapped = cssVar('--hex-trapped');
       var hexTrappedStroke = cssVar('--hex-trapped-stroke');
       var mapleColor = cssVar('--maple');
+      var mutedColor = cssVar('--muted');
+      var surfaceColor = cssVar('--surface');
+      var showPreviewCoords = Boolean(previewDayKey && !(replay && replay.active));
 
       var encSet = {};
       if (state.status === 'won') {
@@ -2112,10 +2115,21 @@
           ctx.strokeStyle = isTrappedCell ? hexTrappedStroke : (isHovered ? mapleColor : hexStroke);
           ctx.stroke();
 
-          // Subtle pixel grass dot on empty cells
+          // Subtle pixel grass dot on empty cells (replaced by faint r,c coord in tomorrow preview mode)
           if (state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC) && !isHovered) {
-            ctx.fillStyle = hexStroke;
-            ctx.fillRect(Math.round(pos.x - 1), Math.round(pos.y + 5), 2, 2);
+            if (showPreviewCoords) {
+              ctx.save();
+              ctx.font = '9.5px ui-monospace, Menlo, Consolas, monospace';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = mutedColor;
+              ctx.globalAlpha = 0.42;
+              ctx.fillText(k, pos.x, pos.y + 1);
+              ctx.restore();
+            } else {
+              ctx.fillStyle = hexStroke;
+              ctx.fillRect(Math.round(pos.x - 1), Math.round(pos.y + 5), 2, 2);
+            }
           }
 
           // Hover preview of player fence post
@@ -2150,6 +2164,23 @@
                 ctx.restore();
               }
             }
+          }
+
+          // Faint bottom coordinate label on stumps/posts in tomorrow preview mode
+          if (showPreviewCoords && (state.grid[r][c] === 1 || state.grid[r][c] === 2)) {
+            ctx.save();
+            ctx.font = '8.5px ui-monospace, Menlo, Consolas, monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineWidth = 2.2;
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = surfaceColor;
+            ctx.globalAlpha = 0.72;
+            ctx.strokeText(k, pos.x, pos.y + 15.5);
+            ctx.fillStyle = mutedColor;
+            ctx.globalAlpha = 0.78;
+            ctx.fillText(k, pos.x, pos.y + 15.5);
+            ctx.restore();
           }
         }
       }
