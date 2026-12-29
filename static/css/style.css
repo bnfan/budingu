@@ -99,6 +99,7 @@ a:hover { color: var(--maple); }
   position: sticky;
   top: 0;
   z-index: 20;
+  padding-top: env(safe-area-inset-top, 0px);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -892,7 +893,8 @@ textarea { resize: vertical; }
 }
 .site-footer {
   margin-top: 28px;
-  padding: 16px 0 32px;
+  margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 16px 16px calc(36px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   font-size: 12.5px;
   color: var(--muted);
@@ -2384,8 +2386,11 @@ textarea { resize: vertical; }
   height: 100% !important;
   flex: 1;
 }
+.play-inline-card.is-fullscreen .play-inline-head {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
 .play-inline-card.is-fullscreen .play-inline-footer {
-  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 12px calc(18px + env(safe-area-inset-right, 0px)) calc(22px + env(safe-area-inset-bottom, 0px)) calc(18px + env(safe-area-inset-left, 0px));
 }
 
 /* Share Button (matches .tree-water-btn style in footer) & Share Modal */
@@ -2658,10 +2663,16 @@ textarea { resize: vertical; }
   .play-inline-actions {
     flex-wrap: nowrap;
   }
+  .site-footer {
+    padding: 16px 18px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
   .play-inline-footer {
     padding: 10px 12px;
     gap: 8px;
     line-height: 1.5;
+  }
+  .play-inline-card.is-fullscreen .play-inline-footer {
+    padding: 12px calc(18px + env(safe-area-inset-right, 0px)) calc(26px + env(safe-area-inset-bottom, 0px)) calc(18px + env(safe-area-inset-left, 0px));
   }
 
   .card-head { padding: 10px 12px; }
