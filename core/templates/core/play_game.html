@@ -35,6 +35,40 @@
       {% if hint_post %}
         <a class="btn btn-ghost btn-sm" href="{% url 'post_detail' hint_post.pk %}">无剧透提示</a>
       {% endif %}
+      {% if supports_shell_sound %}
+        <button
+          type="button"
+          class="play-fs-btn play-sound-btn"
+          id="play-sound-toggle"
+          title="音效：开（点击静音）"
+          aria-label="开关游戏音效"
+          aria-pressed="true"
+        >
+          <svg class="px-icon icon-sound-on" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="6" width="3" height="4" fill="currentColor"/>
+            <rect x="5" y="5" width="1" height="6" fill="currentColor"/>
+            <rect x="6" y="4" width="1" height="8" fill="currentColor"/>
+            <rect x="7" y="3" width="2" height="10" fill="currentColor"/>
+            <rect x="11" y="6" width="1" height="4" fill="var(--maple)"/>
+            <rect x="10" y="5" width="1" height="1" fill="var(--maple)"/>
+            <rect x="10" y="10" width="1" height="1" fill="var(--maple)"/>
+            <rect x="13" y="4" width="1" height="8" fill="var(--maple)"/>
+            <rect x="12" y="3" width="1" height="1" fill="var(--maple)"/>
+            <rect x="12" y="12" width="1" height="1" fill="var(--maple)"/>
+          </svg>
+          <svg class="px-icon icon-sound-off" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="6" width="3" height="4" fill="currentColor" opacity="0.55"/>
+            <rect x="5" y="5" width="1" height="6" fill="currentColor" opacity="0.55"/>
+            <rect x="6" y="4" width="1" height="8" fill="currentColor" opacity="0.55"/>
+            <rect x="7" y="3" width="2" height="10" fill="currentColor" opacity="0.55"/>
+            <rect x="11" y="6" width="1" height="1" fill="currentColor"/>
+            <rect x="14" y="6" width="1" height="1" fill="currentColor"/>
+            <rect x="12" y="7" width="2" height="2" fill="currentColor"/>
+            <rect x="11" y="9" width="1" height="1" fill="currentColor"/>
+            <rect x="14" y="9" width="1" height="1" fill="currentColor"/>
+          </svg>
+        </button>
+      {% endif %}
       <button
         type="button"
         class="theme-toggle play-fs-theme-btn"
@@ -263,6 +297,48 @@
       d.dataset.theme = next;
       try { localStorage.setItem('budingu-theme', next); } catch (e) {}
       syncThemeToGame();
+    });
+  }
+
+  var playSoundToggle = document.getElementById('play-sound-toggle');
+  if (playSoundToggle) {
+    var soundEnabled = true;
+    try {
+      var savedGlobal = localStorage.getItem('budingu-game-sound');
+      if (savedGlobal === '0') {
+        soundEnabled = false;
+      } else if (savedGlobal === null) {
+        if (localStorage.getItem('budingu-trap-pony-sound') === '0' && '{{ slug }}' === 'trap-pony') soundEnabled = false;
+        if (localStorage.getItem('budingu-cat-territory-sound') === '0' && '{{ slug }}' === 'cat-territory') soundEnabled = false;
+      }
+    } catch (e) {}
+
+    function renderShellSoundBtn() {
+      playSoundToggle.classList.toggle('is-muted', !soundEnabled);
+      playSoundToggle.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+      playSoundToggle.title = soundEnabled ? '音效：开（点击静音）' : '音效：关（点击开启）';
+    }
+
+    function syncSoundToGame(playFeedback) {
+      if (!iframe.contentWindow) return;
+      try {
+        iframe.contentWindow.postMessage(
+          { type: 'budingu:sound', enabled: soundEnabled, feedback: Boolean(playFeedback) },
+          window.location.origin
+        );
+      } catch (e) {}
+    }
+
+    renderShellSoundBtn();
+    iframe.addEventListener('load', function () { syncSoundToGame(false); });
+    playSoundToggle.addEventListener('click', function () {
+      soundEnabled = !soundEnabled;
+      try {
+        localStorage.setItem('budingu-game-sound', soundEnabled ? '1' : '0');
+        localStorage.setItem('budingu-{{ slug }}-sound', soundEnabled ? '1' : '0');
+      } catch (e) {}
+      renderShellSoundBtn();
+      syncSoundToGame(true);
     });
   }
 

@@ -69,14 +69,14 @@
       margin: 0 auto;
     }
 
-    /* Top Daily Badge & Controls Bar */
+    /* Top Daily Challenge & Global Rank Header */
     .hud-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
+      flex-wrap: nowrap;
+      margin-bottom: 6px;
     }
 
     .daily-badge {
@@ -90,16 +90,37 @@
       border-radius: 6px;
       white-space: nowrap;
       line-height: 1.2;
+      flex-shrink: 0;
     }
 
     .daily-badge.is-preview {
       background: #6d28d9;
     }
 
-    .hud-actions {
+    .hud-rank-actions {
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .sub-status-bar {
+      min-height: 20px;
+      margin-bottom: 8px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .sub-status-bar.is-warn {
+      color: var(--maple);
+      font-weight: 700;
+    }
+
+    .sub-status-bar.is-win {
+      color: var(--green);
+      font-weight: 700;
     }
 
     .tool-btn {
@@ -127,84 +148,95 @@
       cursor: not-allowed;
     }
 
-    .icon-btn {
-      width: 30px;
-      height: 28px;
-      padding: 0;
-      justify-content: center;
+    /* Below-Board Personal Stats 3-Column Strip */
+    .personal-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
     }
 
-    .icon-btn.is-muted {
-      color: var(--muted);
-    }
-
-    .px-svg {
-      width: 16px;
-      height: 16px;
-      display: block;
-      image-rendering: pixelated;
-    }
-
-    /* Stats Strip */
-    .stats-bar {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px 12px;
-      flex-wrap: wrap;
-      padding: 7px 11px;
-      margin-bottom: 10px;
+    .personal-stat-card {
       background: var(--surface);
       border: 1px solid var(--border-soft);
       border-radius: 8px;
-      font-size: 12.5px;
+      padding: 7px 6px;
       text-align: center;
-    }
-
-    .stat-group {
-      display: inline-flex;
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 12px;
-      flex-wrap: wrap;
+      gap: 2px;
     }
 
-    .stat-item {
+    .personal-stat-label {
+      font-size: 11px;
       color: var(--muted);
+      line-height: 1.2;
+    }
+
+    .personal-stat-val {
       font-family: var(--mono);
-    }
-
-    .stat-item strong {
+      font-size: 15px;
+      font-weight: 700;
       color: var(--ink);
-      font-size: 13.5px;
+      line-height: 1.25;
     }
 
-    .stat-item strong.is-low {
+    .personal-stat-val.is-low {
       color: var(--maple);
+    }
+
+    .personal-stat-val.is-accent {
+      color: var(--green);
     }
 
     .stat-cap {
       font-size: 11px;
-      opacity: 0.72;
-    }
-
-    .status-pill {
-      font-size: 12px;
+      font-weight: 500;
       color: var(--muted);
     }
 
-    .status-pill:empty {
-      display: none;
+    /* Below-Board Centered Large Thumb Buttons */
+    .bottom-actions {
+      max-width: 340px;
+      margin: 10px auto 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
     }
 
-    .status-pill.is-warn {
+    .action-btn {
+      min-height: 44px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      touch-action: manipulation;
+      transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease, transform 0.08s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      border-color: var(--maple);
       color: var(--maple);
-      font-weight: 600;
+      background: var(--maple-bg);
     }
 
-    .status-pill.is-win {
-      color: var(--green);
-      font-weight: 600;
+    .action-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
     }
 
     /* Board Container */
@@ -853,48 +885,50 @@
     }
 
     @media (max-width: 520px) {
-      body { padding: 8px 6px 8px; }
+      body { padding: 8px 8px 10px; }
       .hud-top {
-        flex-wrap: nowrap;
         gap: 6px;
-        margin-bottom: 8px;
+        margin-bottom: 5px;
       }
       .daily-badge {
-        padding: 5px 7px;
+        padding: 5px 8px;
         font-size: 11.5px;
       }
-      .hud-actions {
+      .daily-year {
+        display: none;
+      }
+      .hud-rank-actions {
         gap: 4px;
-        flex-shrink: 0;
       }
-      .hud-actions .tool-btn:not(.icon-btn) {
-        padding: 5px 6px;
+      .rank-trigger-btn {
+        padding: 4px 7px;
+        font-size: 11px;
+      }
+      .sub-status-bar {
         font-size: 11.5px;
-      }
-      .hud-actions .icon-btn {
-        width: 30px;
-        height: 28px;
-        flex-shrink: 0;
-      }
-      .stats-bar {
-        padding: 6px 10px;
-        margin-bottom: 8px;
-        gap: 4px 10px;
-        font-size: 12px;
-      }
-      .stat-group {
-        gap: 10px;
-      }
-      .status-pill {
-        font-size: 11.5px;
+        margin-bottom: 7px;
       }
       .board-wrap {
         padding: 6px 2px;
         border-radius: 8px;
       }
-      .legend-line {
+      .personal-stats-grid {
+        gap: 6px;
         margin-top: 8px;
-        font-size: 11.5px;
+      }
+      .personal-stat-card {
+        padding: 6px 4px;
+      }
+      .personal-stat-val {
+        font-size: 14px;
+      }
+      .bottom-actions {
+        margin-top: 9px;
+        gap: 8px;
+      }
+      .action-btn {
+        min-height: 46px;
+        font-size: 14.5px;
       }
     }
   </style>
@@ -903,23 +937,13 @@
   <div class="app" id="app">
     <div class="hud-top" id="hud-top">
       <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-26</span></div>
-      <div class="hud-actions">
-        <button type="button" class="tool-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
-        <button type="button" class="tool-btn" id="btn-restart" title="重新开始本局">↻ 重来</button>
-        <button type="button" class="tool-btn icon-btn" id="btn-sound" title="音效：开（点击静音）" aria-label="开关音效" aria-pressed="true"></button>
-      </div>
-    </div>
-
-    <div class="stats-bar" id="stats-bar">
-      <div class="stat-group">
-        <span class="stat-item">剩余木桩 <strong id="stat-steps">12</strong><span class="stat-cap">/12</span></span>
-        <span class="stat-item" id="stat-best-wrap" style="display:none;">今日最佳 <strong id="stat-best">-</strong></span>
-        <span class="stat-item" id="stat-streak-wrap" style="display:none;">连胜 <strong id="stat-streak">0</strong> 天</span>
+      <div class="hud-rank-actions">
         <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日全网牧场榜">🏆 今日榜</button>
         <button type="button" class="rank-trigger-btn" id="btn-replay-bar" style="display:none;" title="观看昨日冠军通关回放">🎬 昨日冠军</button>
       </div>
-      <span class="status-pill" id="status-text"></span>
     </div>
+
+    <div class="sub-status-bar" id="status-text">每日 0 点更新谜题 · 限量 12 桩，牧场越大越好</div>
 
     <div class="replay-bar" id="replay-bar">
       <span class="replay-title" id="replay-title">🎬 昨日冠军回放</span>
@@ -928,6 +952,26 @@
 
     <div class="board-wrap">
       <canvas id="board" width="448" height="384" aria-label="9x9 围住小野马六边形像素棋盘"></canvas>
+    </div>
+
+    <div class="personal-stats-grid" id="personal-stats">
+      <div class="personal-stat-card">
+        <span class="personal-stat-label">剩余木桩</span>
+        <span class="personal-stat-val"><span id="stat-steps">12</span><span class="stat-cap">/12</span></span>
+      </div>
+      <div class="personal-stat-card">
+        <span class="personal-stat-label">今日最佳</span>
+        <span class="personal-stat-val" id="stat-best">--</span>
+      </div>
+      <div class="personal-stat-card">
+        <span class="personal-stat-label">连胜</span>
+        <span class="personal-stat-val" id="stat-streak">0 天</span>
+      </div>
+    </div>
+
+    <div class="bottom-actions" id="bottom-actions">
+      <button type="button" class="action-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
+      <button type="button" class="action-btn" id="btn-restart" title="重新开始本局">↻ 重来</button>
     </div>
 
     <div class="replay-controls" id="replay-controls">
@@ -939,11 +983,6 @@
         <span class="replay-step-badge" id="replay-step-badge">0 / 12</span>
         <button type="button" class="btn-primary" id="btn-replay-exit" style="padding:5px 11px;font-size:12px;">返回今日挑战</button>
       </div>
-    </div>
-
-    <div class="legend-line" id="legend-line">
-      <div>限量 12 根木桩，借力树桩围住小野马，牧场越大越好</div>
-      <div>每日 0 点更新谜题</div>
     </div>
   </div>
 
@@ -1023,6 +1062,14 @@
       if (e.data.type === 'budingu:theme') {
         applyTheme(e.data.theme);
       }
+      if (e.data.type === 'budingu:sound' && typeof e.data.enabled === 'boolean') {
+        soundEnabled = e.data.enabled;
+        try {
+          localStorage.setItem('budingu-game-sound', soundEnabled ? '1' : '0');
+          localStorage.setItem('budingu-trap-pony-sound', soundEnabled ? '1' : '0');
+        } catch (err) {}
+        if (soundEnabled && e.data.feedback && typeof sfxPlace === 'function') sfxPlace();
+      }
       if (e.data.type === 'budingu:preview_day') {
         var nextKey = (typeof e.data.day_key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.data.day_key))
           ? e.data.day_key
@@ -1049,8 +1096,12 @@
     var audioCtx = null;
     var soundEnabled = true;
     try {
-      var savedSound = localStorage.getItem('budingu-trap-pony-sound');
-      if (savedSound === '0') soundEnabled = false;
+      var savedGlobalSound = localStorage.getItem('budingu-game-sound');
+      if (savedGlobalSound === '0') {
+        soundEnabled = false;
+      } else if (savedGlobalSound === null && localStorage.getItem('budingu-trap-pony-sound') === '0') {
+        soundEnabled = false;
+      }
     } catch (e) {}
 
     function ensureAudio() {
@@ -2106,11 +2157,8 @@
     var elDailyIssue = document.getElementById('daily-issue');
     var elUndoBtn = document.getElementById('btn-undo');
     var elRestartBtn = document.getElementById('btn-restart');
-    var elSoundBtn = document.getElementById('btn-sound');
     var elSteps = document.getElementById('stat-steps');
-    var elBestWrap = document.getElementById('stat-best-wrap');
     var elBest = document.getElementById('stat-best');
-    var elStreakWrap = document.getElementById('stat-streak-wrap');
     var elStreak = document.getElementById('stat-streak');
     var elStatus = document.getElementById('status-text');
     var elOverlay = document.getElementById('result-overlay');
@@ -2136,8 +2184,8 @@
     var elBoardReplayBtn = document.getElementById('btn-board-replay');
     var elBoardReplayNotice = document.getElementById('board-replay-notice');
     var elHudTop = document.getElementById('hud-top');
-    var elStatsBar = document.getElementById('stats-bar');
-    var elLegendLine = document.getElementById('legend-line');
+    var elPersonalStats = document.getElementById('personal-stats');
+    var elBottomActions = document.getElementById('bottom-actions');
     var elBtnReplayBar = document.getElementById('btn-replay-bar');
     var elReplayBar = document.getElementById('replay-bar');
     var elReplayTitle = document.getElementById('replay-title');
@@ -2712,8 +2760,9 @@
       replay.step = 0;
 
       if (elHudTop) elHudTop.style.display = 'none';
-      if (elStatsBar) elStatsBar.style.display = 'none';
-      if (elLegendLine) elLegendLine.style.display = 'none';
+      if (elStatus) elStatus.style.display = 'none';
+      if (elPersonalStats) elPersonalStats.style.display = 'none';
+      if (elBottomActions) elBottomActions.style.display = 'none';
       if (elReplayBar) elReplayBar.classList.add('is-active');
       if (elReplayControls) elReplayControls.classList.add('is-active');
       if (elReplayTitle) {
@@ -2737,8 +2786,9 @@
         replay.savedTodayState = null;
       }
       if (elHudTop) elHudTop.style.display = '';
-      if (elStatsBar) elStatsBar.style.display = '';
-      if (elLegendLine) elLegendLine.style.display = '';
+      if (elStatus) elStatus.style.display = '';
+      if (elPersonalStats) elPersonalStats.style.display = '';
+      if (elBottomActions) elBottomActions.style.display = '';
       if (elReplayBar) elReplayBar.classList.remove('is-active');
       if (elReplayControls) elReplayControls.classList.remove('is-active');
       anim.ponyFrom = null;
@@ -2816,70 +2866,38 @@
       sctx.drawImage(sprite, 0, 0, 24, 24);
     }
 
-    var ICON_SOUND_ON =
-      '<svg class="px-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
-        '<rect x="2" y="6" width="3" height="4" fill="currentColor"/>' +
-        '<rect x="5" y="5" width="1" height="6" fill="currentColor"/>' +
-        '<rect x="6" y="4" width="1" height="8" fill="currentColor"/>' +
-        '<rect x="7" y="3" width="2" height="10" fill="currentColor"/>' +
-        '<rect x="11" y="6" width="1" height="4" fill="var(--maple)"/>' +
-        '<rect x="10" y="5" width="1" height="1" fill="var(--maple)"/>' +
-        '<rect x="10" y="10" width="1" height="1" fill="var(--maple)"/>' +
-        '<rect x="13" y="4" width="1" height="8" fill="var(--maple)"/>' +
-        '<rect x="12" y="3" width="1" height="1" fill="var(--maple)"/>' +
-        '<rect x="12" y="12" width="1" height="1" fill="var(--maple)"/>' +
-      '</svg>';
-
-    var ICON_SOUND_OFF =
-      '<svg class="px-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
-        '<rect x="2" y="6" width="3" height="4" fill="currentColor" opacity="0.55"/>' +
-        '<rect x="5" y="5" width="1" height="6" fill="currentColor" opacity="0.55"/>' +
-        '<rect x="6" y="4" width="1" height="8" fill="currentColor" opacity="0.55"/>' +
-        '<rect x="7" y="3" width="2" height="10" fill="currentColor" opacity="0.55"/>' +
-        '<rect x="11" y="6" width="1" height="1" fill="currentColor"/>' +
-        '<rect x="14" y="6" width="1" height="1" fill="currentColor"/>' +
-        '<rect x="12" y="7" width="2" height="2" fill="currentColor"/>' +
-        '<rect x="11" y="9" width="1" height="1" fill="currentColor"/>' +
-        '<rect x="14" y="9" width="1" height="1" fill="currentColor"/>' +
-      '</svg>';
-
-    function updateSoundButton() {
-      elSoundBtn.innerHTML = soundEnabled ? ICON_SOUND_ON : ICON_SOUND_OFF;
-      elSoundBtn.classList.toggle('is-muted', !soundEnabled);
-      elSoundBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
-      elSoundBtn.title = soundEnabled ? '音效：开（点击静音）' : '音效：关（点击开启）';
-    }
-    updateSoundButton();
-
     function updateUI() {
       if (elDailyBadge) {
         elDailyBadge.classList.toggle('is-preview', Boolean(previewDayKey));
         var prefix = previewDayKey ? '明日预览' : '全网挑战';
-        elDailyBadge.innerHTML = prefix + '<span id="daily-issue">' + dailyInfo.issueLabel + '</span>&nbsp;·&nbsp;<span id="daily-date">' + dailyInfo.key + '</span>';
+        var yearPart = dailyInfo.key.slice(0, 5);
+        var mdPart = dailyInfo.key.slice(5);
+        elDailyBadge.innerHTML =
+          prefix + '<span id="daily-issue">' + dailyInfo.issueLabel + '</span>&nbsp;·&nbsp;' +
+          '<span id="daily-date"><span class="daily-year">' + yearPart + '</span>' + mdPart + '</span>';
         elDailyBadge.title = prefix + dailyInfo.issueLabel + ' · ' + dailyInfo.key;
       }
       var remaining = Math.max(0, MAX_POSTS - state.steps);
       elSteps.textContent = String(remaining);
-      elSteps.classList.toggle('is-low', remaining <= 3);
+      if (elSteps.parentElement) {
+        elSteps.parentElement.classList.toggle('is-low', remaining <= 3);
+      }
       elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
       elCopyToast.textContent = '';
 
       var dailyBest = progress.daily[state.dailyKey];
       if (dailyBest && dailyBest.steps <= MAX_POSTS) {
-        elBestWrap.style.display = 'inline';
         elBest.textContent = dailyBest.enclosure + ' 格';
+        elBest.classList.add('is-accent');
       } else {
-        elBestWrap.style.display = 'none';
+        elBest.textContent = '--';
+        elBest.classList.remove('is-accent');
       }
 
-      if (progress.streak > 0) {
-        elStreakWrap.style.display = 'inline';
-        elStreak.textContent = String(progress.streak);
-      } else {
-        elStreakWrap.style.display = 'none';
-      }
+      elStreak.textContent = String(progress.streak || 0) + ' 天';
+      elStreak.classList.toggle('is-accent', (progress.streak || 0) > 0);
 
-      elStatus.className = 'status-pill';
+      elStatus.className = 'sub-status-bar';
       if (state.status === 'won') {
         elStatus.classList.add('is-win');
         elStatus.innerHTML = '🎉 圈出 ' + state.enclosure.length + ' 格牧场！（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
@@ -2895,7 +2913,7 @@
         elStatus.classList.add('is-warn');
         elStatus.textContent = '⚠️ 只剩最后 ' + remaining + ' 根木桩，抓紧合拢围栏！';
       } else {
-        elStatus.textContent = '';
+        elStatus.textContent = '每日 0 点更新谜题 · 限量 12 桩，牧场越大越好';
       }
 
       var reopenBtn = document.getElementById('btn-reopen-result');
@@ -2989,12 +3007,6 @@
         else if (elBoardOverlay && elBoardOverlay.classList.contains('is-open')) closeBoardModal();
         else if (replay.active) exitReplayMode();
       }
-    });
-    elSoundBtn.addEventListener('click', function () {
-      soundEnabled = !soundEnabled;
-      try { localStorage.setItem('budingu-trap-pony-sound', soundEnabled ? '1' : '0'); } catch (e) {}
-      updateSoundButton();
-      if (soundEnabled) sfxPlace();
     });
 
     function copyResultText(text, onDone) {

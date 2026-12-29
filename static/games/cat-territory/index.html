@@ -827,6 +827,12 @@
       if (e.data.type === 'budingu:theme') {
         applyTheme(e.data.theme);
       }
+      if (e.data.type === 'budingu:sound' && typeof e.data.enabled === 'boolean') {
+        soundEnabled = e.data.enabled;
+        try { localStorage.setItem('budingu-cat-territory-sound', soundEnabled ? '1' : '0'); } catch (err) {}
+        if (typeof updateSoundButton === 'function') updateSoundButton();
+        if (soundEnabled && e.data.feedback && typeof sfxCat === 'function') sfxCat();
+      }
       if (e.data.type === 'budingu:preview_day') {
         var nextKey = (typeof e.data.day_key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.data.day_key))
           ? e.data.day_key
@@ -2492,6 +2498,11 @@
       '</svg>';
 
     function updateSoundButton() {
+      if (!elSoundBtn) return;
+      if (window.parent !== window) {
+        elSoundBtn.style.display = 'none';
+        return;
+      }
       elSoundBtn.innerHTML = soundEnabled ? ICON_SOUND_ON : ICON_SOUND_OFF;
       elSoundBtn.classList.toggle('is-muted', !soundEnabled);
       elSoundBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
