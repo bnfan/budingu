@@ -2259,13 +2259,10 @@
       }
 
       if (!stats.is_authenticated) {
-        var ctaPrefix = stats.my_best
-          ? '想把你的 <strong>' + formatTime(stats.my_best.score) + '</strong> 成绩挂上名字？'
-          : '想把你的极速通关纪录挂上全网今日榜？';
         html +=
           '<div class="daily-rank-cta">' +
-            ctaPrefix + '<br>' +
-            '<a href="' + escapeHtml(stats.register_url || '/register/?role=player') + '" target="_top">10 秒注册试玩官（自动认领成绩）&rarr;</a>' +
+            '布丁谷实行邀请制 · ' +
+            '<a href="' + escapeHtml(stats.knock_url || '/knock/') + '" target="_top">敲门入谷</a>' +
             ' · <a href="' + escapeHtml(stats.login_url || '/login/') + '" target="_top">登录</a>' +
           '</div>';
       }

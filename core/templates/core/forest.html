@@ -8,15 +8,13 @@
   <div class="card-head">
     <div>
       <strong style="font-size:15.5px;">谷林</strong>
-      <span class="help" style="margin-left:6px;">种树人在这里打磨 Web 益智作品，试玩官点开即玩、浇水并写反馈</span>
+      <span class="help" style="margin-left:6px;">谷民在这里打磨 Web 益智作品，点开即玩、浇水并写反馈</span>
     </div>
 
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       {% if user.is_authenticated %}
         <span class="help" style="margin:0;font-family:var(--mono);" title="每人每天最多给 {{ water_daily_limit }} 棵不同的活树各浇 1 次水">今日浇水 {{ water_daily_used }}/{{ water_daily_limit }}</span>
-        {% if user.is_player and not user.is_staff and not user.is_superuser %}
-          <span class="role-badge role-badge-player">🎮 {{ user.member_tier_label }}</span>
-        {% elif can_plant_more %}
+        {% if can_plant_more %}
           {% if my_active_trees_count == 1 %}
             <a class="btn btn-ghost btn-sm" href="{% url 'tree_detail' my_active_tree.pk %}">我的树 ({{ my_active_trees_count }}/{{ my_max_active_trees }})</a>
           {% elif my_active_trees_count > 1 %}
@@ -141,7 +139,7 @@
   {% else %}
     <div class="card-pad">
       {% if stage_filter == 'all' and genre_filter == 'all' %}
-        <p class="help" style="margin:0 0 12px;">谷林刚开垦出来，还没有种树人种下第一棵游戏树。</p>
+        <p class="help" style="margin:0 0 12px;">谷林刚开垦出来，还没有谷民种下第一棵游戏树。</p>
         {% if can_plant_more %}
           <a class="btn btn-sm" href="{% url 'tree_plant' %}">种下布丁谷的第一棵益智游戏树</a>
         {% endif %}

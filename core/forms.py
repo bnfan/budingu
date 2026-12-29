@@ -72,9 +72,7 @@ class PostForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if user is not None and getattr(user, "is_authenticated", False) and (
-            user.is_creator or user.is_staff or user.is_superuser
-        ):
+        if user is not None and getattr(user, "is_authenticated", False):
             qs = ProjectTree.objects.filter(owner=user).order_by("-stage_updated_at", "-created_at")
             if qs.exists():
                 self.fields["tree"].queryset = qs
@@ -199,12 +197,6 @@ USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9]{3,15}$")
 
 
 class InviteRegisterForm(UserCreationForm):
-    role = forms.ChoiceField(
-        choices=User.ROLE_CHOICES,
-        required=False,
-        initial=User.ROLE_CREATOR,
-        label="选择你的社区身份（注册后不可切换）",
-    )
     invite_code = forms.CharField(
         max_length=32,
         required=True,
@@ -239,25 +231,23 @@ class InviteRegisterForm(UserCreationForm):
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ("role", "username", "email")
+        fields = ("username", "email")
 
-    def __init__(self, *args, open_registration: bool = False, **kwargs):
+    def __init__(self, *args, open_registration: bool = False, allow_legend_pass: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
         self.open_registration = open_registration
+        self.allow_legend_pass = allow_legend_pass
         self._invite_obj = None
-        # Allow role-dependent validation in clean(): Creator always requires a code,
-        # while Player only requires a code when open_registration is disabled.
         self.fields["invite_code"].required = False
-        self.fields["invite_code"].label = "邀请码（种树人必填 · 试玩官选填）"
-        self.fields["invite_code"].widget.attrs["placeholder"] = "种树人必填 BDG-XXXX-XXXX；试玩官选填"
-
-    def clean_role(self):
-        raw = (self.cleaned_data.get("role") or "").strip()
-        if not raw:
-            return User.ROLE_CREATOR
-        if raw not in (User.ROLE_CREATOR, User.ROLE_PLAYER):
-            raise forms.ValidationError("请选择有效的社区身份（种树人或试玩官）。")
-        return raw
+        if allow_legend_pass:
+            self.fields["invite_code"].label = "邀请码（传奇大牧场免邀直通）"
+            self.fields["invite_code"].widget.attrs["placeholder"] = "已获传奇大牧场破格资格，无需填写"
+        elif open_registration:
+            self.fields["invite_code"].label = "邀请码（选填）"
+            self.fields["invite_code"].widget.attrs["placeholder"] = "选填 BDG-XXXX-XXXX"
+        else:
+            self.fields["invite_code"].label = "邀请码（必填）"
+            self.fields["invite_code"].widget.attrs["placeholder"] = "例如 BDG-XXXX-XXXX（必填）"
 
     def clean_username(self):
         username = (self.cleaned_data.get("username") or "").strip()
@@ -297,16 +287,14 @@ class InviteRegisterForm(UserCreationForm):
 
     def clean(self):
         cleaned = super().clean()
-        role = cleaned.get("role") or User.ROLE_CREATOR
         invite_code = cleaned.get("invite_code") or ""
         if not invite_code and "invite_code" not in self.errors:
-            if role == User.ROLE_CREATOR:
-                self.add_error(
-                    "invite_code",
-                    "种树人实行审核邀请制，必须填写邀请码；如暂无邀请码，请先前往「敲门入谷」提交申请。",
-                )
-            elif not self.open_registration:
-                self.add_error("invite_code", "当前暂未开放自由注册，请填写邀请码。")
+            if self.allow_legend_pass or self.open_registration:
+                return cleaned
+            self.add_error(
+                "invite_code",
+                "布丁谷实行邀请制，请填写邀请码（或在《围住小野马》打出当日传奇大牧场免邀直通）。",
+            )
         return cleaned
 
 
@@ -351,12 +339,8 @@ class ProfileEditForm(forms.ModelForm):
                 self.instance.normalized_avatar_config,
                 ensure_ascii=False,
             )
-            if self.instance.is_player:
-                self.fields["working_on"].label = "最近在玩什么益智游戏（必填，4–30 字）"
-                self.fields["working_on"].widget.attrs["placeholder"] = "例如：刚通关 Baba Is You，爱玩极简逻辑推箱"
-            else:
-                self.fields["working_on"].label = "最近在打磨什么益智游戏（必填，4–30 字）"
-                self.fields["working_on"].widget.attrs["placeholder"] = "例如：用 Web 写一个只有 1 条规则的极简解谜"
+            self.fields["working_on"].label = "最近在折腾什么（必填，4–30 字）"
+            self.fields["working_on"].widget.attrs["placeholder"] = "例如：写一个只有 1 条规则的极简解谜 / 沉迷逻辑推箱"
         if not can_showcase:
             for field_name in ("showcase_name", "showcase_tagline", "showcase_url"):
                 self.fields.pop(field_name, None)
@@ -459,7 +443,7 @@ class ProjectTreePlantForm(forms.ModelForm):
         max_length=140,
         label="种树寄语（选填）",
         widget=forms.TextInput(
-            attrs={"placeholder": "例如：刚跑通前 5 关核心规则，欢迎试玩官来测难度曲线"}
+            attrs={"placeholder": "例如：刚跑通前 5 关核心规则，欢迎谷民来测难度曲线"}
         ),
     )
 

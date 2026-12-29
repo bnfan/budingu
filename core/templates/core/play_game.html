@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %} · 布丁谷{% endblock %}
-{% block meta_description %}{% if tree %}{{ tree.name }}（{{ tree.get_genre_display }}）：{{ tree.tagline }} — 在布丁谷浏览器免登录直接开玩，与试玩官一起切磋解法。{% else %}布丁谷 Web 益智小游戏直玩游乐场。{% endif %}{% endblock %}
+{% block meta_description %}{% if tree %}{{ tree.name }}（{{ tree.get_genre_display }}）：{{ tree.tagline }} — 在布丁谷浏览器免登录直接开玩，与谷民一起切磋解法。{% else %}布丁谷 Web 益智小游戏直玩游乐场。{% endif %}{% endblock %}
 {% block og_title %}{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %} · 布丁谷{% endblock %}
 {% block og_description %}{% if tree %}{{ tree.tagline }}{% else %}在布丁谷浏览器直玩烧脑像素益智小游戏{% endif %}{% endblock %}
 
@@ -125,7 +125,7 @@
   <div class="play-inline-footer">
     <span class="play-inline-owner">
       {% if tree %}
-        种树人：<a href="{% url 'profile' tree.owner.username %}" style="font-weight:600;text-decoration:underline;">{{ tree.owner.username }}</a>
+        作者：<a href="{% url 'profile' tree.owner.username %}" style="font-weight:600;text-decoration:underline;">{{ tree.owner.username }}</a>
       {% else %}
         布丁谷
       {% endif %}
@@ -218,8 +218,8 @@
       </form>
     {% else %}
       <p class="help" style="margin:0;">
-        免登录可直接畅玩；想把你的战绩晒在下方、参与解法切磋或升级试玩官，欢迎
-        <a href="{% url 'knock' %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a>（试玩官开放注册，免审核）或
+        免登录可直接畅玩；想在下方交流解法、成为社区成员，欢迎
+        <a href="{% url 'knock' %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a>（邀请制 · 在《围住小野马》打出传奇大牧场可免邀直通）或
         <a href="{% url 'login' %}?next={{ request.path }}" style="color:var(--maple);text-decoration:underline;">登录</a>。
       </p>
     {% endif %}
@@ -230,16 +230,16 @@
       {% for note in tree_notes %}
         <li id="note-{{ note.pk }}" class="sandbox-note">
           <div class="media-row">
-            <a class="author-token feed-avatar" href="{% url 'profile' note.author.username %}" title="{{ note.author.username }}（{{ note.author.role_label }}）">
+            <a class="author-token feed-avatar" href="{% url 'profile' note.author.username %}" title="{{ note.author.username }}（{{ note.author.member_tier_label }}）">
               <img src="{{ note.author.avatar_url }}" alt="{{ note.author.username }}">
             </a>
             <div class="media-body">
               <div class="comment-meta" style="margin-bottom:4px;">
                 <a href="{% url 'profile' note.author.username %}"><strong>{{ note.author.username }}</strong></a>
                 {% if note.author_id == tree.owner_id %}
-                  <span class="post-tag" style="padding:0 5px;font-size:11px;">种树人</span>
+                  <span class="post-tag" style="padding:0 5px;font-size:11px;">作者</span>
                 {% else %}
-                  <span class="role-badge role-badge-{{ note.author.role }}" style="font-size:10px;padding:0 5px;">{{ note.author.member_tier_label }}</span>
+                  <span class="post-tag" style="font-size:10px;padding:0 5px;">{{ note.author.member_tier_label }}</span>
                 {% endif %}
                 <span class="meta-dot">·</span>
                 <span>{{ note.created_at|date:"Y-m-d H:i" }}</span>

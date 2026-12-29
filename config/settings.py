@@ -160,7 +160,9 @@ KNOCK_COOLDOWN_DAYS = int(os.environ.get("KNOCK_COOLDOWN_DAYS", "30"))
 KNOCK_EMAIL_COOLDOWN_LIMIT = int(os.environ.get("KNOCK_EMAIL_COOLDOWN_LIMIT", "2"))
 KNOCK_IP_DAILY_LIMIT = int(os.environ.get("KNOCK_IP_DAILY_LIMIT", "2"))
 KNOCK_MIN_SUBMIT_SECONDS = int(os.environ.get("KNOCK_MIN_SUBMIT_SECONDS", "4"))
-OPEN_REGISTRATION = os.environ.get("OPEN_REGISTRATION", "1") == "1"
+# Invite-only by default (both Creators and Players require an invite code,
+# unless the player earned a Trap Pony Legend Pass by hitting the daily optimal).
+OPEN_REGISTRATION = os.environ.get("OPEN_REGISTRATION", "0") == "1"
 KNOCK_OPEN = os.environ.get("KNOCK_OPEN", "1") == "1"
 TRUST_CLOUDFLARE_HEADERS = os.environ.get("TRUST_CLOUDFLARE_HEADERS", "0" if DEBUG else "1") == "1"
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()

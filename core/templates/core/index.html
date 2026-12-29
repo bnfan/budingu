@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}
-  {% if feed == 'bookmarks' %}我的收藏{% elif feed == 'latest' %}最新讨论{% else %}首页 · 益智 Web 小游戏开发社区{% endif %} · 布丁谷
+  {% if feed == 'bookmarks' %}我的收藏{% elif feed == 'latest' %}最新讨论{% else %}首页 · 邀请制Puzzle小游戏交流社区{% endif %} · 布丁谷
 {% endblock %}
 
 {% block content %}
@@ -82,7 +82,7 @@
     <ul class="post-list">
       {% for post in page_obj %}
         <li class="post-row">
-          <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}（{{ post.author.role_label }}）">
+          <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}（{{ post.author.member_tier_label }}）">
             <img src="{{ post.author.avatar_url }}" alt="{{ post.author.username }}">
           </a>
 
@@ -105,7 +105,6 @@
 
             <div class="post-meta">
               <a href="{% url 'profile' post.author.username %}">{{ post.author.username }}</a>
-              <span class="role-badge role-badge-{{ post.author.role }}" style="font-size:10px;padding:0 5px;">{{ post.author.role_label }}</span>
               <span class="meta-dot">·</span>
               <span>{{ post.created_at|timesince }}前</span>
               <span class="meta-dot">·</span>

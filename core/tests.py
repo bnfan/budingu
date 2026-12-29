@@ -704,7 +704,11 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(resp, "首页排序算法")
         self.assertContains(resp, "(热茶数 + 1) ÷ (发布小时数 + 2)")
         self.assertContains(resp, "种一棵树最好的机会是十年前，其次是现在。")
-        self.assertContains(resp, "双身份与独立升级路线")
+        self.assertContains(resp, "谷民等级与成长路线")
+        self.assertContains(resp, "布丁小农")
+        self.assertContains(resp, "布丁耕者")
+        self.assertContains(resp, "布丁老农")
+        self.assertNotContains(resp, "见习试玩官")
         self.assertContains(resp, "冷启动期暂不设静默期")
         self.assertNotContains(resp, "L0 见习新客")
 
@@ -2646,15 +2650,14 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertNotIn("<script>", rendered)
         self.assertIn("安全提示</span>", rendered)
 
-    def test_dual_role_open_and_invite_only_registration(self):
-        # Open registration (default): player can sign up directly without invite code
+    def test_unified_member_open_and_invite_only_registration(self):
+        # Open registration override: any user can register directly without invite code as L1 布丁小农
         with override_settings(OPEN_REGISTRATION=True, TURNSTILE_SITE_KEY="", TURNSTILE_SECRET_KEY=""):
             # Underscore, hyphen, and >15 chars are rejected (3-15 letters and digits only)
             for bad_name in ("new_player", "new-player", "abcdefghijklmnop"):
                 bad_resp = self.client.post(
                     reverse("register"),
                     {
-                        "role": User.ROLE_PLAYER,
                         "username": bad_name,
                         "email": "newplayer@example.com",
                         "password1": "StrongPass123!",
@@ -2667,7 +2670,6 @@ class PuzzleCommunityV1Tests(TestCase):
             resp = self.client.post(
                 reverse("register"),
                 {
-                    "role": User.ROLE_PLAYER,
                     "username": "newplayer99",
                     "email": "newplayer@example.com",
                     "password1": "StrongPass123!",
@@ -2675,79 +2677,46 @@ class PuzzleCommunityV1Tests(TestCase):
                 },
             )
             self.assertRedirects(resp, reverse("home"))
-            new_player = User.objects.get(username="newplayer99")
-            self.assertTrue(new_player.is_player)
-            self.assertEqual(new_player.member_tier_label, "见习试玩官")
-            self.assertEqual(new_player.max_active_trees, 0)
+            new_member = User.objects.get(username="newplayer99")
+            self.assertEqual(new_member.role_label, "谷民")
+            self.assertEqual(new_member.member_tier_label, "布丁小农")
+            self.assertEqual(new_member.max_active_trees, 3)
 
-            # Even with OPEN_REGISTRATION=True, Creator (种树人) MUST supply a valid invite code
+            # Unified entry points to 敲门入谷, showing Legend Pass shortcut & knock form
             self.client.logout()
-            creator_no_code = self.client.post(
-                reverse("register"),
-                {
-                    "role": User.ROLE_CREATOR,
-                    "username": "nocodecreator",
-                    "email": "nocodecreator@example.com",
-                    "password1": "StrongPass123!",
-                    "password2": "StrongPass123!",
-                },
-            )
-            self.assertEqual(creator_no_code.status_code, 200)
-            self.assertContains(creator_no_code, "种树人实行审核邀请制，必须填写邀请码")
-            self.assertFalse(User.objects.filter(username="nocodecreator").exists())
-
-            # Unified entry points to 敲门入谷, which routes players to direct signup & creators to knock form
             home_anon = self.client.get(reverse("home"))
             self.assertContains(home_anon, "敲门入谷")
             knock_page = self.client.get(reverse("knock"))
-            self.assertContains(knock_page, "试玩官（Player）")
-            self.assertContains(knock_page, "种树人（Creator）")
-            self.assertContains(knock_page, "邀请码申请")
+            self.assertContains(knock_page, "申请入谷邀请码")
+            self.assertContains(knock_page, "传奇大牧场")
             self.assertContains(knock_page, "已有邀请码，直接注册")
-            self.assertContains(knock_page, f"{reverse('register')}?role=player")
-            self.assertContains(knock_page, f"{reverse('register')}?role=creator")
 
-            # Player can ALSO optionally use a friend's invite code to join the invite tree
-            player_inv = InviteCode.objects.create(created_by=self.creator, note="邀请试玩官老友")
-            player_with_code = self.client.post(
+            # Optional friend invite code links the new member into the unified invite tree
+            friend_inv = InviteCode.objects.create(created_by=self.creator, note="邀请老友入谷")
+            with_code = self.client.post(
                 reverse("register"),
                 {
-                    "role": User.ROLE_PLAYER,
-                    "invite_code": player_inv.code,
+                    "invite_code": friend_inv.code,
                     "username": "invitedplayer",
                     "email": "invitedplayer@example.com",
                     "password1": "StrongPass123!",
                     "password2": "StrongPass123!",
                 },
             )
-            self.assertRedirects(player_with_code, reverse("home"))
-            inv_player = User.objects.get(username="invitedplayer")
-            self.assertTrue(inv_player.is_player)
-            self.assertEqual(inv_player.invited_by_id, self.creator.pk)
+            self.assertRedirects(with_code, reverse("home"))
+            inv_member = User.objects.get(username="invitedplayer")
+            self.assertEqual(inv_member.invited_by_id, self.creator.pk)
 
-            # Invite tree splits cleanly into 种树家族 and 玩官家族 (with cross-family inviter note)
+            # Unified invite tree renders all members together without split families
             tree_all = self.client.get(reverse("invite_tree"))
-            self.assertContains(tree_all, "种树家族")
-            self.assertContains(tree_all, "玩官家族")
+            self.assertContains(tree_all, "布丁谷家族树")
             self.assertContains(tree_all, "maker_one")
             self.assertContains(tree_all, "invitedplayer")
-            self.assertContains(tree_all, "推荐")
-            tree_creators = self.client.get(f"{reverse('invite_tree')}?family=creator")
-            self.assertEqual(tree_creators.context["family_filter"], "creator")
-            self.assertEqual(
-                {n["user"].username for n in tree_creators.context["creator_roots"]},
-                {"maker_one"},
-            )
-            self.assertNotContains(tree_creators, "开放注册制 · 益智游戏试玩与反馈脉络")
-            tree_players = self.client.get(f"{reverse('invite_tree')}?family=player")
-            self.assertEqual(tree_players.context["family_filter"], "player")
-            self.assertNotContains(tree_players, "审核邀请制 · 谷林作品创作者脉络")
-            self.assertEqual(
-                {n["user"].username for n in tree_players.context["player_roots"]},
-                {"tester_one", "newplayer99", "invitedplayer"},
-            )
+            self.assertContains(tree_all, "布丁小农")
+            self.assertNotContains(tree_all, "玩官家族")
+            self.assertNotContains(tree_all, "种树家族")
 
-        # Invite-only mode: even players cannot register without a code
+        # Invite-only mode (default): cannot register without an invite code
         self.client.logout()
         self.creator.invite_quota = 2
         self.creator.save(update_fields=["invite_quota"])
@@ -2755,7 +2724,6 @@ class PuzzleCommunityV1Tests(TestCase):
             blocked = self.client.post(
                 reverse("register"),
                 {
-                    "role": User.ROLE_PLAYER,
                     "username": "nocodeuser",
                     "email": "nocode@example.com",
                     "password1": "StrongPass123!",
@@ -2765,12 +2733,11 @@ class PuzzleCommunityV1Tests(TestCase):
             self.assertEqual(blocked.status_code, 200)
             self.assertFalse(User.objects.filter(username="nocodeuser").exists())
 
-            # With valid invite code, creator registers and links inviter
-            inv = InviteCode.objects.create(created_by=self.creator, note="邀请新种树人")
+            # With valid invite code, registers as L1 布丁小农 and links inviter
+            inv = InviteCode.objects.create(created_by=self.creator, note="邀请新谷民")
             ok = self.client.post(
                 reverse("register"),
                 {
-                    "role": User.ROLE_CREATOR,
                     "invite_code": inv.code,
                     "username": "invitedmaker",
                     "email": "invitedmaker@example.com",
@@ -2780,32 +2747,19 @@ class PuzzleCommunityV1Tests(TestCase):
             )
             self.assertRedirects(ok, reverse("home"))
             invited_maker = User.objects.get(username="invitedmaker")
-            self.assertTrue(invited_maker.is_creator)
+            self.assertEqual(invited_maker.member_tier_label, "布丁小农")
+            self.assertEqual(invited_maker.max_active_trees, 3)
             self.assertEqual(invited_maker.invited_by_id, self.creator.pk)
 
-    def test_player_cannot_plant_and_upgrades_via_adopted_feedback(self):
-        from django.core.exceptions import ValidationError
+    def test_unified_member_can_plant_and_upgrades_via_adopted_feedback(self):
+        # Every resident (even legacy ROLE_PLAYER DB value) is a unified 谷民 and can plant up to 3/6/12 trees
+        self.assertEqual(self.player.role_label, "谷民")
+        self.assertEqual(self.player.member_tier_label, "布丁小农")
+        self.assertEqual(self.player.max_active_trees, 3)
 
-        # Player cannot plant via GET/POST or model clean()
         self.client.force_login(self.player)
-        self.assertRedirects(self.client.get(reverse("tree_plant")), reverse("forest"))
-        self.assertRedirects(
-            self.client.post(
-                reverse("tree_plant"),
-                {
-                    "name": "PlayerIllegalTree",
-                    "tagline": "试玩官不能种树",
-                    "started_on": timezone.localdate().isoformat(),
-                    "species": "maple",
-                    "stage": ProjectTree.STAGE_SEED,
-                },
-            ),
-            reverse("forest"),
-        )
-        self.assertEqual(ProjectTree.objects.count(), 0)
-        illegal = ProjectTree(owner=self.player, name="Bad", tagline="No", species="maple")
-        with self.assertRaises(ValidationError):
-            illegal.clean()
+        plant_get = self.client.get(reverse("tree_plant"))
+        self.assertEqual(plant_get.status_code, 200)
 
         # Creator plants a puzzle game tree
         tree = ProjectTree.objects.create(
@@ -2819,7 +2773,7 @@ class PuzzleCommunityV1Tests(TestCase):
             stage=ProjectTree.STAGE_SAPLING,
         )
 
-        # Player leaves 5 feedback notes; non-owner cannot adopt
+        # Resident leaves 15 feedback notes; non-owner cannot adopt
         notes = [
             TreeNote.objects.create(
                 tree=tree,
@@ -2841,8 +2795,8 @@ class PuzzleCommunityV1Tests(TestCase):
             403,
         )
 
-        # Adopt 5 notes -> player upgrades from L1 见习试玩官 to L2 资深试玩官 (quota=1)
-        self.assertEqual(self.player.member_tier_label, "见习试玩官")
+        # Adopt 5 notes -> upgrades from L1 布丁小农 (3 trees) to L2 布丁耕者 (6 trees + invite unlock)
+        self.assertEqual(self.player.member_tier_label, "布丁小农")
         for n in notes[:5]:
             resp = self.client.post(
                 reverse("tree_note_adopt", args=[n.pk]),
@@ -2853,29 +2807,29 @@ class PuzzleCommunityV1Tests(TestCase):
         self.player.refresh_from_db()
         self.assertEqual(self.player.adopted_feedback_count(), 5)
         self.assertTrue(self.player.invite_unlocked)
-        self.assertEqual(self.player.member_tier_label, "资深试玩官")
-        self.assertEqual(self.player.max_active_trees, 0)
+        self.assertEqual(self.player.member_tier_label, "布丁耕者")
+        self.assertEqual(self.player.max_active_trees, 6)
 
-        # Player receives unread adoption notification and sees archive on profile
+        # Resident receives unread adoption notification and sees unified profile with plant CTA & adopted feedback
         self.assertGreaterEqual(self.player.unread_notifications_count(), 5)
         self.client.force_login(self.player)
         notif_resp = self.client.get(reverse("notifications"))
         self.assertContains(notif_resp, "采纳了你的试玩反馈")
         prof_resp = self.client.get(reverse("profile", args=[self.player.username]))
-        self.assertContains(prof_resp, "资深试玩官")
-        self.assertContains(prof_resp, "获采纳有效反馈 5 次")
-        self.assertNotContains(prof_resp, "去谷林种下你的第一棵游戏树")
+        self.assertContains(prof_resp, "布丁耕者")
+        self.assertContains(prof_resp, "有效反馈")
+        self.assertContains(prof_resp, "去谷林种下你的第一棵游戏树")
 
-        # Adopt up to 15 notes -> player upgrades to L3 首席试玩官
+        # Adopt up to 15 notes -> upgrades to L3 布丁老农 (12 trees + flag + showcase)
         self.client.force_login(self.creator)
         for n in notes[5:]:
             self.client.post(reverse("tree_note_adopt", args=[n.pk]))
         self.player.refresh_from_db()
         self.assertTrue(self.player.is_l3_cultivator())
-        self.assertEqual(self.player.member_tier_label, "首席试玩官")
+        self.assertEqual(self.player.member_tier_label, "布丁老农")
         self.assertTrue(self.player.can_flag_posts)
         self.assertTrue(self.player.can_showcase_project)
-        self.assertEqual(self.player.max_active_trees, 0)
+        self.assertEqual(self.player.max_active_trees, 12)
 
     def test_puzzle_filters_home_strip_post_kind_and_play_shell(self):
         from pathlib import Path
@@ -3076,13 +3030,15 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(r_lower.status_code, 200)
         self.assertEqual(r_lower.json()["my_best"]["score"], 26)
 
-        # Guest 1 submits 14, Guest 2 submits 21
+        # Guest 1 submits 14 (below today's optimal 15 -> NO legend pass), Guest 2 submits 21 (>= optimal -> gets Legend Pass!)
         self.client.logout()
-        self.client.post(
+        r_g1 = self.client.post(
             submit_url,
             data=json.dumps({"day_key": day_key, "score": 14, "steps": 10, "used_undo": False, "guest_token": "tp_guest_aaa"}),
             content_type="application/json",
         )
+        self.assertEqual(r_g1.status_code, 200)
+        self.assertEqual(r_g1.json()["legend_pass_url"], "")
         r_g2 = self.client.post(
             submit_url,
             data=json.dumps({"day_key": day_key, "score": 21, "steps": 12, "used_undo": False, "guest_token": "tp_guest_bbb"}),
@@ -3104,23 +3060,45 @@ class PuzzleCommunityV1Tests(TestCase):
                 {"score": 26, "count": 1},
             ],
         )
+        self.assertIn("legend=", d_g2["legend_pass_url"])
 
-        # Guest 2 registers as a player with ?next=/play/trap-pony/?fullscreen=1 and gets redirected back
+        # Under default invite-only mode, registering without invite code or legend pass is blocked
         next_path = "/play/trap-pony/?fullscreen=1"
-        reg_resp = self.client.post(
+        blocked_reg = self.client.post(
             reverse("register"),
             {
-                "role": User.ROLE_PLAYER,
-                "username": "ponyhero",
-                "email": "ponyhero@example.com",
+                "username": "noinviteuser",
+                "email": "noinvite@example.com",
                 "password1": "StrongPass123!",
                 "password2": "StrongPass123!",
                 "next": next_path,
             },
         )
+        self.assertEqual(blocked_reg.status_code, 200)
+        self.assertFalse(User.objects.filter(username="noinviteuser").exists())
+
+        # Guest 2 visits their Legend Pass URL, registers WITHOUT an invite code, and gets redirected back!
+        import urllib.parse
+        parsed_lp = urllib.parse.urlparse(d_g2["legend_pass_url"])
+        legend_token = urllib.parse.parse_qs(parsed_lp.query)["legend"][0]
+        lp_page = self.client.get(d_g2["legend_pass_url"])
+        self.assertEqual(lp_page.status_code, 200)
+        self.assertContains(lp_page, "传奇大牧场破格入谷资格已激活")
+
+        reg_resp = self.client.post(
+            reverse("register"),
+            {
+                "username": "ponyhero",
+                "email": "ponyhero@example.com",
+                "password1": "StrongPass123!",
+                "password2": "StrongPass123!",
+                "next": next_path,
+                "legend": legend_token,
+            },
+        )
         self.assertRedirects(reg_resp, next_path, fetch_redirect_response=False)
 
-        # On return, fetching daily stats with guest_token automatically claims the guest score!
+        # On return, score is ALREADY claimed and single-use legend token cannot be reused!
         r_claim = self.client.get(stats_url + f"?day={day_key}&guest_token=tp_guest_bbb")
         self.assertEqual(r_claim.status_code, 200)
         d_claim = r_claim.json()
@@ -3130,6 +3108,22 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertFalse(d_claim["leaderboard"][1]["is_guest"])
         self.assertTrue(d_claim["leaderboard"][1]["is_me"])
         self.assertEqual(GameDailyScore.objects.filter(slug="trap-pony", day_key=day_key).count(), 3)
+
+        # Reusing the exact same legend token for a second account MUST fail!
+        self.client.logout()
+        reuse_resp = self.client.post(
+            reverse("register"),
+            {
+                "username": "secondhero",
+                "email": "secondhero@example.com",
+                "password1": "StrongPass123!",
+                "password2": "StrongPass123!",
+                "legend": legend_token,
+            },
+        )
+        self.assertEqual(reuse_resp.status_code, 200)
+        self.assertFalse(User.objects.filter(username="secondhero").exists())
+        self.client.force_login(User.objects.get(username="ponyhero"))
 
         # Seed 9 more high-scoring guests -> total 12 players; verify Top 10 + 12th player pinned at bottom
         for i in range(9):

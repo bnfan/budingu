@@ -2611,11 +2611,19 @@
         if (isLuxuryOrAbove) {
           var seedTag = (state && state.dailyKey ? state.dailyKey : dailyInfo.key) + ':' + qualifyScore + ':' + getOrCreateGuestToken();
           var beatPct = 95 + (hashString(seedTag) % 5);
-          html +=
-            '<div class="daily-rank-cta">' +
-              '你的智商打败了 <strong>' + beatPct + '%</strong> 人 · ' +
-              '<a href="' + escapeHtml(stats.register_url || '/register/?role=player') + '" target="_top">欢迎入住布丁谷</a>' +
-            '</div>';
+          if (stats.legend_pass_url) {
+            html +=
+              '<div class="daily-rank-cta">' +
+                '👑 你的智商打败了 <strong>' + beatPct + '%</strong> 人 · ' +
+                '<a href="' + escapeHtml(stats.legend_pass_url) + '" target="_top">免邀请码入住布丁谷 &rarr;</a>' +
+              '</div>';
+          } else {
+            html +=
+              '<div class="daily-rank-cta">' +
+                '你的智商打败了 <strong>' + beatPct + '%</strong> 人 · ' +
+                '<a href="' + escapeHtml(stats.knock_url || '/knock/') + '" target="_top">欢迎入住布丁谷</a>' +
+              '</div>';
+          }
         }
       }
       return html;

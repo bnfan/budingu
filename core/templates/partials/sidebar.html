@@ -10,15 +10,13 @@
       <div style="min-width:0;flex:1;">
         <div style="font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <a href="{% url 'profile' user.username %}">{{ user.username }}</a>
-          <span class="role-badge role-badge-{{ user.role }}">{{ user.member_tier_label }}</span>
+          <span class="post-tag" style="font-size:11px;padding:0 6px;">{{ user.member_tier_label }}</span>
         </div>
         <div class="help" style="margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
           {% if user.working_on %}
             {{ user.working_on }}
-          {% elif user.is_player %}
-            去资料写一句最近在玩的益智游戏
           {% else %}
-            去资料写一句正在打磨的益智游戏
+            去资料写一句最近在折腾或常玩的益智游戏
           {% endif %}
         </div>
       </div>
@@ -61,12 +59,7 @@
         {% endif %}
         <span>我的提醒{% if unread_notifications_count %} ({{ unread_notifications_count }}){% endif %}</span>
       </a>
-      {% if user.is_player and not user.is_staff and not user.is_superuser %}
-        <a href="{% url 'forest' %}">
-          <img class="px-icon" src="{% static 'icons/water-drop-lit.svg' %}" alt="">
-          <span>去试玩游戏</span>
-        </a>
-      {% elif sidebar_user_active_trees_count == 1 %}
+      {% if sidebar_user_active_trees_count == 1 %}
         <a href="{% url 'tree_detail' sidebar_user_active_tree.pk %}">
           <img class="px-icon" src="{{ sidebar_user_active_tree.icon_url }}" alt="">
           <span>我的游戏树</span>
@@ -105,7 +98,7 @@
       <div style="font-weight:700;font-size:15px;">你好啊，陌生的旅人！</div>
     </div>
     <p class="help" style="margin: 0 0 12px; line-height: 1.55;">
-      布丁谷是益智小游戏爱好者的乐园！在这里，你可以成为<strong>种树人（Creator）</strong>，发布自己创作的益智小游戏作品，也可以成为<strong>试玩官（Player）</strong>，体验各类创意益智小游戏。入住这里，需要带点脑子，准备好了么？
+      布丁谷是一个小而安静的<strong>邀请制Puzzle小游戏交流社区</strong>：AI 时代只要有热爱，人人都能开发游戏。在这里可以直玩独立益智作品、切磋关卡设计，也可以种下自己的游戏树。入住需要带点脑子，准备好了么？
     </p>
     <div style="display:flex; gap:8px;">
       <a class="btn" style="flex:1;" href="{% url 'knock' %}">敲门入谷</a>

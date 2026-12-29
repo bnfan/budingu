@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}关于布丁谷 · 益智 Web 小游戏开发社区{% endblock %}
+{% block title %}关于布丁谷 · 邀请制Puzzle小游戏交流社区{% endblock %}
 
 {% block content %}
 <article class="card card-pad about-article">
@@ -9,7 +9,7 @@
     <img class="brand-logo" src="{% static maple_logo_path %}" alt="布丁谷{{ maple_season_label }}" style="width:36px;height:36px;">
     <div>
       <h1 style="margin:0;font-size:22px;">关于布丁谷</h1>
-      <div class="help" style="margin:2px 0 0;">About · budingu.com · 益智 Web 小游戏开发社区</div>
+      <div class="help" style="margin:2px 0 0;">About · budingu.com · 邀请制Puzzle小游戏交流社区</div>
     </div>
   </div>
 
@@ -17,27 +17,19 @@
     <blockquote class="about-tree-quote" style="margin-bottom:16px;">
       <p style="margin:0;"><strong>种一棵树最好的机会是十年前，其次是现在。</strong></p>
     </blockquote>
-    <p>布丁谷（budingu.com）是一个纯粹、低噪音的 <strong>益智 Web 小游戏开发与试玩社区</strong>。AI 让一个人几周内就能做出一款机制精巧的 Web 益智小游戏，但独立创作者依然缺懂行的试玩反馈，爱动脑的玩家依然难找无广告、有巧思的烧脑小游戏。</p>
+    <p><strong>AI 时代，只要有热爱，人人都能开发游戏。</strong>布丁谷（budingu.com）是一个为益智小游戏爱好者打造的 <strong>邀请制Puzzle小游戏交流社区</strong>——无论你是脑海里刚冒出一个精巧谜题点子的新手，还是爱动脑、爱拆解关卡机制的玩家，都能在这里把灵感做成浏览器直玩的小游戏，找到无广告的好作品与懂行的试玩反馈。</p>
     <p>做一款益智游戏就像种一棵树——从第一条规则的「播种」、可玩原型的「抽芽」、收集反馈调手感的「树苗」，到上线「成树」、收获口碑「结果」，或是验证后体面归档成「枯木」。“布丁”取自“布衣与白丁”，域名 budingu 也恰好拆成 bud-in-gu（老友在山谷）。希望每个爱设计谜题或爱解谜的人，都能在这里遇到聊得来的老友。</p>
 
-    <h2 style="font-size:17px;margin:24px 0 10px;">双身份与独立升级路线</h2>
-    <p>为了保持角色纯粹、不混搅，布丁谷在注册时分为 <strong>种树人（创作者）</strong> 与 <strong>试玩官（玩家）</strong> 两种身份，<strong>注册后不可切换</strong>（如想同时体验另一种身份，可用另一邮箱单独注册账号）。两种身份各自拥有完整的 3 级成长路线：</p>
+    <h2 style="font-size:17px;margin:24px 0 10px;">谷民等级与成长路线</h2>
+    <p>所有入住布丁谷的成员统一为 <strong>谷民</strong>，既可以在谷林种下自己的益智游戏树，也可以试玩打磨其他谷民的作品、写走心反馈与参与讨论。社区设 3 级透明成长阶梯：</p>
 
-    <p style="margin-bottom:6px;"><strong>🌱 种树人路线（创作者）：</strong></p>
     <ul style="margin:0 0 14px;padding-left:20px;">
       {% if silent_hours %}
         <li><strong>L0 见习新客：</strong>入谷 {{ silent_hours }} 小时内（静默期），仅可在「沙盒」热身发言；主区可阅读、试玩与收藏，暂不能发帖、回复或递热茶。</li>
       {% endif %}
-      <li><strong>L1 布丁小农：</strong>{% if silent_hours %}通过静默期即正式入住{% else %}注册即正式入住（冷启动期暂不设静默期）{% endif %}，可在谷林同时种 <strong>3 棵</strong>活游戏树（含保密「神秘树」）、发帖与回复、采纳试玩官的有效反馈。</li>
-      <li><strong>L2 布丁耕者：</strong>正式入住满 10 天，且收获至少 5 位不同谷民的浇水或热茶赞赏，自动解锁老友邀请权，谷林可同时种 <strong>6 棵</strong>活树，并可收录「精选收录」外部佳作。</li>
-      <li><strong>L3 布丁老农：</strong>正式入住满 30 天，累计收获 ≥ 30 次浇水/热茶（来自 ≥ 10 位不同谷民）且零违规，解锁社区 <code>[标记]</code> 自动过滤权、主页「代表作品」展柜，谷林最多可同时种 <strong>12 棵</strong>活树（归档一棵补一棵）。</li>
-    </ul>
-
-    <p style="margin-bottom:6px;"><strong>🎮 试玩官路线（玩家）：</strong></p>
-    <ul style="margin:0 0 14px;padding-left:20px;">
-      <li><strong>L1 见习试玩官：</strong>注册即得，畅玩全站益智作品、每日给最多 10 棵活树浇水催更、在作品树下写试玩反馈、发评测与无剧透求助帖（试玩官不可种树）。</li>
-      <li><strong>L2 资深试玩官：</strong>正式入住满 10 天，且累计获种树人采纳 ≥ 5 次「有效反馈」（或收获 ≥ 5 位不同谷民热茶），自动解锁老友邀请权与资深试玩官徽章。</li>
-      <li><strong>L3 首席试玩官：</strong>正式入住满 30 天，累计获采纳 ≥ 15 次「有效反馈」（或累计收获 ≥ 30 杯热茶且来自 ≥ 10 位不同谷民）且零违规，解锁社区 <code>[标记]</code> 自动过滤权与主页「最爱推荐」展柜。</li>
+      <li><strong>L1 布丁小农：</strong>{% if silent_hours %}通过静默期即正式入住{% else %}注册即正式入住（冷启动期暂不设静默期）{% endif %}，畅玩全站益智作品、发帖与回复、每日给最多 10 棵活树浇水催更，并可在谷林同时种 <strong>3 棵</strong>活游戏树（含保密「神秘树」）。</li>
+      <li><strong>L2 布丁耕者：</strong>正式入住满 10 天，且收获至少 5 位不同谷民的浇水/热茶赞赏（或累计获树主采纳 ≥ 5 次「有效反馈」），自动解锁老友邀请权，谷林可同时种 <strong>6 棵</strong>活树，并可收录「精选收录」外部佳作。</li>
+      <li><strong>L3 布丁老农：</strong>正式入住满 30 天，零违规，且累计收获 ≥ 30 次浇水/热茶（来自 ≥ 10 位不同谷民）或累计获采纳 ≥ 15 次「有效反馈」，解锁社区 <code>[标记]</code> 自动过滤权、主页「代表作品」展柜，谷林最多可同时种 <strong>12 棵</strong>活树（归档一棵补一棵）。</li>
     </ul>
 
     <h2 style="font-size:17px;margin:24px 0 10px;">防剧透礼仪与内容规则</h2>
@@ -55,10 +47,10 @@
     </ul>
 
     <h2 style="font-size:17px;margin:24px 0 10px;">入谷方式、邀请机制与家族树</h2>
-    <p>全站浏览与试玩免登录开放，所有入谷入口统一在 <a href="{% url 'knock' %}">敲门入谷</a>：</p>
+    <p>全站浏览与试玩免登录开放，布丁谷实行<strong>邀请制</strong>入住，所有入口统一在 <a href="{% url 'knock' %}">敲门入谷</a>：</p>
     <ul style="margin:0 0 14px;padding-left:20px;">
-      <li><strong>试玩官（注册制）：</strong>{% if open_registration %}开放自助注册，无需邀请码即可直接入谷；若填写老谷民邀请码，也将计入公开的 <a href="{% url 'invite_tree' %}">家族树</a>。{% else %}当前暂未开放自由注册，请凭邀请码注册。{% endif %}</li>
-      <li><strong>种树人（审核邀请制）：</strong>必须凭有效邀请码注册（由老谷民发放，或在 <a href="{% url 'knock' %}">敲门入谷</a> 提交作品介绍，经守谷人审核通过后发送至邮箱）。</li>
+      <li><strong>老友邀请 / 敲门申请：</strong>凭老谷民发放的有效邀请码注册（将记入公开的 <a href="{% url 'invite_tree' %}">家族树</a>），或在 <a href="{% url 'knock' %}">敲门入谷</a> 提交简短介绍，经守谷人审核通过后发送邀请码至邮箱。</li>
+      <li><strong>凭实力破格直通：</strong>在 <a href="{% url 'play_game' 'trap-pony' %}?fullscreen=1">《围住小野马》</a> 中打出当日理论满分「👑 传奇大牧场」，可自动获得 24 小时单次有效的免邀请码直通资格，注册后自动认领满分战绩。</li>
       <li><strong>邀请责任：</strong>严禁有偿买卖邀请码；若受邀账号在入谷 30 天内因垃圾广告被封，邀请人将自动进入 30 天发码冷静期。</li>
     </ul>
 

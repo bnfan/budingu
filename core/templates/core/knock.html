@@ -4,61 +4,46 @@
 
 {% block content %}
 <div class="box">
-  <h2 style="margin-top:0;">敲门入谷</h2>
-  <p class="help" style="margin-bottom: 16px;">
-    请选择你的入谷身份（注册后不可切换）：
-  </p>
-
-  <div class="knock-gate-grid">
-    <div class="knock-gate-card knock-gate-player">
-      <div class="knock-gate-title">🎮 试玩官（Player）</div>
-      <div class="knock-gate-badge">开放注册 · 免审核</div>
-      <p class="knock-gate-desc">
-        游玩益智作品、浇水催更、写试玩反馈并升级试玩官。
-      </p>
-      <div class="knock-gate-actions">
-        {% if open_registration %}
-          <a href="{% url 'register' %}?role=player" class="btn btn-sm">直接注册 &rarr;</a>
-        {% else %}
-          <a href="{% url 'register' %}?role=player" class="btn btn-ghost btn-sm">凭邀请码注册 &rarr;</a>
-        {% endif %}
-      </div>
-    </div>
-
-    <div class="knock-gate-card knock-gate-creator">
-      <div class="knock-gate-title">🌱 种树人（Creator）</div>
-      <div class="knock-gate-badge knock-gate-badge-creator">审核邀请制</div>
-      <p class="knock-gate-desc">
-        在谷林种下你的 Web 益智游戏树、记录成长年轮并收集试玩反馈。
-      </p>
-      <div class="knock-gate-actions">
-        <button type="button" class="btn btn-sm" id="toggle-creator-apply" aria-controls="creator-apply-panel" aria-expanded="{% if submitted or form.errors or not knock_open or request.GET.apply == '1' %}true{% else %}false{% endif %}">邀请码申请</button>
-        <a href="{% url 'register' %}?role=creator" class="btn btn-ghost btn-sm">已有邀请码，直接注册</a>
-      </div>
-    </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <h2 style="margin:0;">敲门入谷</h2>
+    <a href="{% url 'register' %}" class="btn btn-ghost btn-sm">已有邀请码，直接注册 &rarr;</a>
   </div>
 
-  <section id="creator-apply-panel" class="knock-apply-panel" {% if not submitted and not form.errors and knock_open and request.GET.apply != '1' %}hidden{% endif %}>
-    <h3 style="margin:0 0 8px;font-size:15.5px;">🌱 种树人 · 邀请码申请</h3>
+  <p class="help" style="margin-bottom: 16px;">
+    布丁谷是一个小而安静的<strong>邀请制Puzzle小游戏交流社区</strong>。AI 时代只要有热爱，人人都能开发游戏——每位入谷成员均为<strong>谷民</strong>（布丁小农 &rarr; 布丁耕者 &rarr; 布丁老农），既可发布原创游戏树，也可试玩切磋、交流关卡设计。
+  </p>
+
+  <div style="margin-bottom:18px;padding:12px 14px;border-radius:8px;border:1px solid rgba(217,119,6,0.35);background:linear-gradient(135deg, rgba(245,158,11,0.08), rgba(45,134,89,0.06));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <div style="flex:1;min-width:220px;">
+      <div style="font-weight:700;font-size:14px;margin-bottom:3px;">👑 实力直通通道：无需等待审核</div>
+      <div class="help" style="margin:0;">
+        在每日益智挑战《围住小野马》中打出今日理论满分「传奇大牧场」，即可自动获得 24 小时免邀请码直通资格！
+      </div>
+    </div>
+    <a href="{% url 'play_game' 'trap-pony' %}?fullscreen=1" class="btn btn-sm">去挑战《围住小野马》&rarr;</a>
+  </div>
+
+  <section id="knock-apply-panel" class="knock-apply-panel" style="margin-top:0;">
+    <h3 style="margin:0 0 8px;font-size:15.5px;">🌱 申请入谷邀请码</h3>
     <p class="help" style="margin:0 0 14px;">
-      简单写两三句自我介绍和正在做的益智小游戏，守谷人看过后会把邀请码发到你的邮箱。
+      简单写两三句自我介绍（你在做的小游戏、或喜欢的益智谜题类型），守谷人看过后会把邀请码发到你的邮箱。
     </p>
 
     {% if not knock_open %}
       <div class="sandbox-banner" style="margin:0;">
-        当前公开敲门通道暂时关闭，种树人仅开放老谷民邀请入谷。如果你已有邀请码，请前往
-        <a href="{% url 'register' %}?role=creator" style="color:var(--maple);"><u>已有邀请码，直接注册</u></a>。
+        当前公开敲门通道暂时关闭，仅开放老谷民邀请或《围住小野马》传奇大牧场直通。如果你已有邀请码，请前往
+        <a href="{% url 'register' %}" style="color:var(--maple);"><u>已有邀请码，直接注册</u></a>。
       </div>
     {% else %}
       {% if submitted %}
         <div style="padding: 16px; background: var(--green-bg); border: 1px solid var(--green-border); border-radius: 6px;">
           <div style="font-weight: 600; margin-bottom: 6px;">已收到你的敲门入谷申请！</div>
           <div style="font-size: 13.5px; line-height: 1.65;">
-            守谷人审核通过后会把种树人邀请码发到你的邮箱（记得顺便留意垃圾箱）。收到后点击邮件里的链接即可直接入谷，无需再次提交。
+            守谷人审核通过后会把入谷邀请码发到你的邮箱（记得顺便留意垃圾箱）。收到后点击邮件里的链接即可直接入谷，无需再次提交。
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px;">
             <a href="{% url 'home' %}" class="btn">先去谷里逛逛</a>
-            <a href="{% url 'register' %}?role=creator" class="btn btn-ghost">已有邀请码，直接注册</a>
+            <a href="{% url 'register' %}" class="btn btn-ghost">已有邀请码，直接注册</a>
           </div>
         </div>
       {% else %}
@@ -99,24 +84,4 @@
     {% endif %}
   </section>
 </div>
-
-<script>
-(function () {
-  var btn = document.getElementById('toggle-creator-apply');
-  var panel = document.getElementById('creator-apply-panel');
-  if (!btn || !panel) return;
-  btn.addEventListener('click', function () {
-    var willShow = panel.hidden;
-    panel.hidden = !willShow;
-    btn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-    if (willShow) {
-      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      var emailInput = panel.querySelector('input[type="email"]');
-      if (emailInput) {
-        try { emailInput.focus(); } catch (err) {}
-      }
-    }
-  });
-})();
-</script>
 {% endblock %}

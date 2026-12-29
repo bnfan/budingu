@@ -841,6 +841,49 @@ def knock_request(request):
     )
 
 
+LEGEND_PASS_SIGNER_SALT = "budingu-legend-pass-v1"
+LEGEND_PASS_MAX_AGE_SECONDS = 86400  # 24 hours
+
+
+def _make_legend_pass_token(score_row: GameDailyScore) -> str:
+    signer = TimestampSigner(salt=LEGEND_PASS_SIGNER_SALT)
+    return signer.sign(f"{score_row.pk}:{score_row.day_key}:{score_row.guest_token}")
+
+
+def _resolve_legend_pass(token: str) -> GameDailyScore | None:
+    raw = (token or "").strip()
+    if not raw or len(raw) > 256:
+        return None
+    signer = TimestampSigner(salt=LEGEND_PASS_SIGNER_SALT)
+    try:
+        unsigned = signer.unsign(raw, max_age=LEGEND_PASS_MAX_AGE_SECONDS)
+    except (BadSignature, SignatureExpired):
+        return None
+    parts = unsigned.split(":", 2)
+    if len(parts) != 3:
+        return None
+    pk_str, day_key, guest_token = parts
+    try:
+        row_pk = int(pk_str)
+    except ValueError:
+        return None
+    if not guest_token:
+        return None
+    row = GameDailyScore.objects.filter(
+        pk=row_pk,
+        slug="trap-pony",
+        day_key=day_key,
+        guest_token=guest_token,
+        user__isnull=True,
+    ).first()
+    if row is None:
+        return None
+    optimal = get_game_optimal_score("trap-pony", day_key)
+    if optimal is None or row.score < optimal:
+        return None
+    return row
+
+
 def register(request):
     raw_next = (request.POST.get("next") or request.GET.get("next") or "").strip()
     next_url = (
@@ -852,20 +895,17 @@ def register(request):
     if request.user.is_authenticated:
         return redirect(next_url or "home")
 
-    open_registration = getattr(settings, "OPEN_REGISTRATION", True)
+    open_registration = getattr(settings, "OPEN_REGISTRATION", False)
+    raw_legend = (request.POST.get("legend") or request.GET.get("legend") or "").strip()
+    legend_row = _resolve_legend_pass(raw_legend) if raw_legend else None
+    legend_invalid = bool(raw_legend and legend_row is None)
+
     turnstile_site_key = getattr(settings, "TURNSTILE_SITE_KEY", "")
     turnstile_secret_key = getattr(settings, "TURNSTILE_SECRET_KEY", "")
-    turnstile_enabled = bool(open_registration and turnstile_site_key and turnstile_secret_key)
+    turnstile_enabled = bool((open_registration or legend_row is not None) and turnstile_site_key and turnstile_secret_key)
 
     initial = {}
-    raw_role = request.GET.get("role", "").strip().lower()
     raw_code = request.GET.get("code", "").strip().upper()
-    if raw_role in (User.ROLE_CREATOR, User.ROLE_PLAYER):
-        initial["role"] = raw_role
-    elif raw_code or not open_registration:
-        initial["role"] = User.ROLE_CREATOR
-    else:
-        initial["role"] = User.ROLE_PLAYER
     if raw_code:
         initial["invite_code"] = raw_code
         linked_knock = (
@@ -881,10 +921,14 @@ def register(request):
             initial["email"] = linked_knock.email
 
     if request.method == "POST":
-        form = InviteRegisterForm(request.POST, open_registration=open_registration)
+        form = InviteRegisterForm(
+            request.POST,
+            open_registration=open_registration,
+            allow_legend_pass=legend_row is not None,
+        )
         if form.is_valid():
             invite_obj = getattr(form, "_invite_obj", None)
-            # When registering openly without an invite code, verify Turnstile if configured.
+            # When registering without an invite code, verify Turnstile if configured.
             if invite_obj is None and turnstile_enabled:
                 cf_token = (request.POST.get("cf-turnstile-response") or "").strip()
                 if not _verify_turnstile_token(cf_token, _get_client_ip(request)):
@@ -914,7 +958,7 @@ def register(request):
                             form.add_error("invite_code", "该邀请码对应的邀请额度已失效。")
                         else:
                             user = form.save(commit=False)
-                            user.role = form.cleaned_data["role"]
+                            user.role = User.ROLE_CREATOR
                             user.invited_by = inviter
                             user.save()
                             invite.used_by = user
@@ -930,27 +974,55 @@ def register(request):
                                         expires_at__gt=now,
                                     ).update(expires_at=now)
                             login(request, user)
-                            welcome_hint = (
-                                "去谷林挑一款小游戏试玩、写反馈升级试玩官吧！"
-                                if user.is_player
-                                else "欢迎来谷林种下你的第一棵游戏树！"
+                            messages.success(
+                                request,
+                                f"欢迎入谷，{user.username}（{user.member_tier_label}）！去谷林玩小游戏、写反馈或种下你的第一棵游戏树吧！",
                             )
-                            messages.success(request, f"欢迎入谷，{user.username}（{user.role_label}）！{welcome_hint}")
+                            return redirect(next_url or "home")
+                elif legend_row is not None:
+                    with transaction.atomic():
+                        locked_score = (
+                            GameDailyScore.objects.select_for_update()
+                            .filter(
+                                pk=legend_row.pk,
+                                slug="trap-pony",
+                                guest_token=legend_row.guest_token,
+                                user__isnull=True,
+                            )
+                            .first()
+                        )
+                        if locked_score is None:
+                            form.add_error(None, "该传奇大牧场入谷密匙已被使用，请凭邀请码注册。")
+                        else:
+                            user = form.save(commit=False)
+                            user.role = User.ROLE_CREATOR
+                            user.save()
+                            # Immediately claim the legend score row so the signed pass is single-use!
+                            locked_score.user = user
+                            locked_score.guest_token = ""
+                            locked_score.save(update_fields=["user", "guest_token", "updated_at"])
+                            login(request, user)
+                            messages.success(
+                                request,
+                                f"👑 欢迎传奇牧场主 {user.username}（{user.member_tier_label}）破格入住布丁谷！你的 {locked_score.score} 格满分战绩已自动认领。",
+                            )
                             return redirect(next_url or "home")
                 else:
                     user = form.save(commit=False)
-                    user.role = form.cleaned_data["role"]
+                    user.role = User.ROLE_CREATOR
                     user.save()
                     login(request, user)
-                    welcome_hint = (
-                        "去谷林挑一款小游戏试玩、写反馈升级试玩官吧！"
-                        if user.is_player
-                        else "欢迎来谷林种下你的第一棵游戏树！"
+                    messages.success(
+                        request,
+                        f"欢迎入谷，{user.username}（{user.member_tier_label}）！去谷林玩小游戏、写反馈或种下你的第一棵游戏树吧！",
                     )
-                    messages.success(request, f"欢迎入谷，{user.username}（{user.role_label}）！{welcome_hint}")
                     return redirect(next_url or "home")
     else:
-        form = InviteRegisterForm(initial=initial, open_registration=open_registration)
+        form = InviteRegisterForm(
+            initial=initial,
+            open_registration=open_registration,
+            allow_legend_pass=legend_row is not None,
+        )
 
     return render(
         request,
@@ -960,6 +1032,9 @@ def register(request):
             "open_registration": open_registration,
             "turnstile_site_key": turnstile_site_key if turnstile_enabled else "",
             "next_url": next_url,
+            "legend_row": legend_row,
+            "legend_token": raw_legend if legend_row is not None else "",
+            "legend_invalid": legend_invalid,
         },
     )
 
@@ -1001,26 +1076,24 @@ def profile(request, username: str):
 
     adopted_feedback_count = member.adopted_feedback_count()
     watered_trees_count = member.watered_trees_count()
-    adopted_notes = []
+    adopted_notes = list(
+        TreeNote.objects.filter(author=member, is_folded=False, is_adopted=True)
+        .exclude(tree__owner=member)
+        .select_related("tree", "tree__owner")
+        .order_by("-adopted_at", "-created_at")[:6]
+    )
     recent_watered_trees = []
-    if member.is_player:
-        adopted_notes = list(
-            TreeNote.objects.filter(author=member, is_folded=False, is_adopted=True)
-            .exclude(tree__owner=member)
-            .select_related("tree", "tree__owner")
-            .order_by("-adopted_at", "-created_at")[:8]
-        )
-        seen_tids = set()
-        for row in (
-            TreeWater.objects.filter(user=member)
-            .select_related("tree", "tree__owner")
-            .order_by("-created_at")[:30]
-        ):
-            if row.tree_id not in seen_tids:
-                seen_tids.add(row.tree_id)
-                recent_watered_trees.append(row.tree)
-                if len(recent_watered_trees) >= 6:
-                    break
+    seen_tids = set()
+    for row in (
+        TreeWater.objects.filter(user=member)
+        .select_related("tree", "tree__owner")
+        .order_by("-created_at")[:30]
+    ):
+        if row.tree_id not in seen_tids:
+            seen_tids.add(row.tree_id)
+            recent_watered_trees.append(row.tree)
+            if len(recent_watered_trees) >= 6:
+                break
 
     return render(
         request,
@@ -1362,76 +1435,48 @@ def notifications(request):
 
 
 def invite_tree(request):
-    """布丁谷公开家族树 (/tree/)：分为「种树家族」与「玩官家族」两条独立脉络（违规封禁节点标灰公示）。"""
-    family_filter = request.GET.get("family", "all").strip().lower()
-    if family_filter not in ("all", "creator", "player"):
-        family_filter = "all"
-
+    """布丁谷公开家族树 (/tree/)：展示全谷谷民的邀请与信任传承脉络（违规封禁节点标灰公示）。"""
     members = list(
         User.objects.select_related("invited_by")
         .exclude(username="system_radar")
         .order_by("id")
     )
-    creator_members = [u for u in members if u.is_creator]
-    player_members = [u for u in members if u.is_player]
+    by_id = {u.pk: u for u in members}
+    children_map = {u.pk: [] for u in members}
+    roots = []
 
-    def build_family_roots(subset):
-        by_id = {u.pk: u for u in subset}
-        children_map = {u.pk: [] for u in subset}
-        roots = []
+    for u in members:
+        if u.invited_by_id and u.invited_by_id in by_id and u.invited_by_id != u.pk:
+            children_map[u.invited_by_id].append(u)
+        else:
+            roots.append(u)
 
-        for u in subset:
-            if u.invited_by_id and u.invited_by_id in by_id and u.invited_by_id != u.pk:
-                children_map[u.invited_by_id].append(u)
-            else:
-                roots.append(u)
-
-        def build_node(user_obj, depth=0, visited=None):
-            visited = visited or set()
-            cross_inviter = (
-                user_obj.invited_by
-                if (
-                    depth == 0
-                    and user_obj.invited_by_id
-                    and user_obj.invited_by_id not in by_id
-                    and user_obj.invited_by_id != user_obj.pk
-                )
-                else None
-            )
-            if user_obj.pk in visited or depth > 20:
-                return {
-                    "user": user_obj,
-                    "children": [],
-                    "descendant_count": 0,
-                    "depth": depth,
-                    "cross_inviter": cross_inviter,
-                }
-            next_visited = visited | {user_obj.pk}
-            kids = [build_node(child, depth + 1, next_visited) for child in children_map[user_obj.pk]]
-            descendants = sum(1 + k["descendant_count"] for k in kids)
+    def build_node(user_obj, depth=0, visited=None):
+        visited = visited or set()
+        if user_obj.pk in visited or depth > 20:
             return {
                 "user": user_obj,
-                "children": kids,
-                "descendant_count": descendants,
+                "children": [],
+                "descendant_count": 0,
                 "depth": depth,
-                "cross_inviter": cross_inviter,
             }
+        next_visited = visited | {user_obj.pk}
+        kids = [build_node(child, depth + 1, next_visited) for child in children_map[user_obj.pk]]
+        descendants = sum(1 + k["descendant_count"] for k in kids)
+        return {
+            "user": user_obj,
+            "children": kids,
+            "descendant_count": descendants,
+            "depth": depth,
+        }
 
-        return [build_node(root) for root in roots]
-
-    creator_roots = build_family_roots(creator_members)
-    player_roots = build_family_roots(player_members)
+    tree_roots = [build_node(root) for root in roots]
 
     return render(
         request,
         "core/tree.html",
         {
-            "family_filter": family_filter,
-            "creator_roots": creator_roots,
-            "player_roots": player_roots,
-            "creator_count": len(creator_members),
-            "player_count": len(player_members),
-            "tree_roots": creator_roots + player_roots,
+            "tree_roots": tree_roots,
             "total_members": len(members),
         },
     )
@@ -1667,14 +1712,8 @@ def forest(request):
 
 @login_required
 def tree_plant(request):
-    """种下一棵益智游戏树 (/forest/plant/)：仅种树人可种，L1=3 / L2=6 / L3=12 棵活树，归档一棵补一棵。"""
+    """种下一棵益智游戏树 (/forest/plant/)：L1 布丁小农=3 / L2 布丁耕者=6 / L3 布丁老农=12 棵活树，归档一棵补一棵。"""
     request.user.try_unlock_invites()
-    if request.user.is_player and not (request.user.is_staff or request.user.is_superuser):
-        messages.info(
-            request,
-            "你当前是「试玩官」身份，专注试玩益智作品、浇水并写反馈升级试玩官；如需发布原创游戏树，可使用另一邮箱注册「种树人」账号。",
-        )
-        return redirect("forest")
 
     max_active_trees = request.user.max_active_trees
     existing_trees = list(
@@ -2054,10 +2093,10 @@ def tree_note_create(request, pk: int):
 @login_required
 @require_POST
 def tree_note_adopt(request, pk: int):
-    """树主将一条非本人的试玩反馈采纳为「有效反馈」（计入试玩官升级路线）。"""
+    """树主将一条非本人的试玩反馈采纳为「有效反馈」（计入谷民成长路线）。"""
     note = get_object_or_404(TreeNote.objects.select_related("tree", "author"), pk=pk)
     if note.tree.owner_id != request.user.id:
-        return HttpResponseForbidden("仅该作品树的种树人可以采纳试玩反馈。")
+        return HttpResponseForbidden("仅该作品树的作者可以采纳试玩反馈。")
     if note.author_id == request.user.id:
         return HttpResponseForbidden("不能采纳自己发布的留言。")
     if note.is_folded:
@@ -2402,6 +2441,21 @@ def _build_daily_stats_payload(
         ]
 
     next_target = urllib.parse.quote(f"/play/{slug}/?fullscreen=1", safe="")
+    legend_pass_url = ""
+    if (
+        not request.user.is_authenticated
+        and slug == "trap-pony"
+        and my_row is not None
+        and my_row.user_id is None
+        and my_row.guest_token
+        and optimal_score is not None
+        and my_row.score >= optimal_score
+    ):
+        legend_tok = _make_legend_pass_token(my_row)
+        legend_pass_url = (
+            f"/register/?legend={urllib.parse.quote(legend_tok, safe='')}&next={next_target}"
+        )
+
     return {
         "day_key": day_key,
         "total_players": total_players,
@@ -2411,7 +2465,9 @@ def _build_daily_stats_payload(
         "score_histogram": score_histogram,
         "is_authenticated": request.user.is_authenticated,
         "username": request.user.username if request.user.is_authenticated else "",
-        "register_url": f"/register/?role=player&next={next_target}",
+        "register_url": f"/register/?next={next_target}",
+        "legend_pass_url": legend_pass_url,
+        "knock_url": "/knock/",
         "login_url": f"/login/?next={next_target}",
         "my_best": my_best,
         "run_percentile": run_percentile,

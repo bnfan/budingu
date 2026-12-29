@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{{ member.username }}（{{ member.role_label }}） · 布丁谷{% endblock %}
+{% block title %}{{ member.username }} · 布丁谷{% endblock %}
 
 {% block page_layout %}
 <div class="profile-center">
@@ -14,7 +14,10 @@
         <div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <strong style="font-size:16.5px;">{{ member.username }}</strong>
-            <span class="role-badge role-badge-{{ member.role }}">{% if member.is_player %}🎮{% else %}🌱{% endif %} {{ member.role_label }}</span>
+            {% if member.staff_role_label %}
+              <span class="post-tag post-tag-show">{{ member.staff_role_label }}</span>
+            {% endif %}
+            <span class="post-tag">{{ member.member_tier_label }}</span>
           </div>
         </div>
       </div>
@@ -47,9 +50,13 @@
             <span>收到 <strong>{{ total_thanks }}</strong></span>
             <span class="meta-dot">·</span>
             <span>送出 <strong>{{ given_thanks }}</strong></span>
-            {% if member.is_creator and total_received_waters %}
+            {% if total_received_waters %}
               <span class="meta-dot">·</span>
               <span>收获浇水 <strong>{{ total_received_waters }}</strong></span>
+            {% endif %}
+            {% if adopted_feedback_count %}
+              <span class="meta-dot">·</span>
+              <span>有效反馈 <strong>{{ adopted_feedback_count }}</strong></span>
             {% endif %}
           </dd>
         </div>
@@ -63,112 +70,80 @@
 
         {% if member.working_on %}
           <div class="hn-profile-row">
-            <dt>{% if member.is_player %}最近在玩{% else %}最近打磨{% endif %}</dt>
+            <dt>最近在折腾</dt>
             <dd>{{ member.working_on }}</dd>
           </div>
         {% endif %}
 
-        {% if member.is_player and not member.is_staff and not member.is_superuser %}
-          <!-- Player-exclusive Playtester Archive -->
+        <!-- Personal Forest (compact grove preview) -->
+        {% if active_trees or archived_trees %}
           <div class="hn-profile-row">
-            <dt>试玩战绩</dt>
-            <dd style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono);">
-              <span class="adopted-badge">★ 获采纳有效反馈 {{ adopted_feedback_count }} 次</span>
-              <span class="meta-pill">浇过水 {{ watered_trees_count }} 款游戏</span>
+            <dt>个人森林</dt>
+            <dd style="display:flex;flex-direction:column;gap:8px;">
+              <div class="profile-forest-grid">
+                {% for t in active_trees %}
+                  <a
+                    class="profile-tree-chip{% if t.is_mystic %} is-mystic{% endif %}"
+                    href="{% url 'tree_detail' t.pk %}"
+                    title="{{ t.name }} · {{ t.get_stage_display }}{% if t.is_mystic %} · 神秘树{% endif %}{% if t.tagline %} · {{ t.tagline }}{% endif %}"
+                  >
+                    <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
+                    <span class="profile-tree-chip-name">{{ t.name }}</span>
+                  </a>
+                {% endfor %}
+                {% for t in archived_trees %}
+                  <a
+                    class="profile-tree-chip is-withered"
+                    href="{% url 'tree_detail' t.pk %}"
+                    title="{{ t.name }} · {{ t.get_stage_display }}{% if t.epitaph %} · “{{ t.epitaph }}”{% endif %}"
+                  >
+                    <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
+                    <span class="profile-tree-chip-name">{{ t.name }}</span>
+                  </a>
+                {% endfor %}
+              </div>
+              <div class="help" style="margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span>
+                  活树 {{ active_trees|length }}/{{ max_active_trees }} 棵{% if archived_trees %} · 枯木 {{ archived_trees|length }} 棵{% endif %}
+                </span>
+                {% if user == member and can_plant_more_trees %}
+                  <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">+ 种下新树 &rarr;</a>
+                {% endif %}
+              </div>
             </dd>
           </div>
+        {% elif user == member %}
+          <div class="hn-profile-row">
+            <dt>个人森林</dt>
+            <dd>
+              <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">去谷林种下你的第一棵游戏树 &rarr;</a>
+            </dd>
+          </div>
+        {% endif %}
 
-          {% if adopted_notes %}
-            <div class="hn-profile-row">
-              <dt>高光反馈</dt>
-              <dd style="display:flex;flex-direction:column;gap:8px;">
-                {% for note in adopted_notes %}
-                  <a class="profile-tree-card" href="{% url 'tree_detail' note.tree_id %}#note-{{ note.pk }}">
-                    <img class="px-tree-img" src="{{ note.tree.icon_url }}" alt="">
-                    <div style="min-width:0;flex:1;">
-                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                        <strong>{{ note.tree.name }}</strong>
-                        <span class="adopted-badge">★ 树主已采纳</span>
-                      </div>
-                      <div class="help" style="margin:3px 0 0;">{{ note.body_md|truncatechars:80 }}</div>
+        {% if adopted_notes %}
+          <div class="hn-profile-row">
+            <dt>高光反馈</dt>
+            <dd style="display:flex;flex-direction:column;gap:8px;">
+              {% for note in adopted_notes %}
+                <a class="profile-tree-card" href="{% url 'tree_detail' note.tree_id %}#note-{{ note.pk }}">
+                  <img class="px-tree-img" src="{{ note.tree.icon_url }}" alt="">
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <strong>{{ note.tree.name }}</strong>
+                      <span class="adopted-badge">★ 树主已采纳</span>
                     </div>
-                  </a>
-                {% endfor %}
-              </dd>
-            </div>
-          {% endif %}
-
-          {% if recent_watered_trees %}
-            <div class="hn-profile-row">
-              <dt>最近浇水</dt>
-              <dd style="display:flex;flex-wrap:wrap;gap:6px;">
-                {% for t in recent_watered_trees %}
-                  <a class="member-chip" href="{% url 'tree_detail' t.pk %}">
-                    <img class="px-tree-img" src="{{ t.icon_url }}" alt="" style="width:16px;height:16px;">
-                    <span>{{ t.name }}</span>
-                  </a>
-                {% endfor %}
-              </dd>
-            </div>
-          {% elif user == member %}
-            <div class="hn-profile-row">
-              <dt>开始试玩</dt>
-              <dd>
-                <a href="{% url 'forest' %}" style="color:var(--maple);text-decoration:underline;">去谷林挑一款小游戏试玩、浇水并写反馈 &rarr;</a>
-              </dd>
-            </div>
-          {% endif %}
-        {% else %}
-          <!-- Creator Personal Forest (compact grove preview) -->
-          {% if active_trees or archived_trees %}
-            <div class="hn-profile-row">
-              <dt>个人森林</dt>
-              <dd style="display:flex;flex-direction:column;gap:8px;">
-                <div class="profile-forest-grid">
-                  {% for t in active_trees %}
-                    <a
-                      class="profile-tree-chip{% if t.is_mystic %} is-mystic{% endif %}"
-                      href="{% url 'tree_detail' t.pk %}"
-                      title="{{ t.name }} · {{ t.get_stage_display }}{% if t.tagline %} · {{ t.tagline }}{% endif %}"
-                    >
-                      <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
-                      <span class="profile-tree-chip-name">{{ t.name }}</span>
-                    </a>
-                  {% endfor %}
-                  {% for t in archived_trees %}
-                    <a
-                      class="profile-tree-chip is-withered"
-                      href="{% url 'tree_detail' t.pk %}"
-                      title="{{ t.name }} · {{ t.get_stage_display }}{% if t.epitaph %} · “{{ t.epitaph }}”{% endif %}"
-                    >
-                      <img class="px-tree-img" src="{{ t.icon_url }}" alt="{{ t.get_species_display }}">
-                      <span class="profile-tree-chip-name">{{ t.name }}</span>
-                    </a>
-                  {% endfor %}
-                </div>
-                <div class="help" style="margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <span>
-                    活树 {{ active_trees|length }}/{{ max_active_trees }} 棵{% if archived_trees %} · 枯木 {{ archived_trees|length }} 棵{% endif %}
-                  </span>
-                  {% if user == member and can_plant_more_trees %}
-                    <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">+ 种下新树 &rarr;</a>
-                  {% endif %}
-                </div>
-              </dd>
-            </div>
-          {% elif user == member %}
-            <div class="hn-profile-row">
-              <dt>个人森林</dt>
-              <dd>
-                <a href="{% url 'tree_plant' %}" style="color:var(--maple);text-decoration:underline;">去谷林种下你的第一棵游戏树 &rarr;</a>
-              </dd>
-            </div>
-          {% endif %}
+                    <div class="help" style="margin:3px 0 0;">{{ note.body_md|truncatechars:80 }}</div>
+                  </div>
+                </a>
+              {% endfor %}
+            </dd>
+          </div>
         {% endif %}
 
         {% if member.can_showcase_project and member.showcase_name %}
           <div class="hn-profile-row">
-            <dt>{% if member.is_player %}最爱推荐{% else %}代表作品{% endif %}</dt>
+            <dt>代表作品</dt>
             <dd>
               <div class="showcase-card">
                 {% if member.showcase_url %}

@@ -160,15 +160,15 @@ class User(AbstractUser):
 
     @property
     def is_creator(self) -> bool:
-        return self.role == self.ROLE_CREATOR
+        return True
 
     @property
     def is_player(self) -> bool:
-        return self.role == self.ROLE_PLAYER
+        return False
 
     @property
     def role_label(self) -> str:
-        return "试玩官" if self.is_player else "种树人"
+        return "谷民"
 
     @property
     def staff_role_label(self) -> str:
@@ -197,21 +197,14 @@ class User(AbstractUser):
 
     @property
     def member_tier_label(self) -> str:
-        """Role-specific contribution tier:
-        - Creator (种树人): 布丁小农 (L1) -> 布丁耕者 (L2) -> 布丁老农 (L3)
-        - Player (试玩官): 见习试玩官 (L1) -> 资深试玩官 (L2) -> 首席试玩官 (L3)
+        """Unified 3-tier member ladder for all Budingu residents:
+        布丁小农 (L1) -> 布丁耕者 (L2) -> 布丁老农 (L3).
         """
         if not self.is_active:
             return "已封禁"
         if self.is_in_silent_period:
             return "见习新客"
         lvl = self.tier_level
-        if self.is_player:
-            if lvl >= 3:
-                return "首席试玩官"
-            if lvl == 2:
-                return "资深试玩官"
-            return "见习试玩官"
         if lvl >= 3:
             return "布丁老农"
         if lvl == 2:
@@ -473,15 +466,15 @@ class User(AbstractUser):
         if self.settled_days < min_days:
             return False
         min_thankers = getattr(settings, "L2_UNIQUE_THANKERS", 5)
-        if self.is_player:
-            min_adopted = getattr(settings, "PLAYER_L2_ADOPTED_FEEDBACK", 5)
-            return self.adopted_feedback_count() >= min_adopted or self.unique_thankers_count() >= min_thankers
-        return self.unique_supporters_count() >= min_thankers
+        min_adopted = getattr(settings, "PLAYER_L2_ADOPTED_FEEDBACK", 5)
+        return (
+            self.unique_supporters_count() >= min_thankers
+            or self.adopted_feedback_count() >= min_adopted
+        )
 
     def is_l3_cultivator(self) -> bool:
-        """Dual-track L3 qualification (30d settled + clean record):
-        - Creator (布丁老农): >=30 thanks/waters from >=10 unique supporters
-        - Player (首席试玩官): >=15 adopted feedbacks OR (>=30 thanks from >=10 unique thankers)
+        """Unified L3 布丁老农 qualification (30d settled + clean record):
+        >=30 thanks/waters from >=10 unique supporters OR >=15 adopted feedbacks.
         """
         if not self.is_active or self.is_in_silent_period or self.invite_revoked or self.is_invite_frozen:
             return False
@@ -490,15 +483,13 @@ class User(AbstractUser):
             return False
         min_thanks = getattr(settings, "L3_MIN_THANKS", 30)
         min_thankers = getattr(settings, "L3_UNIQUE_THANKERS", 10)
-        if self.is_player:
-            min_adopted = getattr(settings, "PLAYER_L3_ADOPTED_FEEDBACK", 15)
-            return self.adopted_feedback_count() >= min_adopted or (
-                self.total_received_thanks() >= min_thanks
-                and self.unique_thankers_count() >= min_thankers
-            )
+        min_adopted = getattr(settings, "PLAYER_L3_ADOPTED_FEEDBACK", 15)
         return (
-            self.total_received_support() >= min_thanks
-            and self.unique_supporters_count() >= min_thankers
+            (
+                self.total_received_support() >= min_thanks
+                and self.unique_supporters_count() >= min_thankers
+            )
+            or self.adopted_feedback_count() >= min_adopted
         )
 
     def has_recent_activity(self, days: int = 30) -> bool:
@@ -598,10 +589,8 @@ class User(AbstractUser):
 
     @property
     def max_active_trees(self) -> int:
-        """Tiered active game-tree quota for Creators (including staff): L1=3, L2=6, L3=12. Players=0."""
+        """Tiered active game-tree quota for all active residents: L1 布丁小农=3, L2 布丁耕者=6, L3 布丁老农=12."""
         if not self.is_active:
-            return 0
-        if self.is_player:
             return 0
         if self.is_l3_cultivator():
             return 12
@@ -1166,8 +1155,6 @@ class ProjectTree(models.Model):
             raise ValidationError({"name": "请填写作品名称。"})
         if not (self.tagline or "").strip():
             raise ValidationError({"tagline": "请用一句话介绍玩法亮点。"})
-        if self.owner_id and self.owner.is_player and not (self.owner.is_staff or self.owner.is_superuser):
-            raise ValidationError("试玩官账号不能在谷林种树，如需发布原创作品请使用种树人账号。")
         if self.owner_id and self.stage != self.STAGE_WITHERED:
             was_already_active = False
             if self.pk:

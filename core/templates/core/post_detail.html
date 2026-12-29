@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ post.title }} · 布丁谷{% endblock %}
-{% block meta_description %}{{ post.title }}（{{ post.get_kind_display }}）— 来自布丁谷益智 Web 小游戏开发社区。{% endblock %}
+{% block meta_description %}{{ post.title }}（{{ post.get_kind_display }}）— 来自布丁谷 · 邀请制Puzzle小游戏交流社区。{% endblock %}
 {% block og_title %}{{ post.title }} · 布丁谷{% endblock %}
 {% block og_description %}{{ post.body_md|truncatechars:110 }}{% endblock %}
 
@@ -24,11 +24,11 @@
     </h1>
 
     <div class="post-meta">
-      <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}（{{ post.author.role_label }}）">
+      <a class="author-token feed-avatar" href="{% url 'profile' post.author.username %}" title="{{ post.author.username }}（{{ post.author.member_tier_label }}）">
         <img src="{{ post.author.avatar_url }}" alt="{{ post.author.username }}">
       </a>
       <a href="{% url 'profile' post.author.username %}"><strong>{{ post.author.username }}</strong></a>
-      <span class="role-badge role-badge-{{ post.author.role }}" style="font-size:10px;padding:0 5px;">{{ post.author.member_tier_label }}</span>
+      <span class="post-tag" style="font-size:10px;padding:0 5px;">{{ post.author.member_tier_label }}</span>
       {% if post.author.working_on %}
         <span class="meta-dot">·</span>
         <span>{{ post.author.working_on }}</span>

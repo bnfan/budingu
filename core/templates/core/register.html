@@ -6,43 +6,50 @@
 {% block content %}
 <div class="box">
   <h2 style="margin-top:0;">注册入谷</h2>
-  <p class="help" style="margin-bottom: 16px;">
-    <strong>试玩官（Player）</strong>开放注册（邀请码选填）；<strong>种树人（Creator）</strong>实行审核邀请制（邀请码必填）。两种身份拥有各自独立的升级路线，<strong>注册后不可切换</strong>。
-  </p>
+
+  {% if legend_row %}
+    <div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;border:1.5px solid #d97706;background:linear-gradient(135deg, rgba(245,158,11,0.14), rgba(45,134,89,0.10));">
+      <div style="font-weight:700;font-size:14px;margin-bottom:4px;">👑 传奇大牧场破格入谷资格已激活（24 小时内单次有效）</div>
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.55;">
+        恭喜你在《围住小野马》达成 {{ legend_row.day_key }} 理论满分（<strong>{{ legend_row.score }} 格</strong>）！无需邀请码即可直接成为布丁谷谷民，注册完成后将自动认领你的满分战绩。
+      </div>
+    </div>
+  {% elif legend_invalid %}
+    <div class="sandbox-banner" style="margin-bottom:14px;">
+      该传奇大牧场入谷密匙已失效或已被使用。请填写有效邀请码，或重新在 <a href="{% url 'play_game' 'trap-pony' %}?fullscreen=1" style="color:var(--maple);text-decoration:underline;">围住小野马</a> 达成当日传奇大牧场。
+    </div>
+  {% endif %}
+
+  {% if not legend_row %}
+    <p class="help" style="margin-bottom: 16px;">
+      {% if open_registration %}
+        当前为开放注册期（邀请码选填；若填写老谷民邀请码将记入家族树）。入住即成为 <strong>L1 布丁小农</strong>，可试玩反馈、发帖交流，也可在谷林种下自己的益智游戏树。
+      {% else %}
+        布丁谷实行<strong>邀请制</strong>：注册需填写有效邀请码。暂无邀请码？可前往 <a href="{% url 'knock' %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a> 申请，或在 <a href="{% url 'play_game' 'trap-pony' %}?fullscreen=1" style="color:var(--maple);text-decoration:underline;">《围住小野马》</a> 打出今日「👑 传奇大牧场」免邀直通！
+      {% endif %}
+    </p>
+  {% endif %}
 
   <form method="post" id="register-form">
     {% csrf_token %}
     {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    {% if legend_token %}<input type="hidden" name="legend" value="{{ legend_token }}">{% endif %}
     {{ form.non_field_errors }}
 
-    <div class="form-row">
-      <label>选择你的社区身份（必选，注册后不可更改）</label>
-      {% with selected_role=form.role.value|default:"creator" %}
-      <div class="role-picker" id="role-picker">
-        <label class="role-card {% if selected_role == 'player' %}is-selected{% endif %}" data-role="player">
-          <input type="radio" name="role" value="player" {% if selected_role == 'player' %}checked{% endif %} required>
-          <span class="role-card-title">🎮 试玩官（Player）</span>
-          <span class="role-card-desc"><strong>开放注册 · 邀请码选填</strong>。畅玩益智作品、浇水催更、写反馈获作者采纳并走试玩官专属升级路线（不可种树）。</span>
-        </label>
-        <label class="role-card {% if selected_role == 'creator' %}is-selected{% endif %}" data-role="creator">
-          <input type="radio" name="role" value="creator" {% if selected_role == 'creator' %}checked{% endif %} required>
-          <span class="role-card-title">🌱 种树人（Creator）</span>
-          <span class="role-card-desc"><strong>审核邀请制 · 邀请码必填</strong>。在谷林种下你的 Web 益智游戏树、记录成长年轮、采纳试玩官反馈（L1 起即可种 3 棵，最高 12 棵活树）。</span>
-        </label>
-      </div>
-      {% endwith %}
-      {{ form.role.errors }}
-      <div class="help">种树人与试玩官各自纯粹、不混搅；如想同时体验另一种身份，可用另一邮箱单独注册小号。</div>
-    </div>
-
+    {% if not legend_row %}
     <div class="form-row" id="invite-code-row">
       <label for="{{ form.invite_code.id_for_label }}" id="invite-code-label">{{ form.invite_code.label }}</label>
       {{ form.invite_code }}
       <div class="help" id="invite-code-help">
-        暂无种树人邀请码？请先前往 <a href="{% url 'knock' %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a> 提交申请。
+        {% if open_registration %}
+          选填：有老谷民邀请码可填（将录入家族树），留空也可直接注册。
+        {% else %}
+          暂无邀请码？请先前往 <a href="{% url 'knock' %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a> 申请，或在 <a href="{% url 'play_game' 'trap-pony' %}?fullscreen=1" style="color:var(--maple);text-decoration:underline;">《围住小野马》</a> 打出今日传奇大牧场免邀直通。
+        {% endif %}
       </div>
       {{ form.invite_code.errors }}
     </div>
+    {% endif %}
     <div class="form-row">
       <label for="{{ form.username.id_for_label }}">用户 ID（公开显示与登录用，请勿填邮箱）</label>
       {{ form.username }}
@@ -71,57 +78,10 @@
       </div>
     {% endif %}
 
-    <button type="submit" class="btn">完成注册</button>
+    <button type="submit" class="btn">{% if legend_row %}👑 破格入住布丁谷{% else %}完成注册{% endif %}</button>
   </form>
   {% if turnstile_site_key %}
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
   {% endif %}
 </div>
-
-<script>
-(function () {
-  var picker = document.getElementById('role-picker');
-  var codeInput = document.getElementById('id_invite_code');
-  var codeLabel = document.getElementById('invite-code-label');
-  var codeHelp = document.getElementById('invite-code-help');
-  var openReg = {{ open_registration|yesno:"true,false" }};
-  if (!picker) return;
-  var cards = picker.querySelectorAll('.role-card');
-
-  function syncRoleUI() {
-    var selected = 'creator';
-    cards.forEach(function (card) {
-      var radio = card.querySelector('input[type="radio"]');
-      var checked = !!(radio && radio.checked);
-      card.classList.toggle('is-selected', checked);
-      if (checked) selected = radio.value;
-    });
-    if (!codeInput) return;
-    var required = (selected === 'creator') || !openReg;
-    codeInput.required = required;
-    if (selected === 'creator') {
-      if (codeLabel) codeLabel.textContent = '邀请码（必填 · 种树人实行审核邀请制）';
-      codeInput.placeholder = '例如 BDG-XXXX-XXXX（必填）';
-      if (codeHelp) {
-        codeHelp.innerHTML = '还没有种树人邀请码？请先前往 <a href="{% url "knock" %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a> 提交申请。';
-      }
-    } else if (openReg) {
-      if (codeLabel) codeLabel.textContent = '老友邀请码（选填 · 试玩官开放注册）';
-      codeInput.placeholder = '选填：有老友邀请码可填（计入家族树），留空可直接注册';
-      if (codeHelp) {
-        codeHelp.textContent = '试玩官无需邀请码即可直接注册；若填了老谷民邀请码，将录入家族树。';
-      }
-    } else {
-      if (codeLabel) codeLabel.textContent = '邀请码（必填）';
-      codeInput.placeholder = '例如 BDG-XXXX-XXXX（必填）';
-      if (codeHelp) {
-        codeHelp.innerHTML = '当前暂未开放自由注册，请先前往 <a href="{% url "knock" %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a>。';
-      }
-    }
-  }
-
-  picker.addEventListener('change', syncRoleUI);
-  syncRoleUI();
-})();
-</script>
 {% endblock %}

@@ -256,7 +256,7 @@
 <section id="notes" class="card" style="margin-top:14px;">
   <div class="card-head">
     <strong style="font-size:14.5px;">试玩反馈 · 树下留言（{{ tree_notes|length }}）</strong>
-    <span class="help" style="margin:0;">种树人可采纳「有效反馈」助试玩官升级 · 剧透请用 ||遮罩||</span>
+    <span class="help" style="margin:0;">树主可采纳「有效反馈」计入谷民成长 · 剧透请用 ||遮罩||</span>
   </div>
 
   {% if tree_notes %}
@@ -264,16 +264,16 @@
       {% for note in tree_notes %}
         <li id="note-{{ note.pk }}" class="sandbox-note">
           <div class="media-row">
-            <a class="author-token feed-avatar" href="{% url 'profile' note.author.username %}" title="{{ note.author.username }}（{{ note.author.role_label }}）">
+            <a class="author-token feed-avatar" href="{% url 'profile' note.author.username %}" title="{{ note.author.username }}（{{ note.author.member_tier_label }}）">
               <img src="{{ note.author.avatar_url }}" alt="{{ note.author.username }}">
             </a>
             <div class="media-body">
               <div class="comment-meta" style="margin-bottom:4px;">
                 <a href="{% url 'profile' note.author.username %}"><strong>{{ note.author.username }}</strong></a>
                 {% if note.author_id == tree.owner_id %}
-                  <span class="post-tag" style="padding:0 5px;font-size:11px;">种树人</span>
+                  <span class="post-tag" style="padding:0 5px;font-size:11px;">作者</span>
                 {% else %}
-                  <span class="role-badge role-badge-{{ note.author.role }}" style="font-size:10px;padding:0 5px;">{{ note.author.member_tier_label }}</span>
+                  <span class="post-tag" style="font-size:10px;padding:0 5px;">{{ note.author.member_tier_label }}</span>
                 {% endif %}
                 <span class="meta-dot">·</span>
                 <span>{{ note.created_at|date:"Y-m-d H:i" }}</span>
@@ -295,7 +295,7 @@
     </ul>
   {% else %}
     <div class="card-pad">
-      <p class="help" style="margin:0;">树下还很安静，来试玩一下并写下第一条走心反馈吧（被树主采纳可计入试玩官成长）。</p>
+      <p class="help" style="margin:0;">树下还很安静，来试玩一下并写下第一条走心反馈吧（被树主采纳可计入谷民成长）。</p>
     </div>
   {% endif %}
 
