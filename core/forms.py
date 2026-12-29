@@ -193,7 +193,7 @@ class KnockRequestForm(forms.ModelForm):
         return value
 
 
-USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9]{3,15}$")
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9]{4,12}$")
 
 
 class InviteRegisterForm(UserCreationForm):
@@ -204,22 +204,22 @@ class InviteRegisterForm(UserCreationForm):
         widget=forms.TextInput(attrs={"placeholder": "例如 BDG-XXXX-XXXX"}),
     )
     username = forms.CharField(
-        min_length=3,
+        min_length=4,
         max_length=150,
         label="用户 ID（公开显示与登录用，请勿填邮箱）",
         widget=forms.TextInput(
             attrs={
-                "placeholder": "例如：bud、puzzle99（3–15 位英文字母或数字）",
-                "pattern": "[A-Za-z0-9]{3,15}",
-                "minlength": 3,
-                "maxlength": 15,
+                "placeholder": "例如：pony、puzzle99（4–12 位英文字母或数字）",
+                "pattern": "[A-Za-z0-9]{4,12}",
+                "minlength": 4,
+                "maxlength": 12,
                 "autocomplete": "off",
             }
         ),
         error_messages={
             "required": "请填写用户 ID。",
-            "min_length": "用户 ID 至少需要 3 个字符。",
-            "max_length": "用户 ID 最多 15 个字符。",
+            "min_length": "用户 ID 至少需要 4 个字符。",
+            "max_length": "用户 ID 最多 12 个字符。",
         },
     )
     email = forms.EmailField(
@@ -253,13 +253,13 @@ class InviteRegisterForm(UserCreationForm):
         username = (self.cleaned_data.get("username") or "").strip()
         if "@" in username:
             raise forms.ValidationError(
-                "用户 ID 会公开显示在主页与发帖中，请勿使用邮箱，请另起一个 3–15 位的英文/数字 ID。"
+                "用户 ID 会公开显示在主页与发帖中，请勿使用邮箱，请另起一个 4–12 位的英文/数字 ID。"
             )
-        if len(username) > 15:
-            raise forms.ValidationError("用户 ID 最多 15 个字符，仅支持 3–15 位英文字母和数字。")
+        if len(username) > 12:
+            raise forms.ValidationError("用户 ID 最多 12 个字符，仅支持 4–12 位英文字母和数字。")
         if not USERNAME_PATTERN.match(username):
             raise forms.ValidationError(
-                "用户 ID 仅支持 3–15 位英文字母和数字，请勿包含符号或空格。"
+                "用户 ID 仅支持 4–12 位英文字母和数字，请勿包含符号或空格。"
             )
         if User.objects.filter(username__iexact=username).exists():
             raise forms.ValidationError("该用户 ID 已被使用，请换一个。")

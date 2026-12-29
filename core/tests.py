@@ -519,7 +519,7 @@ class CoreModelAndFlowTests(TestCase):
             },
         )
         self.assertEqual(bad_chars_reg.status_code, 200)
-        self.assertContains(bad_chars_reg, "3–15 位英文字母")
+        self.assertContains(bad_chars_reg, "4–12 位英文字母")
 
         case_dup_reg = self.client.post(
             reverse("register"),
@@ -2653,8 +2653,8 @@ class PuzzleCommunityV1Tests(TestCase):
     def test_unified_member_open_and_invite_only_registration(self):
         # Open registration override: any user can register directly without invite code as L1 布丁小农
         with override_settings(OPEN_REGISTRATION=True, TURNSTILE_SITE_KEY="", TURNSTILE_SECRET_KEY=""):
-            # Underscore, hyphen, and >15 chars are rejected (3-15 letters and digits only)
-            for bad_name in ("new_player", "new-player", "abcdefghijklmnop"):
+            # Underscore, hyphen, <4 chars, and >12 chars are rejected (4-12 letters and digits only)
+            for bad_name in ("abc", "new_player", "new-player", "abcdefghijklm"):
                 bad_resp = self.client.post(
                     reverse("register"),
                     {
@@ -2665,7 +2665,10 @@ class PuzzleCommunityV1Tests(TestCase):
                     },
                 )
                 self.assertEqual(bad_resp.status_code, 200)
-                self.assertContains(bad_resp, "仅支持 3–15 位英文字母和数字")
+                if len(bad_name) < 4:
+                    self.assertContains(bad_resp, "至少需要 4 个字符")
+                else:
+                    self.assertContains(bad_resp, "仅支持 4–12 位英文字母和数字")
 
             resp = self.client.post(
                 reverse("register"),
@@ -2697,21 +2700,21 @@ class PuzzleCommunityV1Tests(TestCase):
                 reverse("register"),
                 {
                     "invite_code": friend_inv.code,
-                    "username": "invitedplayer",
+                    "username": "invitedplay",
                     "email": "invitedplayer@example.com",
                     "password1": "StrongPass123!",
                     "password2": "StrongPass123!",
                 },
             )
             self.assertRedirects(with_code, reverse("home"))
-            inv_member = User.objects.get(username="invitedplayer")
+            inv_member = User.objects.get(username="invitedplay")
             self.assertEqual(inv_member.invited_by_id, self.creator.pk)
 
             # Unified invite tree renders all members together without split families
             tree_all = self.client.get(reverse("invite_tree"))
             self.assertContains(tree_all, "布丁谷家族树")
             self.assertContains(tree_all, "maker_one")
-            self.assertContains(tree_all, "invitedplayer")
+            self.assertContains(tree_all, "invitedplay")
             self.assertContains(tree_all, "布丁小农")
             self.assertNotContains(tree_all, "玩官家族")
             self.assertNotContains(tree_all, "种树家族")
