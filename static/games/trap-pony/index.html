@@ -429,19 +429,55 @@
 
     .btn-primary:hover { opacity: 0.92; }
 
-    .btn-green {
-      border: 0;
-      background: var(--green);
+    .btn-win-primary {
+      width: 100%;
+      min-height: 40px;
+      border: 1.5px solid transparent;
+      background: #2d8a4e;
       color: #fff;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 8px 12px;
-      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
       cursor: pointer;
       font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.12s ease, transform 0.08s ease;
     }
 
-    .btn-green:hover { opacity: 0.92; }
+    html[data-theme="dark"] .btn-win-primary {
+      background: #2c7a48;
+      color: #f3fbf5;
+    }
+
+    .btn-win-primary:hover { opacity: 0.92; }
+    .btn-win-primary:active { transform: translateY(1px); }
+
+    .btn-win-secondary {
+      width: 100%;
+      min-height: 40px;
+      border: 1.5px solid var(--green-border);
+      background: var(--green-bg);
+      color: var(--green);
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.12s ease, opacity 0.12s ease, transform 0.08s ease;
+    }
+
+    .btn-win-secondary:hover {
+      border-color: var(--green);
+    }
+
+    .btn-win-secondary:active { transform: translateY(1px); }
 
     .copy-toast {
       display: block;
@@ -1025,11 +1061,10 @@
       <div class="daily-rank-box" id="result-rank-box" style="display:none;"></div>
       <p class="result-desc" id="result-desc"></p>
       <div class="result-actions">
-        <button type="button" class="btn-green" id="btn-share-notes" style="display:none;">贴战绩到下方比解法</button>
-        <button type="button" class="btn-primary" id="btn-copy-card" style="display:none;">复制分享战绩卡</button>
+        <button type="button" class="btn-win-primary" id="btn-copy-card" style="display:none;">复制分享战绩卡</button>
         <div class="result-actions-row">
           <button type="button" class="btn-primary" id="btn-retry-lose" style="display:none;">再来一局</button>
-          <button type="button" class="tool-btn" id="btn-retry-after">再来一局刷新纪录</button>
+          <button type="button" class="btn-win-secondary" id="btn-retry-after">再来一局刷新纪录</button>
         </div>
       </div>
       <span class="copy-toast" id="copy-toast"></span>
@@ -2195,7 +2230,6 @@
     var elResultMetrics = document.getElementById('result-metrics');
     var elResultMedalCard = document.getElementById('result-medal-card');
     var elResultDesc = document.getElementById('result-desc');
-    var elBtnShareNotes = document.getElementById('btn-share-notes');
     var elBtnCopyCard = document.getElementById('btn-copy-card');
     var elBtnRetryLose = document.getElementById('btn-retry-lose');
     var elBtnRetryAfter = document.getElementById('btn-retry-after');
@@ -2342,7 +2376,8 @@
       var medal = computeMedalInfo(enc, opt);
       if (medal) {
         elResultTitle.textContent = medal.title;
-        elResultDesc.textContent = medal.desc;
+        elResultDesc.textContent = '';
+        elResultDesc.style.display = 'none';
         if (elResultMedalCard) {
           var guestHonorHtml = '';
           if (!previewDayKey && liveStats && !liveStats.is_authenticated && (medal.tier === 'perfect' || medal.tier === 'gold')) {
@@ -2372,7 +2407,8 @@
         } else {
           elResultTitle.textContent = '🎉 成功围住小野马！（圈地 ' + enc + ' 格）';
         }
-        elResultDesc.textContent = '善用地图上的天然树桩串联围栏，12 根木桩也能围出超大牧场！';
+        elResultDesc.textContent = '';
+        elResultDesc.style.display = 'none';
         if (elResultMedalCard) {
           elResultMedalCard.style.display = 'none';
           elResultMedalCard.innerHTML = '';
@@ -2590,9 +2626,7 @@
     function renderLiveStatsUI() {
       var unlocked = hasClearedToday();
       if (elBtnOpenBoard) {
-        if (unlocked && liveStats && liveStats.top_score > 0) {
-          elBtnOpenBoard.textContent = '🏆 最高 ' + liveStats.top_score + ' 格';
-        } else if (!unlocked && liveStats && liveStats.total_players > 0) {
+        if (liveStats && liveStats.total_players > 0) {
           elBtnOpenBoard.textContent = '🏆 今日榜(' + liveStats.total_players + '人)';
         } else {
           elBtnOpenBoard.textContent = '🏆 今日榜';
@@ -3018,13 +3052,13 @@
             elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
           }
         }
-        elBtnShareNotes.style.display = (!previewDayKey && window.parent !== window) ? 'block' : 'none';
-        elBtnCopyCard.style.display = previewDayKey ? 'none' : 'block';
+        elBtnCopyCard.style.display = previewDayKey ? 'none' : 'inline-flex';
         elBtnRetryLose.style.display = 'none';
         elBtnRetryAfter.style.display = 'inline-flex';
       } else {
         elResult.className = 'result-modal is-lose';
         renderResultSprite(SPRITE_PONY_ESCAPED);
+        elResultDesc.style.display = '';
         if (state.loseReason === 'out_of_posts') {
           elResultTitle.textContent = '🪵 木桩用完啦！小野马趁缺口跑了';
           elResultMetrics.innerHTML = '<span class="metric-chip">12 根木桩已用尽</span>';
@@ -3039,7 +3073,6 @@
           elResultMedalCard.innerHTML = '';
         }
         if (elResultRankBox) elResultRankBox.style.display = 'none';
-        elBtnShareNotes.style.display = 'none';
         elBtnCopyCard.style.display = 'none';
         elBtnRetryLose.style.display = 'block';
         elBtnRetryAfter.style.display = 'none';
@@ -3113,14 +3146,6 @@
       copyResultText(text, function () {
         elCopyToast.textContent = '已复制战绩卡！';
       });
-    });
-
-    elBtnShareNotes.addEventListener('click', function () {
-      var text = buildShareCard(false);
-      try {
-        window.parent.postMessage({ type: 'budingu:share_to_notes', text: text }, window.location.origin);
-        closeResultModal();
-      } catch (e) {}
     });
 
     window.addEventListener('resize', notifyParentHeight);

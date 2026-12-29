@@ -2275,9 +2275,7 @@
     function renderLiveStatsUI() {
       var unlocked = hasClearedToday();
       if (elBtnOpenBoard) {
-        if (unlocked && liveStats && liveStats.top_score > 0) {
-          elBtnOpenBoard.textContent = '🏆 最快 ' + formatTime(liveStats.top_score);
-        } else if (!unlocked && liveStats && liveStats.total_players > 0) {
+        if (liveStats && liveStats.total_players > 0) {
           elBtnOpenBoard.textContent = '🏆 今日榜(' + liveStats.total_players + '人)';
         } else {
           elBtnOpenBoard.textContent = '🏆 今日榜';
