@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>围住小马 · 布丁谷每日逻辑挑战</title>
+  <title>围住小野马 · 布丁谷每日逻辑挑战</title>
   <style>
     :root {
       --bg: #faf9f5;
@@ -912,7 +912,7 @@
     </div>
 
     <div class="board-wrap">
-      <canvas id="board" width="448" height="384" aria-label="9x9 围住小马六边形像素棋盘"></canvas>
+      <canvas id="board" width="448" height="384" aria-label="9x9 围住小野马六边形像素棋盘"></canvas>
     </div>
 
     <div class="replay-controls" id="replay-controls">
@@ -927,7 +927,7 @@
     </div>
 
     <div class="legend-line" id="legend-line">
-      <div>限量 12 根木桩，借力树桩围住小马，牧场越大越好</div>
+      <div>限量 12 根木桩，借力树桩围住小野马，牧场越大越好</div>
       <div>每日 0 点更新谜题</div>
     </div>
   </div>
@@ -1795,7 +1795,7 @@
     // 6. Clean Plain-Text Share Card Generator
     // -----------------------------------------------------------------------
     function buildShareCard(includeUrl) {
-      var modeTitle = '🐴 围住小马 ' + state.dailyIssue + ' · ' + state.dailyKey;
+      var modeTitle = '🐴 围住小野马 ' + state.dailyIssue + ' · ' + state.dailyKey;
       var encSize = state.enclosure.length;
       var undoLabel = state.usedUndo ? '含悔棋' : '无悔棋';
       var opt = (!previewDayKey && liveStats && liveStats.optimal_score > 0) ? liveStats.optimal_score : 0;
@@ -2218,7 +2218,7 @@
         label: '铜牌',
         title: '🥉 围堵成功！圈出 ' + enc + ' 格牧场',
         gapText: '理论满分 ' + optimal + ' 格 · 还差 ' + diff + ' 格',
-        desc: '成功拦住了小马！下次可以早几步从外围借力树桩合拢，把牧场撑得更大。',
+        desc: '成功拦住了小野马！下次可以早几步从外围借力树桩合拢，把牧场撑得更大。',
         pct: pct,
         diff: diff,
       };
@@ -2250,7 +2250,7 @@
         } else if (enc >= 10) {
           elResultTitle.textContent = '🎉 围堵成功！圈出 ' + enc + ' 格舒适牧场';
         } else {
-          elResultTitle.textContent = '🎉 成功围住小马！（圈地 ' + enc + ' 格）';
+          elResultTitle.textContent = '🎉 成功围住小野马！（圈地 ' + enc + ' 格）';
         }
         elResultDesc.textContent = '善用地图上的天然树桩串联围栏，12 根木桩也能围出超大牧场！';
         if (elResultMedalCard) {
@@ -2361,7 +2361,7 @@
 
       var headline = '';
       if (stats.total_players === 0) {
-        headline = '今日还没有人成功围住小马，来当全网第 1 名吧！';
+        headline = '今日还没有人成功围住小野马，来当全网第 1 名吧！';
       } else if (isVictoryContext) {
         var pct = typeof stats.run_percentile === 'number'
           ? stats.run_percentile
@@ -2842,10 +2842,10 @@
         elStatus.classList.add('is-warn');
         elStatus.innerHTML = (state.loseReason === 'out_of_posts'
           ? '🪵 木桩用完了，围栏还没合拢！'
-          : '💨 小马跑到边界逃跑了！') + '<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看结果</button>';
+          : '💨 小野马跑到边界逃跑了！') + '<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看结果</button>';
       } else if (state.nervous) {
         elStatus.classList.add('is-warn');
-        elStatus.textContent = '⚠️ 小马距边界只差一步！';
+        elStatus.textContent = '⚠️ 小野马距边界只差一步！';
       } else if (remaining <= 3 && state.steps > 0) {
         elStatus.classList.add('is-warn');
         elStatus.textContent = '⚠️ 只剩最后 ' + remaining + ' 根木桩，抓紧合拢围栏！';
@@ -2892,13 +2892,13 @@
         elResult.className = 'result-modal is-lose';
         renderResultSprite(SPRITE_PONY_ESCAPED);
         if (state.loseReason === 'out_of_posts') {
-          elResultTitle.textContent = '🪵 木桩用完啦！小马趁缺口跑了';
+          elResultTitle.textContent = '🪵 木桩用完啦！小野马趁缺口跑了';
           elResultMetrics.innerHTML = '<span class="metric-chip">12 根木桩已用尽</span>';
           elResultDesc.textContent = '必须在 12 根木桩用完前把围栏完全合拢。试试多借用地图上的天然树桩省木桩！';
         } else {
-          elResultTitle.textContent = '🐴 围堵失败！小马跑到边界啦';
+          elResultTitle.textContent = '🐴 围堵失败！小野马跑到边界啦';
           elResultMetrics.innerHTML = '<span class="metric-chip">已用 ' + state.steps + '/' + MAX_POSTS + ' 根木桩</span>';
-          elResultDesc.textContent = '小马只要踏上最外圈边界就会立刻脱逃。试试提前几步封住它最短的逃生方向，再借树桩合拢！';
+          elResultDesc.textContent = '小野马只要踏上最外圈边界就会立刻脱逃。试试提前几步封住它最短的逃生方向，再借树桩合拢！';
         }
         if (elResultMedalCard) {
           elResultMedalCard.style.display = 'none';
