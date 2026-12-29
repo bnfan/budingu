@@ -9,7 +9,7 @@ TRAP_PONY_OPTIMAL_SCORES: dict[str, int] = {
     "2026-12-27": 17,
     "2026-12-28": 20,
     "2026-12-29": 15,
-    "2026-12-30": 16,  # Curated #005 (static 18 -> dynamic 16)
+    "2026-12-30": 27,  # Curated #005 C-2 (zero-edge 3-grove, unique 27)
     "2026-12-31": 20,
     "2027-01-01": 20,
     "2027-01-02": 14,
