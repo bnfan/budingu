@@ -9,7 +9,7 @@ TRAP_PONY_OPTIMAL_SCORES: dict[str, int] = {
     "2026-12-27": 17,
     "2026-12-28": 20,
     "2026-12-29": 15,
-    "2026-12-30": 18,  # Curated #005 North-Wilderness Arc (8 stumps, 0 forced gaps, 4 mirage traps, unique 18)
+    "2026-12-30": 20,  # Curated #005 Dual-Wing Wilderness (10 stumps, +(3,7)&(7,2), 0 forced gaps, 7 mirage traps, unique 20)
     "2026-12-31": 20,
     "2027-01-01": 20,
     "2027-01-02": 14,
