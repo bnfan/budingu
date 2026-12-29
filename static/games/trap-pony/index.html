@@ -1607,7 +1607,7 @@
     // Optional curated daily boards (date -> list of [r, c] initial stumps).
     // Dates not listed here fall back to deterministic generateBoard(seed).
     var CURATED_DAILY_BOARDS = {
-      '2026-12-30': [[1,3],[1,4],[7,3],[7,4],[7,5],[7,6],[7,7]],
+      '2026-12-30': [[1,1],[1,2],[2,1],[3,1],[4,6],[4,7],[5,1],[5,3],[5,7],[6,1],[6,3],[6,7],[7,1]],
     };
 
     function generateBoardForDay(dayKey) {
@@ -2894,10 +2894,8 @@
       } else if (remaining <= 3 && state.steps > 0) {
         elStatus.classList.add('is-warn');
         elStatus.textContent = '⚠️ 只剩最后 ' + remaining + ' 根木桩，抓紧合拢围栏！';
-      } else if (state.steps === 0) {
-        elStatus.textContent = '';
       } else {
-        elStatus.textContent = '巧借天然树桩省木桩，把牧场尽量围大';
+        elStatus.textContent = '';
       }
 
       var reopenBtn = document.getElementById('btn-reopen-result');
