@@ -2983,6 +2983,12 @@ class PuzzleCommunityV1Tests(TestCase):
             self.assertEqual(pony_fs_resp.status_code, 200)
             self.assertContains(pony_fs_resp, 'class="card play-inline-card is-fullscreen"')
             self.assertContains(pony_fs_resp, 'aria-pressed="true"')
+            self.assertContains(pony_fs_resp, 'id="play-theme-toggle"')
+            body_html = pony_fs_resp.content.decode("utf-8")
+            self.assertLess(
+                body_html.index('id="play-theme-toggle"'),
+                body_html.index('id="play-fullscreen-btn"'),
+            )
             # Guest / normal users MUST NOT see the staff-only tomorrow preview button
             self.assertNotContains(pony_fs_resp, 'id="play-preview-tomorrow-btn"')
 

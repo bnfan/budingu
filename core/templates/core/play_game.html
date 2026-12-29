@@ -37,6 +37,16 @@
       {% endif %}
       <button
         type="button"
+        class="theme-toggle play-fs-theme-btn"
+        id="play-theme-toggle"
+        title="切换白天 / 黑夜主题"
+        aria-label="切换白天 / 黑夜主题"
+      >
+        <img class="px-icon icon-moon" src="{% static 'icons/moon.svg' %}" alt="切换到黑夜模式">
+        <img class="px-icon icon-sun" src="{% static 'icons/sun.svg' %}" alt="切换到白天模式">
+      </button>
+      <button
+        type="button"
         class="play-fs-btn"
         id="play-fullscreen-btn"
         title="{% if start_fullscreen %}退出全屏{% else %}全屏{% endif %}"
@@ -243,6 +253,16 @@
   if (themeToggle) {
     themeToggle.addEventListener('click', function () {
       setTimeout(syncThemeToGame, 20);
+    });
+  }
+  var playThemeToggle = document.getElementById('play-theme-toggle');
+  if (playThemeToggle) {
+    playThemeToggle.addEventListener('click', function () {
+      var d = document.documentElement;
+      var next = d.dataset.theme === 'dark' ? 'light' : 'dark';
+      d.dataset.theme = next;
+      try { localStorage.setItem('budingu-theme', next); } catch (e) {}
+      syncThemeToGame();
     });
   }
 
