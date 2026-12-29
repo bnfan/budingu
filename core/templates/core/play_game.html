@@ -7,7 +7,7 @@
 {% block og_description %}{% if tree %}{{ tree.tagline }}{% else %}在布丁谷浏览器直玩烧脑像素益智小游戏{% endif %}{% endblock %}
 
 {% block content %}
-<article class="card play-inline-card{% if start_fullscreen %} is-fullscreen{% endif %}" id="play-inline-card">
+<article class="card play-inline-card{% if start_fullscreen %} is-fullscreen{% endif %}" id="play-inline-card"{% if supports_shell_sound %} data-fs-overlay="1"{% endif %}>
   <div class="card-head play-inline-head">
     <div class="play-inline-title-group">
       {% if tree %}
@@ -368,10 +368,29 @@
   }
 
   var lastReportedHeight = 0;
+  var headEl = card ? card.querySelector('.play-inline-head') : null;
+  var footEl = card ? card.querySelector('.play-inline-footer') : null;
+
+  function syncFullscreenInsets() {
+    if (!card || !iframe || !iframe.contentWindow) return;
+    if (card.getAttribute('data-fs-overlay') !== '1') return;
+    var isFs = card.classList.contains('is-fullscreen');
+    var topPx = (isFs && headEl) ? Math.ceil(headEl.getBoundingClientRect().height) : 0;
+    var bottomPx = (isFs && footEl) ? Math.ceil(footEl.getBoundingClientRect().height) : 0;
+    try {
+      iframe.contentWindow.postMessage(
+        { type: 'budingu:fs_insets', fullscreen: isFs, top: topPx, bottom: bottomPx },
+        window.location.origin
+      );
+    } catch (e) {}
+  }
 
   function setFullscreen(active) {
     if (!card) return;
     card.classList.toggle('is-fullscreen', active);
+    if (!active) {
+      card.classList.remove('has-game-modal');
+    }
     if (fsBtn) {
       fsBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
       fsBtn.title = active ? '退出全屏' : '全屏';
@@ -381,18 +400,31 @@
     if (!active && lastReportedHeight) {
       iframe.style.height = lastReportedHeight + 'px';
     }
+    requestAnimationFrame(syncFullscreenInsets);
   }
 
   if (card && card.classList.contains('is-fullscreen')) {
     setFullscreen(true);
   }
+  iframe.addEventListener('load', syncFullscreenInsets);
+  window.addEventListener('resize', syncFullscreenInsets);
 
   if (fsBtn && card) {
     fsBtn.addEventListener('click', function () {
       setFullscreen(!card.classList.contains('is-fullscreen'));
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && card.classList.contains('is-fullscreen')) {
+      if (e.key !== 'Escape') return;
+      if (shareModal && !shareModal.hidden) return;
+      if (card.classList.contains('has-game-modal')) {
+        try {
+          if (iframe.contentWindow) {
+            iframe.contentWindow.postMessage({ type: 'budingu:close_modal' }, window.location.origin);
+          }
+        } catch (err) {}
+        return;
+      }
+      if (card.classList.contains('is-fullscreen')) {
         setFullscreen(false);
       }
     });
@@ -534,6 +566,15 @@
 
   window.addEventListener('message', function (e) {
     if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'budingu:modal_open' && card) {
+      card.classList.toggle('has-game-modal', Boolean(e.data.open));
+    }
+    if (e.data.type === 'budingu:open_share') {
+      if (typeof e.data.text === 'string' && e.data.text.trim()) {
+        latestResultCard = e.data.text.trim();
+      }
+      openShareModal();
+    }
     if (e.data.type === 'budingu:latest_card' && typeof e.data.text === 'string') {
       latestResultCard = e.data.text.trim();
     }

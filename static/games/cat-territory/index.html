@@ -21,6 +21,8 @@
       --shadow: rgba(38, 37, 34, 0.08);
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --fs-top-inset: 0px;
+      --fs-bottom-inset: 0px;
     }
 
     html[data-theme="dark"] {
@@ -43,7 +45,7 @@
 
     body {
       margin: 0;
-      padding: 12px 14px 14px;
+      padding: calc(12px + var(--fs-top-inset, 0px)) 14px calc(14px + var(--fs-bottom-inset, 0px));
       background: var(--bg);
       color: var(--ink);
       font-family: var(--sans);
@@ -258,11 +260,11 @@
       position: fixed;
       inset: 0;
       z-index: 50;
-      background: rgba(15, 16, 18, 0.54);
+      background: rgba(15, 16, 18, 0.56);
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: max(16px, env(safe-area-inset-top, 16px)) 16px max(16px, env(safe-area-inset-bottom, 16px));
       animation: fadeIn 0.16s ease;
     }
 
@@ -687,7 +689,7 @@
     }
 
     @media (max-width: 520px) {
-      body { padding: 8px 6px 8px; }
+      body { padding: calc(8px + var(--fs-top-inset, 0px)) 6px calc(8px + var(--fs-bottom-inset, 0px)); }
       .hud-top {
         flex-wrap: nowrap;
         gap: 5px;
@@ -848,10 +850,38 @@
       applyTheme(t === 'dark' ? 'dark' : 'light');
     })();
 
+    function applyFsInsets(topPx, bottomPx) {
+      document.documentElement.style.setProperty('--fs-top-inset', Math.max(0, Math.ceil(topPx || 0)) + 'px');
+      document.documentElement.style.setProperty('--fs-bottom-inset', Math.max(0, Math.ceil(bottomPx || 0)) + 'px');
+    }
+
+    (function initFsInsets() {
+      try {
+        if (window.parent && window.parent !== window && window.parent.document) {
+          var card = window.parent.document.getElementById('play-inline-card');
+          if (card && card.classList.contains('is-fullscreen') && card.getAttribute('data-fs-overlay') === '1') {
+            var hd = card.querySelector('.play-inline-head');
+            var ft = card.querySelector('.play-inline-footer');
+            applyFsInsets(
+              hd ? hd.getBoundingClientRect().height : 0,
+              ft ? ft.getBoundingClientRect().height : 0
+            );
+          }
+        }
+      } catch (e) {}
+    })();
+
     window.addEventListener('message', function (e) {
       if (e.origin !== window.location.origin || !e.data) return;
       if (e.data.type === 'budingu:theme') {
         applyTheme(e.data.theme);
+      }
+      if (e.data.type === 'budingu:fs_insets') {
+        applyFsInsets(e.data.top, e.data.bottom);
+      }
+      if (e.data.type === 'budingu:close_modal') {
+        if (elOverlay && elOverlay.classList.contains('is-open')) closeResultModal();
+        if (elBoardOverlay && elBoardOverlay.classList.contains('is-open')) closeBoardModal();
       }
       if (e.data.type === 'budingu:sound' && typeof e.data.enabled === 'boolean') {
         soundEnabled = e.data.enabled;
@@ -2495,6 +2525,18 @@
         .catch(function () {});
     }
 
+    function syncParentModalState() {
+      var isOpen = Boolean(
+        (elOverlay && elOverlay.classList.contains('is-open')) ||
+        (elBoardOverlay && elBoardOverlay.classList.contains('is-open'))
+      );
+      document.body.style.overflow = isOpen ? 'hidden' : '';
+      if (window.parent === window) return;
+      try {
+        window.parent.postMessage({ type: 'budingu:modal_open', open: isOpen }, window.location.origin);
+      } catch (e) {}
+    }
+
     function openBoardModal() {
       if (!elBoardOverlay) return;
       if (elBoardReplayNotice) {
@@ -2503,21 +2545,25 @@
       }
       renderLiveStatsUI();
       elBoardOverlay.classList.add('is-open');
+      syncParentModalState();
       fetchDailyStats();
     }
 
     function closeBoardModal() {
       if (elBoardOverlay) elBoardOverlay.classList.remove('is-open');
+      syncParentModalState();
     }
 
     function openResultModal() {
       if (!state || state.status !== 'won') return;
       elOverlay.classList.add('is-open');
+      syncParentModalState();
     }
 
     function closeResultModal() {
       clearTimeout(resultModalTimer);
       elOverlay.classList.remove('is-open');
+      syncParentModalState();
     }
 
     function scheduleResultModal() {
