@@ -2628,24 +2628,12 @@
         html += '</ul>';
       }
 
-      if (!stats.is_authenticated) {
-        var qualifyScore = stats.my_best
-          ? stats.my_best.score
-          : (isVictoryContext && state && state.status === 'won' ? state.enclosure.length : 0);
-        var qualifyMedal = computeMedalInfo(qualifyScore, optScore);
-        var isLuxuryOrAbove = qualifyMedal
-          ? (qualifyMedal.tier === 'perfect' || qualifyMedal.tier === 'gold')
-          : (qualifyScore >= 15);
-        if (isLuxuryOrAbove) {
-          var seedTag = (state && state.dailyKey ? state.dailyKey : dailyInfo.key) + ':' + qualifyScore + ':' + getOrCreateGuestToken();
-          var beatPct = stats.legend_pass_url ? 99 : (95 + (hashString(seedTag) % 5));
-          var ctaHref = stats.legend_pass_url || stats.knock_url || '/knock/';
-          html +=
-            '<div class="daily-rank-cta">' +
-              '你的智商打败了 <strong>' + beatPct + '%</strong> 的人，' +
-              '<a href="' + escapeHtml(ctaHref) + '" target="_top">bud邀请你加入布丁谷</a>' +
-            '</div>';
-        }
+      if (!stats.is_authenticated && stats.legend_pass_url) {
+        html +=
+          '<div class="daily-rank-cta">' +
+            '你的智商打败了 <strong>99%</strong> 的人，' +
+            '<a href="' + escapeHtml(stats.legend_pass_url) + '" target="_top">bud邀请你加入布丁谷</a>' +
+          '</div>';
       }
       return html;
     }
