@@ -9,7 +9,7 @@ TRAP_PONY_OPTIMAL_SCORES: dict[str, int] = {
     "2026-12-27": 17,
     "2026-12-28": 20,
     "2026-12-29": 15,
-    "2026-12-30": 22,  # Curated #005 Twin-Pillar East Expansion (12 stumps, 0 forced gaps, unique 22)
+    "2026-12-30": 23,  # Curated #005 Open-Center East Expansion (11 stumps, 0 forced gaps, unique 23)
     "2026-12-31": 20,
     "2027-01-01": 20,
     "2027-01-02": 14,
