@@ -540,10 +540,23 @@
     .daily-rank-headline {
       font-size: 12px;
       font-weight: 600;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 3px;
+      line-height: 1.4;
+    }
+
+    .daily-rank-mybest {
+      font-size: 12.5px;
+      font-weight: 600;
       color: var(--ink);
       text-align: center;
       margin-bottom: 8px;
       line-height: 1.45;
+    }
+
+    .daily-rank-mybest strong {
+      color: var(--green);
     }
 
     .daily-rank-list {
@@ -2541,35 +2554,26 @@
         return lockHtml;
       }
 
-      var headline = '';
+      var optScore = (stats.optimal_score && stats.optimal_score > 0) ? stats.optimal_score : 0;
+      var html = '';
       if (stats.total_players === 0) {
-        headline = '今日还没有人成功围住小野马，来当全网第 1 名吧！';
-      } else if (isVictoryContext) {
-        var pct = typeof stats.run_percentile === 'number'
-          ? stats.run_percentile
-          : (stats.my_best ? stats.my_best.percentile : null);
-        if (stats.total_players === 1) {
-          headline = '🎉 你是今日全网首位通关玩家！';
-        } else if (stats.my_best && stats.my_best.rank === 1 && state && state.enclosure.length >= stats.top_score) {
-          headline = '👑 暂列今日全网第 1！共 ' + stats.total_players + ' 人通关';
-        } else if (pct !== null) {
-          headline = '今日 ' + stats.total_players + ' 人通关 · 最高 ' + stats.top_score + ' 格 · 超过 ' + pct + '% 玩家';
-        } else {
-          headline = '今日全网已有 ' + stats.total_players + ' 人通关 · 最高 ' + stats.top_score + ' 格';
-        }
+        html += '<div class="daily-rank-headline" style="margin-bottom:8px;">今日还没有人成功围住小野马，来当全网第 1 名吧！</div>';
       } else {
+        html += '<div class="daily-rank-headline">今日 ' + stats.total_players + ' 人通关</div>';
         if (stats.my_best) {
-          headline = '今日 ' + stats.total_players + ' 人通关 · 你的最佳 ' + stats.my_best.score + ' 格（第 ' + stats.my_best.rank + ' 名）';
-        } else {
-          headline = '今日全网已有 ' + stats.total_players + ' 人通关 · 当前最高 ' + stats.top_score + ' 格';
+          var bestInfo = computeMedalInfo(stats.my_best.score, optScore);
+          var bestTierLabel = bestInfo
+            ? bestInfo.label
+            : (stats.my_best.score >= 20 ? '传奇大牧场' : (stats.my_best.score >= 15 ? '豪华牧场' : (stats.my_best.score >= 10 ? '舒适牧场' : '小巧牧场')));
+          html +=
+            '<div class="daily-rank-mybest">你的最佳成绩：<strong>' +
+            escapeHtml(bestTierLabel) + '</strong>（第 ' + stats.my_best.rank + ' 名 · ' + stats.my_best.score + ' 格）</div>';
         }
       }
 
-      var html = '<div class="daily-rank-headline">' + headline + '</div>';
       html += buildHistogramHtml(stats, isVictoryContext);
 
       if (stats.leaderboard && stats.leaderboard.length) {
-        var optScore = (stats.optimal_score && stats.optimal_score > 0) ? stats.optimal_score : 0;
         html += '<ul class="daily-rank-list">';
         for (var i = 0; i < stats.leaderboard.length; i++) {
           var row = stats.leaderboard[i];
@@ -2597,15 +2601,22 @@
       }
 
       if (!stats.is_authenticated) {
-        var ctaPrefix = stats.my_best
-          ? '想把你的 <strong>' + stats.my_best.score + ' 格</strong> 纪录挂上名字？'
-          : '想把你的围马纪录挂上全网今日榜？';
-        html +=
-          '<div class="daily-rank-cta">' +
-            ctaPrefix + '<br>' +
-            '<a href="' + escapeHtml(stats.register_url || '/register/?role=player') + '" target="_top">10 秒注册试玩官（自动认领成绩）&rarr;</a>' +
-            ' · <a href="' + escapeHtml(stats.login_url || '/login/') + '" target="_top">登录</a>' +
-          '</div>';
+        var qualifyScore = stats.my_best
+          ? stats.my_best.score
+          : (isVictoryContext && state && state.status === 'won' ? state.enclosure.length : 0);
+        var qualifyMedal = computeMedalInfo(qualifyScore, optScore);
+        var isLuxuryOrAbove = qualifyMedal
+          ? (qualifyMedal.tier === 'perfect' || qualifyMedal.tier === 'gold')
+          : (qualifyScore >= 15);
+        if (isLuxuryOrAbove) {
+          var seedTag = (state && state.dailyKey ? state.dailyKey : dailyInfo.key) + ':' + qualifyScore + ':' + getOrCreateGuestToken();
+          var beatPct = 95 + (hashString(seedTag) % 5);
+          html +=
+            '<div class="daily-rank-cta">' +
+              '你的智商打败了 <strong>' + beatPct + '%</strong> 人 · ' +
+              '<a href="' + escapeHtml(stats.register_url || '/register/?role=player') + '" target="_top">欢迎入住布丁谷</a>' +
+            '</div>';
+        }
       }
       return html;
     }
@@ -2623,14 +2634,9 @@
         elBtnReplayBar.style.display = (liveStats && liveStats.yesterday_replay_available) ? 'inline-flex' : 'none';
       }
       if (elBoardSub && state && !replay.active) {
-        if (!unlocked) {
-          elBoardSub.textContent = '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + '（首通解锁防剧透）';
-        } else {
-          var optNote = (liveStats && liveStats.optimal_score > 0)
-            ? ' · 理论满分 ' + liveStats.optimal_score + ' 格'
-            : '（圈地越大排名越高）';
-          elBoardSub.textContent = '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + optNote;
-        }
+        elBoardSub.textContent = unlocked
+          ? '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey
+          : '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + '（首通解锁防剧透）';
       }
       if (elBoardRankBox) {
         elBoardRankBox.innerHTML = buildRankBoxHtml(liveStats, false);
