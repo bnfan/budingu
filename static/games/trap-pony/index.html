@@ -664,6 +664,21 @@
     .optimal-medal-card.tier-bronze .optimal-bar-fill {
       background: #b45309;
     }
+    .optimal-medal-cta {
+      display: block;
+      margin-top: 7px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(217, 119, 6, 0.35);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--maple);
+      text-decoration: none;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .optimal-medal-cta:hover {
+      text-decoration: underline;
+    }
 
     /* Score Distribution Histogram */
     .score-hist {
@@ -1589,11 +1604,33 @@
       return g.map(function (row) { return row.slice(); });
     }
 
+    // Optional curated daily boards (date -> list of [r, c] initial stumps).
+    // Dates not listed here fall back to deterministic generateBoard(seed).
+    var CURATED_DAILY_BOARDS = {
+      '2026-12-30': [[0,0],[0,6],[1,3],[1,4],[1,6],[1,7],[2,4],[5,1],[6,4],[7,8],[8,6]],
+    };
+
+    function generateBoardForDay(dayKey) {
+      var curated = CURATED_DAILY_BOARDS[dayKey];
+      if (curated) {
+        var grid = [];
+        for (var r = 0; r < SIZE; r++) grid.push(new Array(SIZE).fill(0));
+        for (var i = 0; i < curated.length; i++) {
+          var pt = curated[i];
+          if (inBounds(pt[0], pt[1]) && !(pt[0] === START_R && pt[1] === START_C)) {
+            grid[pt[0]][pt[1]] = 1;
+          }
+        }
+        return grid;
+      }
+      return generateBoard(hashString('budingu-trap-pony-' + dayKey));
+    }
+
     function startNewGame() {
       dailyInfo = getShanghaiDateInfo();
       var seed = hashString('budingu-trap-pony-' + dailyInfo.key);
 
-      var baseGrid = generateBoard(seed);
+      var baseGrid = generateBoardForDay(dailyInfo.key);
       state = {
         mode: 'daily',
         seed: seed,
@@ -2233,6 +2270,14 @@
         elResultTitle.textContent = medal.title;
         elResultDesc.textContent = medal.desc;
         if (elResultMedalCard) {
+          var guestHonorHtml = '';
+          if (!previewDayKey && liveStats && !liveStats.is_authenticated && (medal.tier === 'perfect' || medal.tier === 'gold')) {
+            var regHref = escapeHtml(liveStats.register_url || '/register/?role=player');
+            var ctaCopy = medal.tier === 'perfect'
+              ? '✨ 你打出了今日理论满分！10 秒留名，把名字刻进明日冠军回放 →'
+              : '✨ 你已冲进今日金牌梯队！10 秒留名，把名字刻进明日冠军回放 →';
+            guestHonorHtml = '<a class="optimal-medal-cta" href="' + regHref + '" target="_top">' + ctaCopy + '</a>';
+          }
           elResultMedalCard.className = 'optimal-medal-card tier-' + medal.tier;
           elResultMedalCard.style.display = 'block';
           elResultMedalCard.innerHTML =
@@ -2240,7 +2285,8 @@
               '<span class="optimal-medal-badge">' + medal.emoji + ' ' + medal.label + '</span>' +
               '<span class="optimal-medal-gap">' + escapeHtml(medal.gapText) + '</span>' +
             '</div>' +
-            '<div class="optimal-bar-track"><div class="optimal-bar-fill" style="width:' + medal.pct + '%;"></div></div>';
+            '<div class="optimal-bar-track"><div class="optimal-bar-fill" style="width:' + medal.pct + '%;"></div></div>' +
+            guestHonorHtml;
         }
       } else {
         if (enc >= 20) {
@@ -2513,8 +2559,7 @@
     }
 
     function buildReplayFrames(dayKey, moves) {
-      var seed = hashString('budingu-trap-pony-' + dayKey);
-      var grid = generateBoard(seed);
+      var grid = generateBoardForDay(dayKey);
       var pr = START_R;
       var pc = START_C;
       var facing = 1;
