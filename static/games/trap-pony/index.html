@@ -619,6 +619,32 @@
       padding: 6px 0;
     }
 
+    .daily-rank-locked {
+      text-align: center;
+      padding: 6px 4px 2px;
+    }
+
+    .daily-rank-lock-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .daily-rank-lock-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin: 0 0 8px;
+    }
+
+    .daily-rank-teaser-score {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+    }
+
     /* Optimal Medal Banner */
     .optimal-medal-card {
       margin: 0 0 10px;
@@ -2448,9 +2474,48 @@
       return html;
     }
 
+    function hasClearedToday() {
+      if (previewDayKey) return false;
+      var key = (state && !replay.active && state.dailyKey) || dailyInfo.key;
+      var localRec = progress && progress.daily ? progress.daily[key] : null;
+      if (localRec && localRec.steps <= MAX_POSTS) return true;
+      if (liveStats && liveStats.my_best) return true;
+      if (state && !replay.active && state.status === 'won') return true;
+      return false;
+    }
+
     function buildRankBoxHtml(stats, isVictoryContext) {
       if (!stats) {
         return '<div class="daily-rank-empty">正在加载今日全网牧场榜…</div>';
+      }
+
+      if (!isVictoryContext && !hasClearedToday()) {
+        var lockTitle = stats.total_players > 0
+          ? '🔒 今日已有 ' + stats.total_players + ' 位玩家成功围住小野马'
+          : '🔒 今日全网榜等待首位通关者解锁';
+        var lockHtml =
+          '<div class="daily-rank-locked">' +
+            '<div class="daily-rank-lock-title">' + lockTitle + '</div>' +
+            '<p class="daily-rank-lock-desc">为避免提前剧透最优思路，先成功围住小野马 1 次，即可立即解锁今日全网排名、分数分布与理论满分！</p>';
+        if (stats.leaderboard && stats.leaderboard.length) {
+          var teaserCount = Math.min(3, stats.leaderboard.length);
+          lockHtml += '<ul class="daily-rank-list">';
+          for (var t = 0; t < teaserCount; t++) {
+            var trow = stats.leaderboard[t];
+            var tName = escapeHtml(trow.name);
+            lockHtml +=
+              '<li class="daily-rank-row">' +
+                '<span class="daily-rank-left">' +
+                  '<span class="daily-rank-num">#' + trow.rank + '</span>' +
+                  '<span class="daily-rank-name' + (trow.is_guest ? ' is-guest' : '') + '">' + tName + '</span>' +
+                '</span>' +
+                '<span class="daily-rank-teaser-score">🔒 ?? 格</span>' +
+              '</li>';
+          }
+          lockHtml += '</ul>';
+        }
+        lockHtml += '</div>';
+        return lockHtml;
       }
 
       var headline = '';
@@ -2523,9 +2588,12 @@
     }
 
     function renderLiveStatsUI() {
+      var unlocked = hasClearedToday();
       if (elBtnOpenBoard) {
-        if (liveStats && liveStats.top_score > 0) {
+        if (unlocked && liveStats && liveStats.top_score > 0) {
           elBtnOpenBoard.textContent = '🏆 最高 ' + liveStats.top_score + ' 格';
+        } else if (!unlocked && liveStats && liveStats.total_players > 0) {
+          elBtnOpenBoard.textContent = '🏆 今日榜(' + liveStats.total_players + '人)';
         } else {
           elBtnOpenBoard.textContent = '🏆 今日榜';
         }
@@ -2534,10 +2602,14 @@
         elBtnReplayBar.style.display = (liveStats && liveStats.yesterday_replay_available) ? 'inline-flex' : 'none';
       }
       if (elBoardSub && state && !replay.active) {
-        var optNote = (liveStats && liveStats.optimal_score > 0)
-          ? ' · 理论满分 ' + liveStats.optimal_score + ' 格'
-          : '（圈地越大排名越高）';
-        elBoardSub.textContent = '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + optNote;
+        if (!unlocked) {
+          elBoardSub.textContent = '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + '（首通解锁防剧透）';
+        } else {
+          var optNote = (liveStats && liveStats.optimal_score > 0)
+            ? ' · 理论满分 ' + liveStats.optimal_score + ' 格'
+            : '（圈地越大排名越高）';
+          elBoardSub.textContent = '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + optNote;
+        }
       }
       if (elBoardRankBox) {
         elBoardRankBox.innerHTML = buildRankBoxHtml(liveStats, false);
@@ -2930,6 +3002,7 @@
         elResult.className = 'result-modal is-win';
         renderResultSprite(SPRITE_PONY_TRAPPED);
         renderWinResultMedalAndCopy();
+        if (!previewDayKey) renderLiveStatsUI();
         elResultMetrics.innerHTML =
           '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);font-weight:700;">圈地 ' + enc + ' 格</span>' +
           '<span class="metric-chip">用桩 ' + state.steps + '/' + MAX_POSTS + ' 根</span>' +
