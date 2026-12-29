@@ -2374,7 +2374,7 @@
           tier: 'perfect',
           emoji: '👑',
           label: '传奇大牧场',
-          title: '👑 传奇大牧场！圈出 ' + enc + ' 格极限草原！',
+          title: '恭喜围出“传奇大牧场”！',
           gapText: '已达今日极限（' + optimal + '/' + optimal + ' 格）',
           pct: 100,
           diff: 0,
@@ -2385,7 +2385,7 @@
           tier: 'gold',
           emoji: '🏆',
           label: '豪华牧场',
-          title: '🏆 豪华牧场！圈出 ' + enc + ' 格草地',
+          title: '恭喜围出“豪华牧场”！',
           gapText: '距传奇大牧场仅差 ' + diff + ' 格！',
           pct: pct,
           diff: diff,
@@ -2396,7 +2396,7 @@
           tier: 'silver',
           emoji: '🌿',
           label: '舒适牧场',
-          title: '🌿 舒适牧场！圈出 ' + enc + ' 格草地',
+          title: '恭喜围出“舒适牧场”！',
           gapText: '今日极限 ' + optimal + ' 格 · 距传奇差 ' + diff + ' 格',
           pct: pct,
           diff: diff,
@@ -2406,7 +2406,7 @@
         tier: 'bronze',
         emoji: '🪵',
         label: '小巧牧场',
-        title: '🪵 小巧牧场！成功围住小野马（' + enc + ' 格）',
+        title: '恭喜围出“小巧牧场”！',
         gapText: '今日极限 ' + optimal + ' 格 · 距传奇差 ' + diff + ' 格',
         pct: pct,
         diff: diff,
@@ -2433,15 +2433,8 @@
             '<div class="optimal-bar-track"><div class="optimal-bar-fill" style="width:' + medal.pct + '%;"></div></div>';
         }
       } else {
-        if (enc >= 20) {
-          elResultTitle.textContent = '🏆 传奇大牧场！圈出 ' + enc + ' 格草地！';
-        } else if (enc >= 15) {
-          elResultTitle.textContent = '🎉 豪华牧场！圈出 ' + enc + ' 格草地！';
-        } else if (enc >= 10) {
-          elResultTitle.textContent = '🎉 围堵成功！圈出 ' + enc + ' 格舒适牧场';
-        } else {
-          elResultTitle.textContent = '🎉 成功围住小野马！（圈地 ' + enc + ' 格）';
-        }
+        var fallbackLabel = enc >= 20 ? '传奇大牧场' : (enc >= 15 ? '豪华牧场' : (enc >= 10 ? '舒适牧场' : '小巧牧场'));
+        elResultTitle.textContent = '恭喜围出“' + fallbackLabel + '”！';
         elResultDesc.textContent = '';
         elResultDesc.style.display = 'none';
         if (elResultMedalCard) {
