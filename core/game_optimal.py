@@ -9,7 +9,7 @@ TRAP_PONY_OPTIMAL_SCORES: dict[str, int] = {
     "2026-12-27": 17,
     "2026-12-28": 20,
     "2026-12-29": 15,
-    "2026-12-30": 20,  # Curated #005 False-Bridge Decoy (10 stumps, (2,5) decoy, 0 pinches, 7-post easy floor, unique 20)
+    "2026-12-30": 22,  # Curated #005 Sawtooth Ridge & SW Decoy (10 stumps, (1,1) ridge, 0 pinches, cliff=3, unique 22)
     "2026-12-31": 20,
     "2027-01-01": 20,
     "2027-01-02": 14,
