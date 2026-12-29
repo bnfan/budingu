@@ -966,6 +966,57 @@
       display: none;
     }
 
+    /* Staff Tomorrow-Preview Stump Editor Strip */
+    .preview-tools-bar {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 8px;
+    }
+
+    .preview-tools-bar.is-visible {
+      display: flex;
+    }
+
+    .preview-tool-btn {
+      border: 1px solid rgba(109, 40, 217, 0.35);
+      background: var(--surface);
+      color: #6d28d9;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    html[data-theme="dark"] .preview-tool-btn {
+      color: #c4b5fd;
+      border-color: rgba(167, 139, 250, 0.42);
+    }
+
+    .preview-tool-btn:hover:not(:disabled) {
+      border-color: #6d28d9;
+      background: rgba(109, 40, 217, 0.1);
+    }
+
+    .preview-tool-btn.is-active {
+      background: #6d28d9;
+      border-color: #6d28d9;
+      color: #ffffff;
+    }
+
+    .preview-tool-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
     @media (max-width: 520px) {
       body { padding: calc(8px + var(--fs-top-inset, 0px)) 8px calc(10px + var(--fs-bottom-inset, 0px)); }
       .hud-top {
@@ -1026,6 +1077,12 @@
     </div>
 
     <div class="sub-status-bar" id="status-text">每日 0 点更新谜题 · 限量 12 桩，牧场越大越好</div>
+
+    <div class="preview-tools-bar" id="preview-tools-bar" aria-label="明日预览挪桩工具">
+      <button type="button" class="preview-tool-btn" id="btn-preview-edit" title="选中地图上的固有树桩并挪到任意空格">✋ 挪动树桩</button>
+      <button type="button" class="preview-tool-btn" id="btn-preview-reset" style="display:none;" title="还原为明日默认棋局">↺ 还原原图</button>
+      <button type="button" class="preview-tool-btn" id="btn-preview-copy" title="复制当前固有树桩坐标数组">📋 复制坐标</button>
+    </div>
 
     <div class="replay-bar" id="replay-bar">
       <span class="replay-title" id="replay-title">🎬 昨日冠军回放</span>
@@ -1185,6 +1242,9 @@
           : '';
         if (replay && replay.active) exitReplayMode();
         previewDayKey = nextKey;
+        previewEditMode = false;
+        previewSelectedStump = null;
+        previewBoardModified = false;
         startNewGame();
       }
     });
@@ -1500,6 +1560,9 @@
     var EPOCH_UTC_MS = Date.UTC(2026, 11, 26); // 2026-12-26 -> #001
 
     var previewDayKey = '';
+    var previewEditMode = false;
+    var previewSelectedStump = null;
+    var previewBoardModified = false;
 
     function getDateInfoForKey(keyStr) {
       var parts = keyStr.split('-').map(Number);
@@ -1901,8 +1964,55 @@
       saveProgress(progress);
     }
 
+    function handlePreviewEditClick(r, c) {
+      if (!state || !previewDayKey || !previewEditMode) return;
+      if (r === START_R && c === START_C) return;
+      // Clicking an existing natural stump selects (or deselects) it
+      if (state.grid[r][c] === 1) {
+        if (previewSelectedStump && previewSelectedStump.r === r && previewSelectedStump.c === c) {
+          previewSelectedStump = null;
+        } else {
+          previewSelectedStump = { r: r, c: c };
+        }
+        updateUI();
+        draw();
+        return;
+      }
+      // Clicking an empty cell moves the selected natural stump there
+      if (state.grid[r][c] === 0 && previewSelectedStump) {
+        var sr = previewSelectedStump.r;
+        var sc = previewSelectedStump.c;
+        state.initialGrid[sr][sc] = 0;
+        state.initialGrid[r][c] = 1;
+        state.grid[sr][sc] = 0;
+        state.grid[r][c] = 1;
+        previewSelectedStump = null;
+        previewBoardModified = true;
+        var dstPos = cellCenter(r, c);
+        spawnDust(dstPos.x, dstPos.y);
+        sfxPlace();
+        updateUI();
+        draw();
+      }
+    }
+
+    function getCurrentStumpsJson() {
+      if (!state || !state.initialGrid) return '[]';
+      var pts = [];
+      for (var r = 0; r < SIZE; r++) {
+        for (var c = 0; c < SIZE; c++) {
+          if (state.initialGrid[r][c] === 1) pts.push('[' + r + ',' + c + ']');
+        }
+      }
+      return '[' + pts.join(',') + ']';
+    }
+
     function handleCellClick(r, c) {
       if (replay && replay.active) return;
+      if (previewDayKey && previewEditMode) {
+        handlePreviewEditClick(r, c);
+        return;
+      }
       if (!state || state.status !== 'playing') return;
       if (state.steps >= MAX_POSTS) return;
       if (r === state.ponyR && c === state.ponyC) return;
@@ -2085,6 +2195,8 @@
       var mutedColor = cssVar('--muted');
       var surfaceColor = cssVar('--surface');
       var showPreviewCoords = Boolean(previewDayKey && !(replay && replay.active));
+      var isEditActive = Boolean(showPreviewCoords && previewEditMode);
+      var editAccent = '#7c3aed';
 
       var encSet = {};
       if (state.status === 'won') {
@@ -2096,11 +2208,18 @@
         for (var c = 0; c < SIZE; c++) {
           var pos = cellCenter(r, c);
           var k = r + ',' + c;
-          var isHovered = hoverCell && hoverCell.r === r && hoverCell.c === c && state.status === 'playing' && state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC);
+          var isEditSelected = Boolean(isEditActive && previewSelectedStump && previewSelectedStump.r === r && previewSelectedStump.c === c);
+          var isEditHoverStump = Boolean(isEditActive && hoverCell && hoverCell.r === r && hoverCell.c === c && state.grid[r][c] === 1);
+          var isEditHoverDest = Boolean(isEditActive && previewSelectedStump && hoverCell && hoverCell.r === r && hoverCell.c === c && state.grid[r][c] === 0 && !(r === START_R && c === START_C));
+          var isHovered = !isEditActive && hoverCell && hoverCell.r === r && hoverCell.c === c && state.status === 'playing' && state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC);
           var isTrappedCell = Boolean(encSet[k]);
 
           drawHexPath(pos.x, pos.y, HEX_R - 1.5);
-          if (isTrappedCell) {
+          if (isEditSelected) {
+            ctx.fillStyle = 'rgba(124, 58, 237, 0.20)';
+          } else if (isEditHoverDest) {
+            ctx.fillStyle = 'rgba(124, 58, 237, 0.14)';
+          } else if (isTrappedCell) {
             ctx.fillStyle = hexTrapped;
           } else if (isHovered) {
             ctx.fillStyle = hexHover;
@@ -2111,12 +2230,17 @@
           }
           ctx.fill();
 
-          ctx.lineWidth = isTrappedCell ? 1.8 : 1.25;
-          ctx.strokeStyle = isTrappedCell ? hexTrappedStroke : (isHovered ? mapleColor : hexStroke);
+          ctx.save();
+          ctx.lineWidth = (isEditSelected || isEditHoverStump || isEditHoverDest) ? 2.1 : (isTrappedCell ? 1.8 : 1.25);
+          ctx.strokeStyle = (isEditSelected || isEditHoverStump || isEditHoverDest)
+            ? editAccent
+            : (isTrappedCell ? hexTrappedStroke : (isHovered ? mapleColor : hexStroke));
+          if (isEditSelected) ctx.setLineDash([4, 3]);
           ctx.stroke();
+          ctx.restore();
 
           // Subtle pixel grass dot on empty cells (replaced by faint r,c coord in tomorrow preview mode)
-          if (state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC) && !isHovered) {
+          if (state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC) && !isHovered && !isEditHoverDest) {
             if (showPreviewCoords) {
               ctx.save();
               ctx.font = '9.5px ui-monospace, Menlo, Consolas, monospace';
@@ -2132,8 +2256,10 @@
             }
           }
 
-          // Hover preview of player fence post
-          if (isHovered) {
+          // Hover preview of player fence post or relocated stump
+          if (isEditHoverDest) {
+            drawSpriteCentered(SPRITE_OLD_STUMP, pos.x, pos.y - 2, 36, 0.52);
+          } else if (isHovered) {
             drawSpriteCentered(SPRITE_PLAYER_POST, pos.x, pos.y - 2, 34, 0.42);
           }
 
@@ -2295,6 +2421,10 @@
     var elDailyBadge = document.getElementById('daily-badge');
     var elDailyDate = document.getElementById('daily-date');
     var elDailyIssue = document.getElementById('daily-issue');
+    var elPreviewToolsBar = document.getElementById('preview-tools-bar');
+    var elBtnPreviewEdit = document.getElementById('btn-preview-edit');
+    var elBtnPreviewReset = document.getElementById('btn-preview-reset');
+    var elBtnPreviewCopy = document.getElementById('btn-preview-copy');
     var elUndoBtn = document.getElementById('btn-undo');
     var elRestartBtn = document.getElementById('btn-restart');
     var elSteps = document.getElementById('stat-steps');
@@ -3060,23 +3190,47 @@
       elStreak.textContent = String(progress.streak || 0) + ' 天';
       elStreak.classList.toggle('is-accent', (progress.streak || 0) > 0);
 
+      if (elPreviewToolsBar) {
+        var showTools = Boolean(previewDayKey && !(replay && replay.active));
+        elPreviewToolsBar.classList.toggle('is-visible', showTools);
+        if (elBtnPreviewEdit) {
+          elBtnPreviewEdit.classList.toggle('is-active', previewEditMode);
+          elBtnPreviewEdit.textContent = previewEditMode ? '▶ 完成挪桩 · 试玩' : '✋ 挪动树桩';
+        }
+        if (elBtnPreviewReset) {
+          elBtnPreviewReset.style.display = previewBoardModified ? 'inline-flex' : 'none';
+        }
+      }
+
       elStatus.className = 'sub-status-bar';
-      if (state.status === 'won') {
-        elStatus.classList.add('is-win');
-        elStatus.innerHTML = '🎉 圈出 ' + state.enclosure.length + ' 格牧场！（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
-      } else if (state.status === 'lost') {
-        elStatus.classList.add('is-warn');
-        elStatus.innerHTML = (state.loseReason === 'out_of_posts'
-          ? '🪵 木桩用完了，围栏还没合拢！'
-          : '💨 小野马跑到边界逃跑了！') + '<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看结果</button>';
-      } else if (state.nervous) {
-        elStatus.classList.add('is-warn');
-        elStatus.textContent = '⚠️ 小野马距边界只差一步！';
-      } else if (remaining <= 3 && state.steps > 0) {
-        elStatus.classList.add('is-warn');
-        elStatus.textContent = '⚠️ 只剩最后 ' + remaining + ' 根木桩，抓紧合拢围栏！';
+      if (previewDayKey && previewEditMode) {
+        elStatus.style.color = '#7c3aed';
+        elStatus.style.fontWeight = '600';
+        elStatus.textContent = previewSelectedStump
+          ? '🧪 已选中树桩 (' + previewSelectedStump.r + ',' + previewSelectedStump.c + ')，点击任意空格挪过去（再点自身取消）'
+          : '🧪 挪桩模式：点击任意固有树桩选中，再点空格即可挪过去';
       } else {
-        elStatus.textContent = '每日 0 点更新谜题 · 限量 12 桩，牧场越大越好';
+        elStatus.style.color = '';
+        elStatus.style.fontWeight = '';
+        if (state.status === 'won') {
+          elStatus.classList.add('is-win');
+          elStatus.innerHTML = '🎉 圈出 ' + state.enclosure.length + ' 格牧场！（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
+        } else if (state.status === 'lost') {
+          elStatus.classList.add('is-warn');
+          elStatus.innerHTML = (state.loseReason === 'out_of_posts'
+            ? '🪵 木桩用完了，围栏还没合拢！'
+            : '💨 小野马跑到边界逃跑了！') + '<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看结果</button>';
+        } else if (state.nervous) {
+          elStatus.classList.add('is-warn');
+          elStatus.textContent = '⚠️ 小野马距边界只差一步！';
+        } else if (remaining <= 3 && state.steps > 0) {
+          elStatus.classList.add('is-warn');
+          elStatus.textContent = '⚠️ 只剩最后 ' + remaining + ' 根木桩，抓紧合拢围栏！';
+        } else {
+          elStatus.textContent = previewBoardModified
+            ? '🧪 正在试玩自定义挪桩棋局（点「重来」保留当前树桩）'
+            : '每日 0 点更新谜题 · 限量 12 桩，牧场越大越好';
+        }
       }
 
       var reopenBtn = document.getElementById('btn-reopen-result');
@@ -3138,6 +3292,39 @@
 
     elUndoBtn.addEventListener('click', undoMove);
     elRestartBtn.addEventListener('click', restartCurrentBoard);
+    if (elBtnPreviewEdit) {
+      elBtnPreviewEdit.addEventListener('click', function () {
+        if (!previewDayKey || (replay && replay.active)) return;
+        previewEditMode = !previewEditMode;
+        previewSelectedStump = null;
+        if (previewEditMode && state && (state.steps > 0 || state.status !== 'playing')) {
+          restartCurrentBoard();
+          return;
+        }
+        updateUI();
+        draw();
+        notifyParentHeight();
+      });
+    }
+    if (elBtnPreviewReset) {
+      elBtnPreviewReset.addEventListener('click', function () {
+        if (!previewDayKey) return;
+        previewSelectedStump = null;
+        previewBoardModified = false;
+        startNewGame();
+      });
+    }
+    if (elBtnPreviewCopy) {
+      elBtnPreviewCopy.addEventListener('click', function () {
+        var coordsText = getCurrentStumpsJson();
+        copyResultText(coordsText, function () {
+          elBtnPreviewCopy.textContent = '✓ 已复制坐标';
+          setTimeout(function () {
+            if (elBtnPreviewCopy) elBtnPreviewCopy.textContent = '📋 复制坐标';
+          }, 1600);
+        });
+      });
+    }
     elBtnRetryAfter.addEventListener('click', restartCurrentBoard);
     elBtnRetryLose.addEventListener('click', restartCurrentBoard);
     elBtnCloseResult.addEventListener('click', closeResultModal);
