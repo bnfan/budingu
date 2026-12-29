@@ -8,6 +8,9 @@
       <strong {% if not node.user.is_active %}style="text-decoration:line-through;color:var(--muted);"{% endif %}>{{ node.user.username }}</strong>
     </a>
     <span class="post-tag" style="font-size:10px;padding:0 5px;">{{ node.user.member_tier_label }}</span>
+    {% if node.independent_branch %}
+      <span class="post-tag post-tag-show" style="font-size:10px;padding:0 5px;" title="L5 守谷人特权：家族树独立单开一脉">独立开脉</span>
+    {% endif %}
     {% if not node.user.is_active %}
       <span class="post-tag" style="color:var(--red);border-color:var(--red-border);background:var(--red-bg);">已封禁</span>
     {% endif %}

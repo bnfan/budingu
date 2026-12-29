@@ -143,6 +143,12 @@ L3_UNIQUE_THANKERS = int(os.environ.get("L3_UNIQUE_THANKERS", "10"))
 L3_INVITE_CAP = int(os.environ.get("L3_INVITE_CAP", "1"))
 PLAYER_L3_ADOPTED_FEEDBACK = int(os.environ.get("PLAYER_L3_ADOPTED_FEEDBACK", "15"))
 
+L4_MIN_INVITED_L3 = int(os.environ.get("L4_MIN_INVITED_L3", "10"))
+L4_INVITE_CAP = int(os.environ.get("L4_INVITE_CAP", "3"))
+
+L5_MIN_INVITED_L3 = int(os.environ.get("L5_MIN_INVITED_L3", "100"))
+L5_INVITE_CAP = int(os.environ.get("L5_INVITE_CAP", "10"))
+
 ACTIVE_MEMBER_SETTLED_DAYS = int(os.environ.get("ACTIVE_MEMBER_SETTLED_DAYS", "7"))
 ACTIVE_MEMBER_MIN_DAYS = int(os.environ.get("ACTIVE_MEMBER_MIN_DAYS", "3"))
 ACTIVE_MEMBER_MIN_THANKS_GIVEN = int(os.environ.get("ACTIVE_MEMBER_MIN_THANKS_GIVEN", "3"))

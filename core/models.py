@@ -182,11 +182,15 @@ class User(AbstractUser):
 
     @property
     def tier_level(self) -> int:
-        """Numeric trust ladder level (0=silent, 1=L1, 2=L2, 3=L3)."""
+        """Numeric trust ladder level (0=silent, 1=L1, 2=L2, 3=L3, 4=L4, 5=L5)."""
         if not self.is_active:
             return 0
         if self.is_in_silent_period:
             return 0
+        if self.is_l5_keeper():
+            return 5
+        if self.is_l4_elder():
+            return 4
         if self.is_l3_cultivator():
             return 3
         if self.is_staff or self.is_superuser:
@@ -197,15 +201,19 @@ class User(AbstractUser):
 
     @property
     def member_tier_label(self) -> str:
-        """Unified 3-tier member ladder for all Budingu residents:
-        布丁小农 (L1) -> 布丁耕者 (L2) -> 布丁老农 (L3).
+        """Unified 5-tier member ladder for all Budingu residents:
+        布丁小农 (L1) -> 布丁耕者 (L2) -> 布丁老农 (L3) -> 布丁长者 (L4) -> 守谷人 (L5).
         """
         if not self.is_active:
             return "已封禁"
         if self.is_in_silent_period:
             return "见习新客"
         lvl = self.tier_level
-        if lvl >= 3:
+        if lvl >= 5:
+            return "守谷人"
+        if lvl == 4:
+            return "布丁长者"
+        if lvl == 3:
             return "布丁老农"
         if lvl == 2:
             return "布丁耕者"
@@ -561,10 +569,39 @@ class User(AbstractUser):
             self.last_invite_refill_at = now
             return True
 
+    def invited_l3_count(self) -> int:
+        """Count of active direct invitees who have reached L3 布丁老农 or above."""
+        direct = list(User.objects.filter(invited_by_id=self.pk, is_active=True))
+        if not direct:
+            return 0
+        return sum(1 for child in direct if child.is_l3_cultivator())
+
+    def is_l4_elder(self) -> bool:
+        """L4 布丁长者: clean L3 布丁老农 who invited >10 L3 布丁老农 members."""
+        if not self.is_l3_cultivator():
+            return False
+        threshold = getattr(settings, "L4_MIN_INVITED_L3", 10)
+        if User.objects.filter(invited_by_id=self.pk, is_active=True).count() <= threshold:
+            return False
+        return self.invited_l3_count() > threshold
+
+    def is_l5_keeper(self) -> bool:
+        """L5 守谷人: clean L3 布丁老农 who invited >100 L3 布丁老农 members."""
+        if not self.is_l3_cultivator():
+            return False
+        threshold = getattr(settings, "L5_MIN_INVITED_L3", 100)
+        if User.objects.filter(invited_by_id=self.pk, is_active=True).count() <= threshold:
+            return False
+        return self.invited_l3_count() > threshold
+
     @property
     def invite_cap(self) -> int:
         if self.is_staff or self.is_superuser:
             return max(getattr(settings, "FOUNDER_DEFAULT_INVITE_QUOTA", 100), self.invite_quota)
+        if self.is_l5_keeper():
+            return getattr(settings, "L5_INVITE_CAP", 10)
+        if self.is_l4_elder():
+            return getattr(settings, "L4_INVITE_CAP", 3)
         if self.is_l3_cultivator():
             return getattr(settings, "L3_INVITE_CAP", 1)
         return getattr(settings, "L2_INVITE_CAP", 1)

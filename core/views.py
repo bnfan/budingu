@@ -1215,6 +1215,9 @@ def invites(request):
     expire_hours = getattr(settings, "INVITE_EXPIRE_HOURS", 24)
     invite_cap = request.user.invite_cap
     is_l3 = request.user.is_l3_cultivator()
+    is_l4 = request.user.is_l4_elder()
+    is_l5 = request.user.is_l5_keeper()
+    invited_l3_count = request.user.invited_l3_count() if is_l3 else 0
 
     all_invites = list(
         InviteCode.objects.filter(created_by=request.user)
@@ -1321,6 +1324,13 @@ def invites(request):
             "invite_cap": invite_cap,
             "expire_hours": expire_hours,
             "is_l3": is_l3,
+            "is_l4": is_l4,
+            "is_l5": is_l5,
+            "invited_l3_count": invited_l3_count,
+            "l4_min_invited_l3": getattr(settings, "L4_MIN_INVITED_L3", 10),
+            "l4_cap": getattr(settings, "L4_INVITE_CAP", 3),
+            "l5_min_invited_l3": getattr(settings, "L5_MIN_INVITED_L3", 100),
+            "l5_cap": getattr(settings, "L5_INVITE_CAP", 10),
             "settled_days_int": int(request.user.settled_days),
             "unique_thankers": request.user.unique_thankers_count(),
             "total_thanks": request.user.total_received_thanks(),
@@ -1435,7 +1445,7 @@ def notifications(request):
 
 
 def invite_tree(request):
-    """布丁谷公开家族树 (/tree/)：展示全谷谷民的邀请与信任传承脉络（违规封禁节点标灰公示）。"""
+    """布丁谷公开家族树 (/tree/)：展示全谷谷民的邀请与信任传承脉络（L5 守谷人独立单开成脉，违规封禁节点标灰公示）。"""
     members = list(
         User.objects.select_related("invited_by")
         .exclude(username="system_radar")
@@ -1444,21 +1454,33 @@ def invite_tree(request):
     by_id = {u.pk: u for u in members}
     children_map = {u.pk: [] for u in members}
     roots = []
+    direct_counts = Counter(u.invited_by_id for u in members if u.invited_by_id)
+    l5_threshold = getattr(settings, "L5_MIN_INVITED_L3", 100)
+    l5_ids = {
+        u.pk
+        for u in members
+        if direct_counts.get(u.pk, 0) > l5_threshold and u.is_l5_keeper()
+    }
 
     for u in members:
-        if u.invited_by_id and u.invited_by_id in by_id and u.invited_by_id != u.pk:
+        if u.pk in l5_ids:
+            # L5 守谷人享「家族树单开」特权，独立成根展示自己的支脉
+            roots.append(u)
+        elif u.invited_by_id and u.invited_by_id in by_id and u.invited_by_id != u.pk:
             children_map[u.invited_by_id].append(u)
         else:
             roots.append(u)
 
     def build_node(user_obj, depth=0, visited=None):
         visited = visited or set()
+        independent_branch = bool(depth == 0 and user_obj.pk in l5_ids and user_obj.invited_by_id)
         if user_obj.pk in visited or depth > 20:
             return {
                 "user": user_obj,
                 "children": [],
                 "descendant_count": 0,
                 "depth": depth,
+                "independent_branch": independent_branch,
             }
         next_visited = visited | {user_obj.pk}
         kids = [build_node(child, depth + 1, next_visited) for child in children_map[user_obj.pk]]
@@ -1468,6 +1490,7 @@ def invite_tree(request):
             "children": kids,
             "descendant_count": descendants,
             "depth": depth,
+            "independent_branch": independent_branch,
         }
 
     tree_roots = [build_node(root) for root in roots]

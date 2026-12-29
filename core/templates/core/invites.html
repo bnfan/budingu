@@ -89,11 +89,25 @@
         <li>无违规记录（当前：<strong>{% if has_violation %}存在违规记录{% else %}零违规 ✓{% endif %}</strong>）</li>
       </ul>
     </div>
+  {% elif is_l3 and not is_l4 and not user.is_staff and not user.invite_revoked %}
+    <div class="sandbox-banner" style="margin-top:12px;">
+      <strong>晋升为 L4「布丁长者」可获得邀请码持码上限扩大至 {{ l4_cap }} 枚等特殊权限：</strong>
+      <ul style="margin:6px 0 0;padding-left:20px;">
+        <li>累计为社区邀请超过 {{ l4_min_invited_l3 }} 位「布丁老农」（当前：<strong>{{ invited_l3_count }} 位</strong>）</li>
+      </ul>
+    </div>
+  {% elif is_l4 and not is_l5 and not user.is_staff and not user.invite_revoked %}
+    <div class="sandbox-banner" style="margin-top:12px;">
+      <strong>晋升为 L5「守谷人」可解锁家族树单开独立成脉、邀请码上限扩大至 {{ l5_cap }} 枚等特殊权限：</strong>
+      <ul style="margin:6px 0 0;padding-left:20px;">
+        <li>累计为社区邀请超过 {{ l5_min_invited_l3 }} 位「布丁老农」（当前：<strong>{{ invited_l3_count }} 位</strong>）</li>
+      </ul>
+    </div>
   {% endif %}
 
   <div class="help" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);">
     <strong>邀请流转规则：</strong>
-    普通正式成员统一持码上限 {{ l2_cap }} 枚；单枚邀请码 {{ expire_hours }} 小时内有效，未用失效或手动「作废」均不扣额度；受邀人成为「活跃谷民」（满 {{ active_member_settled_days }} 天、至少 3 个活跃日、送出 ≥ 3 杯热茶且发言无违规）后自动返还 1 枚；若对方未活跃，距上次发码满 {{ fallback_refill_days }} 天且本人近期活跃时自动保底补回 1 枚。严禁有偿买卖或转售邀请码，一经查实买卖双方同封。
+    L2/L3 成员持码上限 {{ l2_cap }} 枚，L4 布丁长者上限 {{ l4_cap }} 枚，L5 守谷人上限 {{ l5_cap }} 枚；单枚邀请码 {{ expire_hours }} 小时内有效，未用失效或手动「作废」均不扣额度；受邀人成为「活跃谷民」（满 {{ active_member_settled_days }} 天、至少 3 个活跃日、送出 ≥ 3 杯热茶且发言无违规）后自动返还 1 枚；若对方未活跃，距上次发码满 {{ fallback_refill_days }} 天且本人近期活跃时自动保底补回 1 枚。严禁有偿买卖或转售邀请码，一经查实买卖双方同封。
   </div>
 </div>
 

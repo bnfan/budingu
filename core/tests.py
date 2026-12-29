@@ -708,6 +708,8 @@ class CoreModelAndFlowTests(TestCase):
         self.assertContains(resp, "布丁小农")
         self.assertContains(resp, "布丁耕者")
         self.assertContains(resp, "布丁老农")
+        self.assertContains(resp, "布丁长者")
+        self.assertContains(resp, "守谷人")
         self.assertNotContains(resp, "见习试玩官")
         self.assertContains(resp, "冷启动期暂不设静默期")
         self.assertNotContains(resp, "L0 见习新客")
@@ -3298,4 +3300,75 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(dc["champion"]["name"], "tester_one")
         self.assertEqual(dc["champion"]["score"], 38)
         self.assertEqual(dc["champion"]["moves"], cats_7)
+
+    @override_settings(
+        L3_SETTLED_DAYS=0,
+        PLAYER_L3_ADOPTED_FEEDBACK=1,
+        L4_MIN_INVITED_L3=1,
+        L4_INVITE_CAP=3,
+        L5_MIN_INVITED_L3=2,
+        L5_INVITE_CAP=10,
+    )
+    def test_l4_elder_and_l5_keeper_tiers_and_independent_tree_branch(self):
+        old = timezone.now() - timedelta(days=40)
+        sponsor = User.objects.create_user(
+            username="rootowner",
+            email="rootowner@example.com",
+            password="strong-password-123",
+            date_joined=old,
+        )
+        elder = User.objects.create_user(
+            username="eldercand",
+            email="eldercand@example.com",
+            password="strong-password-123",
+            invited_by=sponsor,
+            date_joined=old,
+            invite_unlocked=True,
+        )
+        # Tree owned by sponsor so anyone with 1 adopted note becomes L3 布丁老农 under override_settings
+        tree = ProjectTree.objects.create(
+            owner=sponsor,
+            name="测试树",
+            tagline="用来验证 L4/L5 升级条件",
+            stage=ProjectTree.STAGE_SAPLING,
+        )
+        TreeNote.objects.create(tree=tree, author=elder, body_md="有效反馈 1", is_adopted=True)
+        self.assertEqual(elder.member_tier_label, "布丁老农")
+        self.assertEqual(elder.tier_level, 3)
+        self.assertEqual(elder.invite_cap, 1)
+
+        # Invite 1 L3 member (not > 1 yet) -> still L3 布丁老农
+        c1 = User.objects.create_user(
+            username="childl3a", email="c1@example.com", password="strong-password-123", invited_by=elder, date_joined=old
+        )
+        TreeNote.objects.create(tree=tree, author=c1, body_md="有效反馈 c1", is_adopted=True)
+        self.assertEqual(elder.invited_l3_count(), 1)
+        self.assertEqual(elder.member_tier_label, "布丁老农")
+
+        # Invite 2nd L3 member (> 1, not > 2) -> upgrades to L4 布丁长者 with expanded invite_cap=3
+        c2 = User.objects.create_user(
+            username="childl3b", email="c2@example.com", password="strong-password-123", invited_by=elder, date_joined=old
+        )
+        TreeNote.objects.create(tree=tree, author=c2, body_md="有效反馈 c2", is_adopted=True)
+        self.assertEqual(elder.invited_l3_count(), 2)
+        self.assertEqual(elder.tier_level, 4)
+        self.assertEqual(elder.member_tier_label, "布丁长者")
+        self.assertEqual(elder.invite_cap, 3)
+
+        # Invite 3rd L3 member (> 2) -> upgrades to L5 守谷人 with invite_cap=10 + independent branch on /tree/
+        c3 = User.objects.create_user(
+            username="childl3c", email="c3@example.com", password="strong-password-123", invited_by=elder, date_joined=old
+        )
+        TreeNote.objects.create(tree=tree, author=c3, body_md="有效反馈 c3", is_adopted=True)
+        self.assertEqual(elder.invited_l3_count(), 3)
+        self.assertEqual(elder.tier_level, 5)
+        self.assertEqual(elder.member_tier_label, "守谷人")
+        self.assertEqual(elder.invite_cap, 10)
+
+        tree_resp = self.client.get(reverse("invite_tree"))
+        self.assertEqual(tree_resp.status_code, 200)
+        root_usernames = [n["user"].username for n in tree_resp.context["tree_roots"]]
+        self.assertIn("eldercand", root_usernames)
+        self.assertContains(tree_resp, "独立开脉")
+        self.assertContains(tree_resp, "守谷人")
 
