@@ -2194,8 +2194,8 @@
       var mapleColor = cssVar('--maple');
       var mutedColor = cssVar('--muted');
       var surfaceColor = cssVar('--surface');
-      var showPreviewCoords = Boolean(previewDayKey && !(replay && replay.active));
-      var isEditActive = Boolean(showPreviewCoords && previewEditMode);
+      var isEditActive = Boolean(previewDayKey && previewEditMode && !(replay && replay.active));
+      var showPreviewCoords = isEditActive;
       var editAccent = '#7c3aed';
 
       var encSet = {};
