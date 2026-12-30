@@ -2998,7 +2998,12 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(d0["leaderboard"], [])
         self.assertEqual(d0["score_histogram"], [])
         from core.game_optimal import get_game_optimal_score
-        self.assertEqual(d0["optimal_score"], get_game_optimal_score("trap-pony", day_key))
+        today_opt = get_game_optimal_score("trap-pony", day_key)
+        self.assertEqual(d0["optimal_score"], today_opt)
+        self.assertIsNotNone(today_opt)
+        creator_score = today_opt + 5
+        guest1_score = max(1, today_opt - 1)
+        guest2_score = today_opt
 
         # Invalid out-of-range score or exceeding 12-post cap rejected
         bad = self.client.post(
@@ -3014,39 +3019,39 @@ class PuzzleCommunityV1Tests(TestCase):
         )
         self.assertEqual(too_many_posts.status_code, 400)
 
-        # Authenticated user submits 26 (using 12 posts)
+        # Authenticated user submits above-optimal score (using 12 posts)
         self.client.force_login(self.creator)
         r_creator = self.client.post(
             submit_url,
-            data=json.dumps({"day_key": day_key, "score": 26, "steps": 12, "used_undo": False}),
+            data=json.dumps({"day_key": day_key, "score": creator_score, "steps": 12, "used_undo": False}),
             content_type="application/json",
         )
         self.assertEqual(r_creator.status_code, 200)
         self.assertEqual(r_creator.json()["total_players"], 1)
-        self.assertEqual(r_creator.json()["top_score"], 26)
+        self.assertEqual(r_creator.json()["top_score"], creator_score)
         self.assertEqual(r_creator.json()["top_holder"], "maker_one")
 
         # Lower score does not overwrite user's daily best
         r_lower = self.client.post(
             submit_url,
-            data=json.dumps({"day_key": day_key, "score": 16, "steps": 10, "used_undo": False}),
+            data=json.dumps({"day_key": day_key, "score": max(1, today_opt - 4), "steps": 10, "used_undo": False}),
             content_type="application/json",
         )
         self.assertEqual(r_lower.status_code, 200)
-        self.assertEqual(r_lower.json()["my_best"]["score"], 26)
+        self.assertEqual(r_lower.json()["my_best"]["score"], creator_score)
 
-        # Guest 1 submits 14 (below today's optimal 15 -> NO legend pass), Guest 2 submits 21 (>= optimal -> gets Legend Pass!)
+        # Guest 1 submits below today's optimal (-> NO legend pass), Guest 2 submits == optimal (-> gets Legend Pass!)
         self.client.logout()
         r_g1 = self.client.post(
             submit_url,
-            data=json.dumps({"day_key": day_key, "score": 14, "steps": 10, "used_undo": False, "guest_token": "tp_guest_aaa"}),
+            data=json.dumps({"day_key": day_key, "score": guest1_score, "steps": 10, "used_undo": False, "guest_token": "tp_guest_aaa"}),
             content_type="application/json",
         )
         self.assertEqual(r_g1.status_code, 200)
         self.assertEqual(r_g1.json()["legend_pass_url"], "")
         r_g2 = self.client.post(
             submit_url,
-            data=json.dumps({"day_key": day_key, "score": 21, "steps": 12, "used_undo": False, "guest_token": "tp_guest_bbb"}),
+            data=json.dumps({"day_key": day_key, "score": guest2_score, "steps": 12, "used_undo": False, "guest_token": "tp_guest_bbb"}),
             content_type="application/json",
         )
         self.assertEqual(r_g2.status_code, 200)
@@ -3060,9 +3065,9 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(
             d_g2["score_histogram"],
             [
-                {"score": 14, "count": 1},
-                {"score": 21, "count": 1},
-                {"score": 26, "count": 1},
+                {"score": guest1_score, "count": 1},
+                {"score": guest2_score, "count": 1},
+                {"score": creator_score, "count": 1},
             ],
         )
         self.assertIn("legend=", d_g2["legend_pass_url"])
@@ -3136,7 +3141,7 @@ class PuzzleCommunityV1Tests(TestCase):
                 slug="trap-pony",
                 day_key=day_key,
                 guest_token=f"tp_extra_{i:02d}",
-                score=22 + (i % 4),
+                score=today_opt + 1 + (i % 4),
                 steps=11,
             )
         self.client.logout()
@@ -3148,6 +3153,35 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(d_12th["leaderboard"][-1]["rank"], 12)
         self.assertTrue(d_12th["leaderboard"][-1]["is_me"])
         self.assertTrue(d_12th["leaderboard"][-1]["is_divider"])
+
+    def test_trap_pony_curated_boards_and_optimal_score_table(self):
+        """Historical scores remain intact while curated #006/#008 and v2 generator are wired in index.html."""
+        from pathlib import Path
+        from django.conf import settings
+        from core.game_optimal import TRAP_PONY_OPTIMAL_SCORES, get_game_optimal_score
+
+        # Historical & live days (2026-12-26..2026-12-30) preserved exactly
+        self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-26"), 20)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-27"), 17)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-28"), 20)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-29"), 15)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-30"), 22)
+
+        # Curated #006 (2026-12-31) & #008 (2027-01-02)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-31"), 21)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-02"), 19)
+
+        # Full 365-day table with tightened floor/ceiling on v2 dates (>= 2026-12-31)
+        self.assertEqual(len(TRAP_PONY_OPTIMAL_SCORES), 365)
+        future_scores = [v for k, v in TRAP_PONY_OPTIMAL_SCORES.items() if k >= "2026-12-31"]
+        self.assertGreaterEqual(min(future_scores), 14)
+        self.assertLessEqual(max(future_scores), 25)
+
+        html_text = Path(settings.BASE_DIR, "static/games/trap-pony/index.html").read_text(encoding="utf-8")
+        self.assertIn("BOARD_GEN_V2_START = '2026-12-31'", html_text)
+        self.assertIn("function generateBoardV2(", html_text)
+        self.assertIn("'2026-12-31': [[1,7],[2,2],[2,3],[3,7],[5,4],[5,6],[6,2],[6,7],[7,5],[7,6]]", html_text)
+        self.assertIn("'2027-01-02': [[1,1],[1,7],[2,2],[3,3],[3,6],[5,1],[5,5],[6,2],[6,5],[7,7]]", html_text)
 
     def test_yesterday_champion_replay_unlock_and_no_today_spoilers(self):
         """Today's moves are saved privately and never leaked; yesterday's #1 champion replay unlocks after midnight."""
