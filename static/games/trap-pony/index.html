@@ -314,7 +314,70 @@
     }
 
     .result-modal.is-lose {
+      max-width: 404px;
+      padding: 24px 22px 20px;
+      border-radius: 14px;
       border-color: rgba(196, 75, 37, 0.42);
+    }
+
+    .result-modal.is-lose .result-sprite-box {
+      width: 78px;
+      height: 78px;
+      margin: 2px auto 12px;
+    }
+
+    .result-modal.is-lose #result-sprite-canvas {
+      width: 60px;
+      height: 60px;
+    }
+
+    .result-modal.is-lose .result-title {
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+
+    .result-modal.is-lose .result-metrics {
+      margin-bottom: 14px;
+    }
+
+    .result-modal.is-lose .btn-primary {
+      min-height: 44px;
+      font-size: 14.5px;
+      font-weight: 700;
+      border-radius: 10px;
+    }
+
+    .result-tip-card {
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      text-align: left;
+      margin: 0 0 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #fdf8ee;
+      border: 1px solid #eed9b0;
+      color: var(--ink);
+    }
+
+    html[data-theme="dark"] .result-tip-card {
+      background: rgba(226, 162, 70, 0.10);
+      border-color: rgba(226, 162, 70, 0.28);
+    }
+
+    .result-tip-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      margin-top: 1px;
+      color: var(--amber);
+    }
+
+    .result-tip-text {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--ink);
+      font-weight: 500;
     }
 
     .result-close {
@@ -1136,6 +1199,24 @@
       <div class="result-metrics" id="result-metrics"></div>
       <div class="optimal-medal-card" id="result-medal-card" style="display:none;"></div>
       <div class="daily-rank-box" id="result-rank-box" style="display:none;"></div>
+      <div class="result-tip-card" id="result-tip-card">
+        <svg class="result-tip-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="6" y="1" width="4" height="1" fill="currentColor"/>
+          <rect x="4" y="2" width="2" height="1" fill="currentColor"/>
+          <rect x="10" y="2" width="2" height="1" fill="currentColor"/>
+          <rect x="3" y="3" width="1" height="4" fill="currentColor"/>
+          <rect x="12" y="3" width="1" height="4" fill="currentColor"/>
+          <rect x="4" y="7" width="1" height="2" fill="currentColor"/>
+          <rect x="11" y="7" width="1" height="2" fill="currentColor"/>
+          <rect x="5" y="9" width="6" height="1" fill="currentColor"/>
+          <rect x="5" y="11" width="6" height="1" fill="currentColor" opacity="0.75"/>
+          <rect x="6" y="13" width="4" height="1" fill="currentColor" opacity="0.75"/>
+          <rect x="6" y="3" width="4" height="5" fill="currentColor" opacity="0.28"/>
+          <rect x="5" y="4" width="6" height="3" fill="currentColor" opacity="0.28"/>
+          <rect x="6" y="4" width="2" height="2" fill="currentColor"/>
+        </svg>
+        <div class="result-tip-text" id="result-tip-text"></div>
+      </div>
       <p class="result-desc" id="result-desc"></p>
       <div class="result-actions">
         <div class="result-actions-row">
@@ -2020,6 +2101,7 @@
       state.usedUndo = false;
       state.status = 'playing';
       state.loseReason = '';
+      state.loseTip = '';
       state.enclosure = [];
       state.nervous = false;
       anim.ponyFrom = null;
@@ -2596,7 +2678,51 @@
     var elBtnCloseResult = document.getElementById('btn-close-result');
     var elResultTitle = document.getElementById('result-title');
     var elResultMetrics = document.getElementById('result-metrics');
+    var LOSE_TIPS = [
+      { tag: 'posts', text: '多借天然树桩当围墙，能省下不少木桩。' },
+      { tag: 'edge', text: '别紧贴野马眼前堵，试着提前 2 格拦截。' },
+      { tag: 'edge', text: '小野马总会挑离边界最短、路口最宽的方向跑。' },
+      { tag: 'posts', text: '棋盘最外一圈也能插木桩，冲大牧场别客气！' },
+      { tag: 'edge', text: '先封小野马两步内能冲出去的急口。' },
+      { tag: 'posts', text: '动手前先数一遍缺口，超过 12 个就果断换线。' },
+      { tag: 'posts', text: '有些角落树桩是诱饵，果断舍弃反而圈更大。' },
+      { tag: 'edge', text: '先封开阔一侧，把小野马赶进树桩密集区。' },
+      { tag: 'all', text: '通关后善用「悔棋」微调边界，常能多偷 1~2 格。' },
+      { tag: 'all', text: '首局不必贪大，先稳稳围住解锁今日全网榜！' },
+    ];
+    var loseTipQueue = [];
+    var lastLoseTipText = '';
+
+    function pickLoseTip(reason) {
+      if (!loseTipQueue.length) {
+        loseTipQueue = LOSE_TIPS.slice();
+        for (var i = loseTipQueue.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = loseTipQueue[i];
+          loseTipQueue[i] = loseTipQueue[j];
+          loseTipQueue[j] = tmp;
+        }
+        if (loseTipQueue.length > 1 && loseTipQueue[0].text === lastLoseTipText) {
+          loseTipQueue.push(loseTipQueue.shift());
+        }
+      }
+      var preferTag = reason === 'out_of_posts' ? 'posts' : 'edge';
+      var pickIdx = -1;
+      for (var k = 0; k < loseTipQueue.length; k++) {
+        if (loseTipQueue[k].tag === preferTag) {
+          pickIdx = k;
+          break;
+        }
+      }
+      if (pickIdx === -1) pickIdx = 0;
+      var chosen = loseTipQueue.splice(pickIdx, 1)[0];
+      lastLoseTipText = chosen.text;
+      return chosen.text;
+    }
+
     var elResultMedalCard = document.getElementById('result-medal-card');
+    var elResultTipCard = document.getElementById('result-tip-card');
+    var elResultTipText = document.getElementById('result-tip-text');
     var elResultDesc = document.getElementById('result-desc');
     var elBtnCopyCard = document.getElementById('btn-copy-card');
     var elBtnRetryLose = document.getElementById('btn-retry-lose');
@@ -3414,6 +3540,7 @@
         closeResultModal();
         elResult.className = 'result-modal';
       } else if (state.status === 'won') {
+        if (elResultTipCard) elResultTipCard.style.display = 'none';
         var enc = state.enclosure.length;
         elResult.className = 'result-modal is-win';
         renderResultSprite(SPRITE_PONY_TRAPPED);
@@ -3440,15 +3567,21 @@
       } else {
         elResult.className = 'result-modal is-lose';
         renderResultSprite(SPRITE_PONY_ESCAPED);
-        elResultDesc.style.display = '';
+        elResultDesc.style.display = 'none';
+        elResultDesc.textContent = '';
+        if (!state.loseTip) {
+          state.loseTip = pickLoseTip(state.loseReason);
+        }
         if (state.loseReason === 'out_of_posts') {
           elResultTitle.textContent = '🪵 木桩用完啦！小野马趁缺口跑了';
           elResultMetrics.innerHTML = '<span class="metric-chip">12 根木桩已用尽</span>';
-          elResultDesc.textContent = '必须在 12 根木桩用完前把围栏完全合拢。试试多借用地图上的天然树桩省木桩！';
         } else {
           elResultTitle.textContent = '🐴 围堵失败！小野马跑到边界啦';
           elResultMetrics.innerHTML = '<span class="metric-chip">已用 ' + state.steps + '/' + MAX_POSTS + ' 根木桩</span>';
-          elResultDesc.textContent = '小野马只要踏上最外圈边界就会立刻脱逃。试试提前几步封住它最短的逃生方向，再借树桩合拢！';
+        }
+        if (elResultTipCard && elResultTipText) {
+          elResultTipText.textContent = state.loseTip;
+          elResultTipCard.style.display = 'flex';
         }
         if (elResultMedalCard) {
           elResultMedalCard.style.display = 'none';
