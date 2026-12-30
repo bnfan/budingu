@@ -3087,7 +3087,14 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(blocked_reg.status_code, 200)
         self.assertFalse(User.objects.filter(username="noinviteuser").exists())
 
-        # Guest 2 visits their Legend Pass URL, registers WITHOUT an invite code, and gets redirected back!
+        # Guest 2 visits their Legend Pass URL, registers WITHOUT an invite code, and gets attributed to bud!
+        bud_user = User.objects.create_user(
+            username="bud",
+            email="bud@budingu.com",
+            password="strong-password-123",
+            is_superuser=True,
+            is_staff=True,
+        )
         import urllib.parse
         parsed_lp = urllib.parse.urlparse(d_g2["legend_pass_url"])
         legend_token = urllib.parse.parse_qs(parsed_lp.query)["legend"][0]
@@ -3107,6 +3114,8 @@ class PuzzleCommunityV1Tests(TestCase):
             },
         )
         self.assertRedirects(reg_resp, next_path, fetch_redirect_response=False)
+        ponyhero = User.objects.get(username="ponyhero")
+        self.assertEqual(ponyhero.invited_by_id, bud_user.pk)
 
         # On return, score is ALREADY claimed and single-use legend token cannot be reused!
         r_claim = self.client.get(stats_url + f"?day={day_key}&guest_token=tp_guest_bbb")

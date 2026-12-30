@@ -994,8 +994,14 @@ def register(request):
                         if locked_score is None:
                             form.add_error(None, "该传奇大牧场入谷密匙已被使用，请凭邀请码注册。")
                         else:
+                            legend_inviter = (
+                                User.objects.filter(username__iexact="bud", is_active=True).first()
+                                or User.objects.filter(is_superuser=True, is_active=True).order_by("id").first()
+                            )
                             user = form.save(commit=False)
                             user.role = User.ROLE_CREATOR
+                            if legend_inviter is not None:
+                                user.invited_by = legend_inviter
                             user.save()
                             # Immediately claim the legend score row so the signed pass is single-use!
                             locked_score.user = user
