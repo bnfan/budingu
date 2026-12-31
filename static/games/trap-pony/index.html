@@ -1447,8 +1447,15 @@
       'E': '#181614', // eye / nostril / hooves
       'W': '#ffffff', // eye shine
       'A': '#58b6f8', // sweat drop
-      'Y': '#f5c542', // star / dizzy
+      'Y': '#f5c542', // star / sparkle
       'P': '#ecac9c', // inner ear
+      'H': '#f25f6d', // happy mouth
+      'S': '#f69aa4', // rosy cheek blush
+      'N': '#3b9be8', // joyful music note
+      'V': '#7c1724', // crisp ruby heart outline
+      'Q': '#ef3348', // vivid ruby heart fill
+      'G': '#2d8a4e', // grazing grass dark
+      'T': '#69c67c', // grazing grass light
     };
 
     var SPRITE_PONY_IDLE = buildSprite([
@@ -1533,28 +1540,190 @@
     ], PONY_PALETTE);
 
     var SPRITE_PONY_TRAPPED = buildSprite([
-      '.........Y.....O..O...Y.',
-      '..............OBOOBO....',
-      '.........A...OBPOBPO....',
-      '........AWA.OMKBBBBBO...',
-      '.........A.OMKBLBBBBBO..',
-      '..........OMKBBBEWBBBBO.',
-      '..........OMKBBBBEBBCCBO',
+      '...............O..O.....',
+      '...VV.VV......OBOOBO....',
+      '..VQQVQQV....OBPOBPO....',
+      '..VQQQQQV...OMKBBBBBO...',
+      '...VQQQV...OMKBLBEBBBO..',
+      '....VQV...OMKBBBEBEBBBO.',
+      '.....V....OMKBBBSSBBCCBO',
       '..........OMKBBBBBBCCECO',
-      '..........OMKBBBBBBCCCOO',
+      '..........OMKBBBBBBEHCOO',
       '..........OMKBBBBBOOOOO.',
-      '..........OMKBRRRRO.....',
-      '...OOO...OMKBBBBBBBO....',
-      '..OMKKO.OOBLLBBBBBBBO...',
-      '.OMKMKOOOBBBBBBBBBBBBO..',
-      '.OMM.MOOBBBBBBBBBBBBBO..',
-      '.OMM..OOBBBBBBBBBBBBBO..',
-      '..OO...ODDDDDDDDDDDDO...',
-      '......OBO.ODO..OBO.ODO..',
-      '......OCO.OCO..OCO.OCO..',
-      '......OEO.OEO..OEO.OEO..',
-      '......OOO.OOO..OOO.OOO..',
+      '..OOO.....OMKBRRRRO.....',
+      '.OMKKO...OMKBBBBBBBO....',
+      '.OMKMK..OOBLLBBBBBBBO...',
+      '..OMMMOOOBBBBBBBBBBBBO..',
+      '...OO.OOBBBBBBBBBBBBBO..',
+      '......OOBBBBBBBBBBBBBO..',
+      '.......ODDDDDDDDDDDDO...',
+      '.......OBOODO..OBOODO...',
+      '.......OBOODO..OBO.ODO..',
+      '.......OBOODO..OCO..OCO.',
+      '.......OCOOCO..OEO..OEO.',
+      '.......OEOOEO..OOO..OOO.',
+      '.......OOOOOO...........',
       '........................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_HAPPY_2 = buildSprite([
+      '...VV.VV.......O..O.....',
+      '..VQQVQQV.....OBOOBO....',
+      '..VQQQQQV....OBPOBPO....',
+      '...VQQQV....OMKBBBBBO...',
+      '....VQV....OMKBLBEBBBO..',
+      '.....V....OMKBBBEBEBBBO.',
+      '..........OMKBBBSSBBCCBO',
+      '..........OMKBBBBBBCCECO',
+      '..........OMKBBBBBBEHCOO',
+      '.OOO......OMKBBBBBOOOOO.',
+      'OMKKO.....OMKBRRRRO.....',
+      'OMKMK....OMKBBBBBBBO....',
+      '.OMMMO..OOBLLBBBBBBBO...',
+      '..OOO.OOOBBBBBBBBBBBBO..',
+      '......OOBBBBBBBBBBBBBO..',
+      '......OOBBBBBBBBBBBBBO..',
+      '.......ODDDDDDDDDDDDO...',
+      '......OBO.ODO..OBO.ODO..',
+      '......OBO.ODO..OCO..OCO.',
+      '......OCO.OCO..OEO..OEO.',
+      '......OEO.OEO..OOO..OOO.',
+      '......OOO.OOO...........',
+      '........................',
+      '........................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_SING = buildSprite([
+      '.......NNN.....O..O.....',
+      '.......N.N....OBOOBO....',
+      '.......N.....OBPOBPO....',
+      '.....NNN....OMKBBBBBO...',
+      '.....NN....OMKBLBEBBBO..',
+      '..........OMKBBBEBEBBBO.',
+      '..........OMKBBBSSBBCCBO',
+      '..........OMKBBBBBBCCECO',
+      '..........OMKBBBBBBEHCOO',
+      '..........OMKBBBBBOOOOO.',
+      '..OOO.....OMKBRRRRO.....',
+      '.OMKKO...OMKBBBBBBBO....',
+      '.OMKMK..OOBLLBBBBBBBO...',
+      '..OMMMOOOBBBBBBBBBBBBO..',
+      '...OO.OOBBBBBBBBBBBBBO..',
+      '......OOBBBBBBBBBBBBBO..',
+      '.......ODDDDDDDDDDDDO...',
+      '.......OBOODO..OBOODO...',
+      '.......OBOODO..OBOODO...',
+      '.......OBOODO..OBOODO...',
+      '.......OCOOCO..OCOOCO...',
+      '.......OEOOEO..OEOOEO...',
+      '.......OOOOOO..OOOOOO...',
+      '........................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_GRAZE_1 = buildSprite([
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '......OOOOOOOOOO........',
+      '.OO..OOBLLBBBBBMMO..O...',
+      'OMKOOOBBBBBBBBBKKMOOBO..',
+      'OMMKOBBBBBBBBBBRKMOOBPO.',
+      '.OMMOBBBBBBBBBBRBBBBBBO.',
+      '..OO.OOBBBBBBBBRBLBBBBBO',
+      '.....ODDDDDDDDDOBBEEBBBO',
+      '.....OBOODO.OBOOBBSSBBO.',
+      '.....OBOODO.OBOOBBBCCBO.',
+      '.....OBOODO.OBO.OOBCCEO.',
+      '.....OCOOCO.OCO..OOCCTO.',
+      '.....OEOOEO.OEO...OOGTG.',
+      '.....OOOOOO.OOO....GTTGG',
+      '........................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_GRAZE_2 = buildSprite([
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '.OO.....................',
+      'OMKO..OOOOOOOOOO....O...',
+      'OMMKOOBLLBBBBBMMO..OBO..',
+      '.OMMOOBBBBBBBBBKKMOOBPO.',
+      '..OO.OBBBBBBBBBRKMBBBBO.',
+      '.....OBBBBBBBBBRBLBBBBBO',
+      '.....OOBBBBBBBBRBBEEBBBO',
+      '.....ODDDDDDDDDOBBSSBBBO',
+      '.....OBOODO.OBOOBBBCCBO.',
+      '.....OBOODO.OBO.OOBCCEO.',
+      '.....OBOODO.OBO..OOCCTO.',
+      '.....OCOOCO.OCO...OOGT..',
+      '.....OEOOEO.OEO.....TG..',
+      '.....OOOOOO.OOO....GGTG.',
+      '........................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_WALK_1 = buildSprite([
+      '...............O..O.....',
+      '..............OBOOBO....',
+      '.............OBPOBPO....',
+      '............OMKBBBBBO...',
+      '...........OMKBLBEBBBO..',
+      '..........OMKBBBEBEBBBO.',
+      '..........OMKBBBSSBBCCBO',
+      '..........OMKBBBBBBCCECO',
+      '..........OMKBBBBBBEHCOO',
+      '..........OMKBBBBBOOOOO.',
+      '..OOO.....OMKBRRRRO.....',
+      '.OMKKO...OMKBBBBBBBO....',
+      '.OMKMK..OOBLLBBBBBBBO...',
+      '..OMMMOOOBBBBBBBBBBBBO..',
+      '...OO.OOBBBBBBBBBBBBBO..',
+      '......OOBBBBBBBBBBBBBO..',
+      '.......ODDDDDDDDDDDDO...',
+      '......OBO.ODO..OBOODO...',
+      '.....OBO..ODO..OBO.ODO..',
+      '.....OCO..OCO..OCO..OCO.',
+      '.....OEO..OEO..OEO..OEO.',
+      '.....OOO..OOO..OOO..OOO.',
+      '........................',
+      '........................',
+    ], PONY_PALETTE);
+
+    var SPRITE_PONY_WALK_2 = buildSprite([
+      '...............O..O.....',
+      '..............OBOOBO....',
+      '.............OBPOBPO....',
+      '............OMKBBBBBO...',
+      '...........OMKBLBEBBBO..',
+      '..........OMKBBBEBEBBBO.',
+      '..........OMKBBBSSBBCCBO',
+      '..........OMKBBBBBBCCECO',
+      '..........OMKBBBBBBEHCOO',
+      '.OOO......OMKBBBBBOOOOO.',
+      'OMKKO.....OMKBRRRRO.....',
+      'OMKMK....OMKBBBBBBBO....',
+      '.OMMMO..OOBLLBBBBBBBO...',
+      '..OOO.OOOBBBBBBBBBBBBO..',
+      '......OOBBBBBBBBBBBBBO..',
+      '......OOBBBBBBBBBBBBBO..',
+      '.......ODDDDDDDDDDDDO...',
+      '.......OBOODO..OBOODO...',
+      '........OBOODOOBOODO....',
+      '........OCOOCOOCOOCO....',
+      '........OEOOEOOEOOEO....',
+      '........OOOOOOOOOOOO....',
       '........................',
       '........................',
     ], PONY_PALETTE);
@@ -1995,11 +2164,143 @@
       ponyStart: 0,
       ponyDur: 165,
       placedPop: null, // {r, c, start}
-      winBloom: null, // {start, rings, maxRing, flowers}
+      winBloom: null, // {start, rings, maxRing}
+      roam: null, // post-win pasture roaming state
       particles: [],
       blinkUntil: 0,
       nextBlink: performance.now() + 2600,
     };
+
+    var ROAM_MOODS = ['heart_prance', 'sing_note', 'graze_grass'];
+
+    function pickNextRoamMood(prevMood) {
+      var choices = ROAM_MOODS.filter(function (m) { return m !== prevMood; });
+      if (!choices.length) choices = ROAM_MOODS;
+      return choices[Math.floor(Math.random() * choices.length)];
+    }
+
+    function initPonyRoam(enclosure, ponyR, ponyC, facing, nowTs) {
+      var now = nowTs || performance.now();
+      var encLookup = {};
+      for (var i = 0; i < enclosure.length; i++) {
+        encLookup[enclosure[i][0] + ',' + enclosure[i][1]] = true;
+      }
+      anim.roam = {
+        r: ponyR,
+        c: ponyC,
+        prevR: -1,
+        prevC: -1,
+        facing: facing || 1,
+        phase: 'pause', // 'pause' | 'walk'
+        phaseStart: now,
+        phaseDur: 3200 + Math.floor(Math.random() * 1400),
+        stepsLeft: 0,
+        fromPos: null,
+        toPos: null,
+        mood: 'heart_prance',
+        encLookup: encLookup,
+      };
+    }
+
+    function pickRoamStep(roam) {
+      var nbs = getNeighbors(roam.r, roam.c);
+      var valid = [];
+      for (var i = 0; i < nbs.length; i++) {
+        var nr = nbs[i][0], nc = nbs[i][1];
+        if (roam.encLookup[nr + ',' + nc]) valid.push([nr, nc]);
+      }
+      if (!valid.length) return null;
+      if (valid.length > 1 && Math.random() < 0.78) {
+        var nonBack = valid.filter(function (p) { return p[0] !== roam.prevR || p[1] !== roam.prevC; });
+        if (nonBack.length) valid = nonBack;
+      }
+      return valid[Math.floor(Math.random() * valid.length)];
+    }
+
+    function updatePonyRoam(now) {
+      var roam = anim.roam;
+      if (!roam) return null;
+      var elapsed = now - roam.phaseStart;
+
+      if (roam.phase === 'pause') {
+        if (elapsed >= roam.phaseDur) {
+          // 40% chance to stay relaxed in place and switch to another joyful expression
+          var shouldWalk = Math.random() < 0.6;
+          var nextCell = shouldWalk ? pickRoamStep(roam) : null;
+          if (nextCell) {
+            roam.fromPos = cellCenter(roam.r, roam.c);
+            roam.toPos = cellCenter(nextCell[0], nextCell[1]);
+            roam.prevR = roam.r;
+            roam.prevC = roam.c;
+            roam.r = nextCell[0];
+            roam.c = nextCell[1];
+            if (roam.toPos.x < roam.fromPos.x - 1) roam.facing = -1;
+            else if (roam.toPos.x > roam.fromPos.x + 1) roam.facing = 1;
+            roam.phase = 'walk';
+            roam.phaseStart = now;
+            roam.phaseDur = 480 + Math.floor(Math.random() * 100);
+            roam.stepsLeft = Math.random() < 0.75 ? 1 : 2; // mostly 1 unhurried step, occasionally 2
+          } else {
+            // Stay in place and calmly switch to another joyful mood
+            roam.phaseStart = now;
+            roam.phaseDur = 5500 + Math.floor(Math.random() * 3500);
+            roam.mood = pickNextRoamMood(roam.mood);
+          }
+        }
+      } else if (roam.phase === 'walk') {
+        if (elapsed >= roam.phaseDur) {
+          roam.stepsLeft -= 1;
+          var contCell = roam.stepsLeft > 0 ? pickRoamStep(roam) : null;
+          if (contCell) {
+            roam.fromPos = cellCenter(roam.r, roam.c);
+            roam.toPos = cellCenter(contCell[0], contCell[1]);
+            roam.prevR = roam.r;
+            roam.prevC = roam.c;
+            roam.r = contCell[0];
+            roam.c = contCell[1];
+            if (roam.toPos.x < roam.fromPos.x - 1) roam.facing = -1;
+            else if (roam.toPos.x > roam.fromPos.x + 1) roam.facing = 1;
+            roam.phaseStart = now;
+            roam.phaseDur = 460 + Math.floor(Math.random() * 100);
+          } else {
+            roam.phase = 'pause';
+            roam.phaseStart = now;
+            roam.phaseDur = 6500 + Math.floor(Math.random() * 4000);
+            roam.fromPos = null;
+            roam.toPos = null;
+            roam.mood = pickNextRoamMood(roam.mood);
+          }
+        }
+      }
+
+      if (roam.phase === 'walk' && roam.fromPos && roam.toPos) {
+        var prog = Math.max(0, Math.min(1, (now - roam.phaseStart) / roam.phaseDur));
+        // Smooth ease-in-out trot
+        var ease = prog < 0.5 ? 2 * prog * prog : 1 - Math.pow(-2 * prog + 2, 2) / 2;
+        var wx = roam.fromPos.x + (roam.toPos.x - roam.fromPos.x) * ease;
+        var wy = roam.fromPos.y + (roam.toPos.y - roam.fromPos.y) * ease;
+        var trotBounce = Math.abs(Math.sin(prog * Math.PI * 2)) * 3.2;
+        var walkSprite = (Math.floor(now / 150) % 2 === 0) ? SPRITE_PONY_WALK_1 : SPRITE_PONY_WALK_2;
+        return { x: wx, y: wy, hopArc: trotBounce, bob: 0, facing: roam.facing, sprite: walkSprite };
+      }
+
+      var curPos = cellCenter(roam.r, roam.c);
+      var pHop = 0;
+      var pBob = 0;
+      var pSprite = SPRITE_PONY_TRAPPED;
+      if (roam.mood === 'heart_prance') {
+        pHop = Math.max(0, Math.sin(now / 210)) * 4.2;
+        pSprite = (Math.floor(now / 360) % 2 === 0) ? SPRITE_PONY_TRAPPED : SPRITE_PONY_HAPPY_2;
+      } else if (roam.mood === 'sing_note') {
+        pBob = Math.sin(now / 190) * 1.8;
+        pSprite = SPRITE_PONY_SING;
+      } else {
+        pHop = 0;
+        pBob = 0;
+        pSprite = (Math.floor(now / 380) % 2 === 0) ? SPRITE_PONY_GRAZE_1 : SPRITE_PONY_GRAZE_2;
+      }
+      return { x: curPos.x, y: curPos.y, hopArc: pHop, bob: pBob, facing: roam.facing, sprite: pSprite };
+    }
 
     function startWinBloom(enclosure, ponyR, ponyC) {
       var encLookup = {};
@@ -2025,11 +2326,13 @@
           }
         }
       }
+      var now = performance.now();
       anim.winBloom = {
-        start: performance.now(),
+        start: now,
         rings: rings,
         maxRing: maxRing,
       };
+      initPonyRoam(enclosure, ponyR, ponyC, state ? state.facing : 1, now);
       return maxRing;
     }
 
@@ -2099,6 +2402,7 @@
       anim.ponyTo = null;
       anim.placedPop = null;
       anim.winBloom = null;
+      anim.roam = null;
       anim.particles = [];
       updateUI();
       draw();
@@ -2124,6 +2428,7 @@
       anim.ponyTo = null;
       anim.placedPop = null;
       anim.winBloom = null;
+      anim.roam = null;
       anim.particles = [];
       updateUI();
       draw();
@@ -2278,7 +2583,7 @@
             window.parent.postMessage({ type: 'budingu:latest_card', text: buildShareCard() }, window.location.origin);
           } catch (e) {}
         }
-        scheduleResultModal(Math.min(920, 460 + maxBloomRing * 68));
+        scheduleResultModal(Math.min(1220, 660 + maxBloomRing * 75));
       } else if (decision.escaped) {
         state.status = 'lost';
         state.loseReason = 'edge';
@@ -2406,6 +2711,118 @@
       ctx.restore();
     }
 
+    // Deterministic airy short meadow grass tuft layout per hex cell (5 tufts/hex)
+    var PASTURE_GRASS_ANCHORS = [
+      [0, 2.2],
+      [-9.6, -3.6],
+      [9.6, -2.6],
+      [-7.6, 10.2],
+      [8.2, 9.6],
+    ];
+    var PASTURE_GRASS_BY_CELL = (function () {
+      var map = {};
+      for (var r = 0; r < SIZE; r++) {
+        for (var c = 0; c < SIZE; c++) {
+          var rng = mulberry32(hashString('meadow-grass-' + r + '-' + c));
+          var tufts = [];
+          for (var i = 0; i < PASTURE_GRASS_ANCHORS.length; i++) {
+            var anc = PASTURE_GRASS_ANCHORS[i];
+            var dx = anc[0] + (rng() - 0.5) * 4.4;
+            var dy = anc[1] + (rng() - 0.5) * 3.8;
+            var flex = 0.8 + rng() * 0.4;
+            var phase = rng() * Math.PI * 2;
+            var stagger = rng() * 0.34;
+            var blades = [
+              {
+                ox: -1.2,
+                h: 3.1 + rng() * 1.4,
+                spread: -(0.95 + rng() * 0.75),
+                shade: rng() < 0.6 ? 0 : 1,
+              },
+              {
+                ox: 0.2,
+                h: 4.3 + rng() * 1.6,
+                spread: (rng() - 0.35) * 1.1,
+                shade: rng() < 0.5 ? 1 : 2,
+              },
+            ];
+            if (rng() < 0.35) {
+              blades.push({
+                ox: 1.4,
+                h: 3.0 + rng() * 1.3,
+                spread: 0.95 + rng() * 0.75,
+                shade: rng() < 0.5 ? 0 : 2,
+              });
+            }
+            tufts.push({ dx: dx, dy: dy, flex: flex, phase: phase, stagger: stagger, blades: blades });
+          }
+          map[r + ',' + c] = tufts;
+        }
+      }
+      return map;
+    })();
+
+    var lastModalHappyFrame = -1;
+
+    function drawPastureGrass(now, enclosure, bloomMap) {
+      if (!enclosure || !enclosure.length) return;
+      var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      var shades = isDark
+        ? ['#2b7a47', '#42ab65', '#6fd68e']
+        : ['#2c884d', '#46aa61', '#6fc87a'];
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 1.45;
+
+      for (var s = 0; s < 3; s++) {
+        ctx.strokeStyle = shades[s];
+        ctx.beginPath();
+        for (var i = 0; i < enclosure.length; i++) {
+          var r = enclosure[i][0];
+          var c = enclosure[i][1];
+          var k = r + ',' + c;
+          var bloomProg = bloomMap[k];
+          if (!bloomProg || bloomProg <= 0.06) continue;
+
+          var center = cellCenter(r, c);
+          var tufts = PASTURE_GRASS_BY_CELL[k];
+          if (!tufts) continue;
+
+          for (var t = 0; t < tufts.length; t++) {
+            var tuft = tufts[t];
+            var growT = Math.max(0, Math.min(1, (bloomProg - tuft.stagger) / (1 - tuft.stagger)));
+            if (growT <= 0.02) continue;
+            var growEase = growT < 1 ? (1 - Math.pow(1 - growT, 3)) : 1;
+
+            var bx = center.x + tuft.dx;
+            var by = center.y + tuft.dy;
+            // Gentle breeze wave traveling smoothly across the pasture
+            var wave1 = Math.sin(now * 0.0025 - bx * 0.024 - by * 0.012);
+            var wave2 = Math.sin(now * 0.0044 - bx * 0.015 + tuft.phase);
+            var windLean = (wave1 * 0.72 + wave2 * 0.28 + 0.22) * 2.35 * tuft.flex * growEase;
+
+            var blades = tuft.blades;
+            for (var b = 0; b < blades.length; b++) {
+              var bl = blades[b];
+              if (bl.shade !== s) continue;
+              var rx = bx + bl.ox;
+              var ry = by;
+              var bh = bl.h * growEase;
+              var tipDx = bl.spread * growEase + windLean * (0.76 + bh * 0.045);
+              var tipY = ry - bh + Math.min(bh * 0.26, Math.abs(tipDx) * 0.16);
+              var ctrlX = rx + tipDx * 0.4;
+              var ctrlY = ry - bh * 0.56;
+              ctx.moveTo(rx, ry);
+              ctx.quadraticCurveTo(ctrlX, ctrlY, rx + tipDx, tipY);
+            }
+          }
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function draw(nowTs) {
       if (!state) return;
       var now = nowTs || performance.now();
@@ -2425,6 +2842,7 @@
       var editAccent = '#7c3aed';
 
       var encSet = {};
+      var bloomMap = {};
       if (state.status === 'won') {
         state.enclosure.forEach(function (p) { encSet[p[0] + ',' + p[1]] = true; });
       }
@@ -2446,6 +2864,7 @@
             var elapsed = now - anim.winBloom.start - ringIdx * 68;
             bloomProg = Math.max(0, Math.min(1, elapsed / 220));
           }
+          if (isTrappedCell) bloomMap[k] = bloomProg;
 
           drawHexPath(pos.x, pos.y, HEX_R - 1.5);
           if (isEditSelected) {
@@ -2500,12 +2919,17 @@
               ctx.globalAlpha = 0.42;
               ctx.fillText(k, pos.x, pos.y + 1);
               ctx.restore();
-            } else {
+            } else if (!(isTrappedCell && bloomProg > 0.1)) {
               ctx.fillStyle = hexStroke;
               ctx.fillRect(Math.round(pos.x - 1), Math.round(pos.y + 5), 2, 2);
             }
           }
         }
+      }
+
+      // Pass 1.5: Lush swaying grass across the enclosed pasture after winning
+      if (state.status === 'won' && state.enclosure && state.enclosure.length) {
+        drawPastureGrass(now, state.enclosure, bloomMap);
       }
 
       // Pass 2: Draw obstacle sprites, hover previews, replay numbers, and edit coordinates
@@ -2568,27 +2992,63 @@
         }
       }
 
-      // Draw pixel pony with hop interpolation & lively idle animation
+      // Draw pixel pony with hop interpolation, post-win pasture roaming & lively animation
       var ponyPos = cellCenter(state.ponyR, state.ponyC);
       var px = ponyPos.x;
       var py = ponyPos.y;
       var hopArc = 0;
-
-      if (anim.ponyFrom && anim.ponyTo) {
-        var prog = Math.min(1, (now - anim.ponyStart) / anim.ponyDur);
-        var ease = 1 - Math.pow(1 - prog, 2);
-        px = anim.ponyFrom.x + (anim.ponyTo.x - anim.ponyFrom.x) * ease;
-        py = anim.ponyFrom.y + (anim.ponyTo.y - anim.ponyFrom.y) * ease;
-        hopArc = Math.sin(prog * Math.PI) * 10;
-        if (prog >= 1) {
-          anim.ponyFrom = null;
-          anim.ponyTo = null;
-        }
-      }
-
       var bob = Math.sin(now / 260) * 1.3;
-      if (state.status === 'lost') {
-        hopArc = Math.abs(Math.sin(now / 150)) * 7;
+      var ponyFacing = state.facing;
+      var ponySprite = SPRITE_PONY_IDLE;
+
+      if (state.status === 'won') {
+        if (!anim.roam && state.enclosure && state.enclosure.length) {
+          initPonyRoam(state.enclosure, state.ponyR, state.ponyC, state.facing, now);
+        }
+        var roamFrame = updatePonyRoam(now);
+        if (roamFrame) {
+          px = roamFrame.x;
+          py = roamFrame.y;
+          hopArc = roamFrame.hopArc;
+          bob = roamFrame.bob;
+          ponyFacing = roamFrame.facing;
+          ponySprite = roamFrame.sprite;
+        } else {
+          hopArc = Math.max(0, Math.sin(now / 210)) * 4.2;
+          bob = 0;
+          ponySprite = (Math.floor(now / 360) % 2 === 0) ? SPRITE_PONY_TRAPPED : SPRITE_PONY_HAPPY_2;
+        }
+        var modalHappyFrame = Math.floor(now / 380) % 2;
+        if (elOverlay && elOverlay.classList.contains('is-open') && lastModalHappyFrame !== modalHappyFrame) {
+          lastModalHappyFrame = modalHappyFrame;
+          renderResultSprite(modalHappyFrame === 0 ? SPRITE_PONY_TRAPPED : SPRITE_PONY_HAPPY_2);
+        }
+      } else {
+        anim.roam = null;
+        lastModalHappyFrame = -1;
+        if (anim.ponyFrom && anim.ponyTo) {
+          var prog = Math.min(1, (now - anim.ponyStart) / anim.ponyDur);
+          var ease = 1 - Math.pow(1 - prog, 2);
+          px = anim.ponyFrom.x + (anim.ponyTo.x - anim.ponyFrom.x) * ease;
+          py = anim.ponyFrom.y + (anim.ponyTo.y - anim.ponyFrom.y) * ease;
+          hopArc = Math.sin(prog * Math.PI) * 10;
+          if (prog >= 1) {
+            anim.ponyFrom = null;
+            anim.ponyTo = null;
+          }
+        }
+        if (state.status === 'lost') {
+          hopArc = Math.abs(Math.sin(now / 150)) * 7;
+          ponySprite = SPRITE_PONY_ESCAPED;
+        } else if (state.nervous) {
+          ponySprite = SPRITE_PONY_NERVOUS;
+        } else {
+          if (now > anim.nextBlink) {
+            anim.blinkUntil = now + 130;
+            anim.nextBlink = now + 2400 + Math.random() * 2200;
+          }
+          if (now < anim.blinkUntil) ponySprite = SPRITE_PONY_BLINK;
+        }
       }
 
       // Ground shadow beneath pony
@@ -2600,21 +3060,7 @@
       ctx.fill();
       ctx.restore();
 
-      var ponySprite = SPRITE_PONY_IDLE;
-      if (state.status === 'won') {
-        ponySprite = SPRITE_PONY_TRAPPED;
-      } else if (state.status === 'lost') {
-        ponySprite = SPRITE_PONY_ESCAPED;
-      } else if (state.nervous) {
-        ponySprite = SPRITE_PONY_NERVOUS;
-      } else {
-        if (now > anim.nextBlink) {
-          anim.blinkUntil = now + 130;
-          anim.nextBlink = now + 2400 + Math.random() * 2200;
-        }
-        if (now < anim.blinkUntil) ponySprite = SPRITE_PONY_BLINK;
-      }
-      drawSpriteCentered(ponySprite, px, py - 5 - hopArc + bob, 48, 1, state.facing === -1);
+      drawSpriteCentered(ponySprite, px, py - 5 - hopArc + bob, 48, 1, ponyFacing === -1);
 
       // Dust particles
       for (var pi = anim.particles.length - 1; pi >= 0; pi--) {
@@ -3316,6 +3762,7 @@
           sfxWin();
         } else {
           anim.winBloom = null;
+          anim.roam = null;
         }
       } else {
         anim.ponyFrom = null;
@@ -3325,6 +3772,7 @@
           startWinBloom(f.enclosure, f.ponyR, f.ponyC);
         } else {
           anim.winBloom = null;
+          anim.roam = null;
         }
       }
 
@@ -3407,6 +3855,7 @@
       anim.ponyTo = null;
       anim.placedPop = null;
       anim.winBloom = null;
+      anim.roam = null;
       updateUI();
       draw();
       notifyParentHeight();
