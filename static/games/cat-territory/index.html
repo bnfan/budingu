@@ -900,7 +900,7 @@
       <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-28</span></div>
       <div class="hud-actions">
         <button type="button" class="tool-btn" id="btn-undo" disabled title="撤销一步">↩ 撤销</button>
-        <button type="button" class="tool-btn" id="btn-hint" title="给出一步纯逻辑提示">提示</button>
+        <button type="button" class="tool-btn" id="btn-hint" title="给出一步逻辑提示（每局上限 3 条）">提示(3)</button>
         <button type="button" class="tool-btn" id="btn-restart" title="清空重来">↻ 重来</button>
         <button type="button" class="tool-btn icon-btn" id="btn-sound" title="音效：开（点击静音）" aria-label="开关音效" aria-pressed="true"></button>
       </div>
@@ -1785,6 +1785,7 @@
     }
 
     var MAX_LIVES = 3;
+    var MAX_HINTS = 3;
     var inputMode = 'cat'; // 'cat' | 'x'
     var CAT_LOSE_TIPS = [
       '先从格子最少的色块下手，往往一眼就能锁定第一只猫。',
@@ -2552,6 +2553,7 @@
     function applyLogicHint() {
       if (replay && replay.active) return;
       if (!state || state.status !== 'playing') return;
+      if ((state.hintsUsed || 0) >= MAX_HINTS) return;
       if (!state.startedAt) state.startedAt = Date.now();
 
       var hint = findNextHumanHint();
@@ -3675,7 +3677,12 @@
       if (elCats) elCats.textContent = String(state.conflicts ? state.conflicts.cats.length : 0);
       renderLivesBar();
       elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
-      elHintBtn.disabled = state.status !== 'playing';
+      var hintsLeft = Math.max(0, MAX_HINTS - (state.hintsUsed || 0));
+      elHintBtn.textContent = '提示(' + hintsLeft + ')';
+      elHintBtn.disabled = state.status !== 'playing' || hintsLeft <= 0;
+      elHintBtn.title = hintsLeft > 0
+        ? ('给出一步逻辑提示（本局剩余 ' + hintsLeft + '/' + MAX_HINTS + ' 条）')
+        : '本局 3 条提示已用完';
       elCopyToast.textContent = '';
 
       var dailyBest = progress.daily[state.dailyKey];
