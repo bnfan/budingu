@@ -1246,7 +1246,7 @@
     <div class="result-modal" id="board-modal-card">
       <button type="button" class="result-close" id="btn-close-board" aria-label="关闭今日榜">&times;</button>
       <div class="result-title" id="board-modal-title" style="margin-bottom:4px;">🏆 今日全网牧场榜</div>
-      <p class="result-desc" id="board-modal-sub" style="margin-bottom:10px;">每日全网同题，圈出草地越大排名越高</p>
+      <p class="result-desc" id="board-modal-sub" style="margin-bottom:10px;">每日全网同题，围住草地越大排名越高</p>
       <div class="daily-rank-box" id="board-rank-box" style="margin-bottom:10px;"></div>
       <div class="board-notice" id="board-replay-notice"></div>
       <div class="result-actions">
@@ -2668,8 +2668,8 @@
       var opt = (!previewDayKey && liveStats && liveStats.optimal_score > 0) ? liveStats.optimal_score : 0;
       var medal = computeMedalInfo(encSize, opt);
       var summary = medal
-        ? '成功圈出 ' + encSize + '/' + opt + ' 格 · ' + medal.emoji + medal.label + '（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）'
-        : '成功圈出 ' + encSize + ' 格牧场（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）';
+        ? '成功围住 ' + encSize + '/' + opt + ' 格 · ' + medal.emoji + medal.label + '（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）'
+        : '成功围住 ' + encSize + ' 格牧场（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根，' + undoLabel + '）';
       var lines = [modeTitle, summary];
       if (includeUrl !== false) {
         lines.push('https://budingu.com/play/trap-pony/?fullscreen=1');
@@ -4034,7 +4034,7 @@
         elStatus.style.fontWeight = '';
         if (state.status === 'won') {
           elStatus.classList.add('is-win');
-          elStatus.innerHTML = '🎉 圈出 ' + state.enclosure.length + ' 格牧场！（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
+          elStatus.innerHTML = '🎉 围住 ' + state.enclosure.length + ' 格牧场！（用桩 ' + state.steps + '/' + MAX_POSTS + ' 根）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
         } else if (state.status === 'lost') {
           elStatus.classList.add('is-warn');
           elStatus.innerHTML = (state.loseReason === 'out_of_posts'
