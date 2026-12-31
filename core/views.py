@@ -2186,7 +2186,7 @@ def _find_hosted_game_index(slug: str) -> Path | None:
 @ensure_csrf_cookie
 @require_GET
 def play_game(request, slug: str):
-    """站内直玩游乐场 (/play/<slug>/)：左主栏直玩 + 右侧常驻 Sidebar + 下方试玩反馈与解法讨论。"""
+    """站内直玩游乐场 (/play/<slug>/)：左主栏直玩 + 右侧常驻 Sidebar。"""
     game_index = _find_hosted_game_index(slug)
     if not game_index:
         raise Http404("未找到对应的站内益智小游戏")
@@ -2200,18 +2200,11 @@ def play_game(request, slug: str):
         tree = None
 
     hint_post = None
-    tree_notes = []
-    note_form = TreeNoteForm()
-    is_owner = False
     water_daily_used = 0
     water_daily_limit = max(1, int(getattr(settings, "TREE_WATER_DAILY_LIMIT", 10)))
 
     if tree:
-        is_owner = request.user.is_authenticated and request.user.pk == tree.owner_id
         water_daily_used, water_daily_limit = _attach_tree_water_state([tree], request.user)
-        tree_notes = list(
-            tree.notes.filter(is_folded=False).select_related("author").order_by("-created_at")[:50]
-        )
         hint_post = (
             _base_post_queryset()
             .filter(tree=tree, kind=Post.KIND_HINT)
@@ -2234,9 +2227,6 @@ def play_game(request, slug: str):
             "slug": slug,
             "game_iframe_src": f"{settings.STATIC_URL}games/{slug}/index.html?v={_compute_game_version(game_index)}",
             "tree": tree,
-            "is_owner": is_owner,
-            "tree_notes": tree_notes,
-            "note_form": note_form,
             "water_daily_used": water_daily_used,
             "water_daily_limit": water_daily_limit,
             "hint_post": hint_post,

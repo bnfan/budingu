@@ -132,6 +132,19 @@
     </span>
     <span class="play-inline-footer-actions">
       {% if tree %}
+        <a class="play-share-trigger" id="play-suggest-btn" href="{% url 'tree_detail' tree.pk %}" title="进入「{{ tree.name }}」游戏树页面提建议与交流">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="2" width="12" height="2" fill="currentColor"/>
+            <rect x="1" y="4" width="2" height="6" fill="currentColor"/>
+            <rect x="13" y="4" width="2" height="6" fill="currentColor"/>
+            <rect x="2" y="10" width="3" height="2" fill="currentColor"/>
+            <rect x="8" y="10" width="6" height="2" fill="currentColor"/>
+            <rect x="4" y="12" width="2" height="2" fill="currentColor"/>
+            <rect x="6" y="11" width="2" height="2" fill="currentColor"/>
+            <rect x="5" y="6" width="6" height="2" fill="currentColor"/>
+          </svg>
+          <span>提个建议</span>
+        </a>
         {% include "partials/tree_water_btn.html" with tree=tree mode="detail" %}
       {% endif %}
       <button type="button" class="play-share-trigger" id="play-share-btn" title="分享这款益智游戏给好友">
@@ -189,83 +202,6 @@
     <div class="share-toast" id="share-toast" aria-live="polite"></div>
   </div>
 </div>
-
-{% if tree %}
-<section id="notes" class="card" style="margin-top:14px;">
-  <div class="card-head">
-    <strong style="font-size:14.5px;">今日解法 &amp; 试玩反馈（{{ tree_notes|length }}）</strong>
-    <span class="help" style="margin:0;">晒战绩、切磋走法或给作者拍砖 · 剧透请用 <code>||遮罩||</code></span>
-  </div>
-
-  <div class="card-pad" style="border-bottom:1px solid var(--border-soft);">
-    {% if user.is_authenticated and user.is_in_silent_period %}
-      <div class="sandbox-banner" style="margin:0;">
-        你正处于新客静默期内（剩余约 {{ user.silent_remaining_text }}），暂不能发表试玩反馈，请先去
-        <a href="{% url 'sandbox' %}" style="color:var(--maple);font-weight:600;"><u>沙盒</u></a>
-        热身发言。
-      </div>
-    {% elif user.is_authenticated %}
-      <form method="post" action="{% url 'tree_note_create' tree.pk %}" id="play-feedback-form">
-        {% csrf_token %}
-        <div class="form-row" style="margin-bottom:10px;">
-          <div class="emote-field-head">
-            <label for="{{ note_form.body_md.id_for_label }}">写下你的今日解法、战绩或试玩体验（最多 300 字，支持 Markdown 与 ||防剧透||）</label>
-            {% include "partials/emote_picker.html" %}
-          </div>
-          {{ note_form.body_md }}
-        </div>
-        <button type="submit" class="btn btn-sm">发布反馈 / 晒解法</button>
-      </form>
-    {% else %}
-      <p class="help" style="margin:0;">
-        免登录可直接畅玩；想在下方交流解法、成为社区成员，欢迎
-        <a href="{% url 'knock' %}" style="color:var(--maple);text-decoration:underline;">敲门入谷</a>（邀请制 · 在《围住小野马》打出传奇大牧场可免邀直通）或
-        <a href="{% url 'login' %}?next={{ request.path }}" style="color:var(--maple);text-decoration:underline;">登录</a>。
-      </p>
-    {% endif %}
-  </div>
-
-  {% if tree_notes %}
-    <ul class="tree-timeline">
-      {% for note in tree_notes %}
-        <li id="note-{{ note.pk }}" class="sandbox-note">
-          <div class="media-row">
-            <a class="author-token feed-avatar" href="{% url 'profile' note.author.username %}" title="{{ note.author.username }}（{{ note.author.member_tier_label }}）">
-              <img src="{{ note.author.avatar_url }}" alt="{{ note.author.username }}">
-            </a>
-            <div class="media-body">
-              <div class="comment-meta" style="margin-bottom:4px;">
-                <a href="{% url 'profile' note.author.username %}"><strong>{{ note.author.username }}</strong></a>
-                {% if note.author_id == tree.owner_id %}
-                  <span class="post-tag" style="padding:0 5px;font-size:11px;">作者</span>
-                {% else %}
-                  <span class="post-tag" style="font-size:10px;padding:0 5px;">{{ note.author.member_tier_label }}</span>
-                {% endif %}
-                <span class="meta-dot">·</span>
-                <span>{{ note.created_at|date:"Y-m-d H:i" }}</span>
-                {% include "partials/tree_note_adopt_btn.html" with note=note is_owner=is_owner %}
-                {% if user.is_authenticated %}
-                  {% if user.id == note.author_id or user.is_staff %}
-                    <form class="inline-form" method="post" action="{% url 'tree_note_delete' note.pk %}" style="margin-left:auto;">
-                      {% csrf_token %}
-                      <button type="submit" class="btn-link help" style="margin:0;cursor:pointer;" onclick="return confirm('确定删除这条试玩反馈吗？');">删除</button>
-                    </form>
-                  {% endif %}
-                {% endif %}
-              </div>
-              <div class="md-body">{{ note.body_html }}</div>
-            </div>
-          </div>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <div class="card-pad">
-      <p class="help" style="margin:0;">还没有人晒出今日解法，通关后来当第一个留下战绩与巧思的人吧！</p>
-    </div>
-  {% endif %}
-</section>
-{% endif %}
 
 <script>
 (function () {
@@ -585,18 +521,10 @@
       }
     }
     if (e.data.type === 'budingu:share_to_notes' && typeof e.data.text === 'string') {
-      if (card && card.classList.contains('is-fullscreen')) {
-        setFullscreen(false);
+      if (e.data.text.trim()) {
+        latestResultCard = e.data.text.trim();
       }
-      var notesSection = document.getElementById('notes');
-      if (notesSection) notesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      var form = document.getElementById('play-feedback-form');
-      var ta = form && form.querySelector('textarea');
-      if (ta) {
-        var snippet = e.data.text.trim();
-        ta.value = snippet;
-        ta.focus();
-      }
+      openShareModal();
     }
   });
 })();

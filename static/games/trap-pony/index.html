@@ -2171,12 +2171,28 @@
       nextBlink: performance.now() + 2600,
     };
 
-    var ROAM_MOODS = ['heart_prance', 'sing_note', 'graze_grass'];
+    var ROAM_SPECIAL_MOODS = ['heart_prance', 'sing_note', 'graze_grass'];
 
-    function pickNextRoamMood(prevMood) {
-      var choices = ROAM_MOODS.filter(function (m) { return m !== prevMood; });
-      if (!choices.length) choices = ROAM_MOODS;
-      return choices[Math.floor(Math.random() * choices.length)];
+    function pickNextRoamMood(roam) {
+      // High frequency of calm 'idle_chill': after any special expression, mostly return to lounging
+      if (roam.mood !== 'idle_chill') {
+        if (Math.random() < 0.78) return 'idle_chill';
+      } else {
+        // Even after lounging, sometimes keep lounging a bit longer (35%), else show a joyful expression
+        if (Math.random() < 0.35) return 'idle_chill';
+      }
+      var choices = ROAM_SPECIAL_MOODS.filter(function (m) { return m !== roam.lastSpecialMood; });
+      if (!choices.length) choices = ROAM_SPECIAL_MOODS;
+      var picked = choices[Math.floor(Math.random() * choices.length)];
+      roam.lastSpecialMood = picked;
+      return picked;
+    }
+
+    function roamPauseDuration(mood) {
+      if (mood === 'idle_chill') {
+        return 8500 + Math.floor(Math.random() * 5500); // 8.5~14s calm lounging
+      }
+      return 4800 + Math.floor(Math.random() * 2600); // 4.8~7.4s expressive beat
     }
 
     function initPonyRoam(enclosure, ponyR, ponyC, facing, nowTs) {
@@ -2193,11 +2209,12 @@
         facing: facing || 1,
         phase: 'pause', // 'pause' | 'walk'
         phaseStart: now,
-        phaseDur: 3200 + Math.floor(Math.random() * 1400),
+        phaseDur: 2800 + Math.floor(Math.random() * 900),
         stepsLeft: 0,
         fromPos: null,
         toPos: null,
         mood: 'heart_prance',
+        lastSpecialMood: 'heart_prance',
         encLookup: encLookup,
       };
     }
@@ -2224,8 +2241,8 @@
 
       if (roam.phase === 'pause') {
         if (elapsed >= roam.phaseDur) {
-          // 40% chance to stay relaxed in place and switch to another joyful expression
-          var shouldWalk = Math.random() < 0.6;
+          // Only occasionally stroll (45%); otherwise stay relaxed in place and transition calmly
+          var shouldWalk = Math.random() < 0.45;
           var nextCell = shouldWalk ? pickRoamStep(roam) : null;
           if (nextCell) {
             roam.fromPos = cellCenter(roam.r, roam.c);
@@ -2239,12 +2256,11 @@
             roam.phase = 'walk';
             roam.phaseStart = now;
             roam.phaseDur = 480 + Math.floor(Math.random() * 100);
-            roam.stepsLeft = Math.random() < 0.75 ? 1 : 2; // mostly 1 unhurried step, occasionally 2
+            roam.stepsLeft = Math.random() < 0.8 ? 1 : 2;
           } else {
-            // Stay in place and calmly switch to another joyful mood
+            roam.mood = pickNextRoamMood(roam);
             roam.phaseStart = now;
-            roam.phaseDur = 5500 + Math.floor(Math.random() * 3500);
-            roam.mood = pickNextRoamMood(roam.mood);
+            roam.phaseDur = roamPauseDuration(roam.mood);
           }
         }
       } else if (roam.phase === 'walk') {
@@ -2264,11 +2280,12 @@
             roam.phaseDur = 460 + Math.floor(Math.random() * 100);
           } else {
             roam.phase = 'pause';
-            roam.phaseStart = now;
-            roam.phaseDur = 6500 + Math.floor(Math.random() * 4000);
             roam.fromPos = null;
             roam.toPos = null;
-            roam.mood = pickNextRoamMood(roam.mood);
+            // After strolling, usually settle into calm 'idle_chill' (65%) or a joyful expression
+            roam.mood = Math.random() < 0.65 ? 'idle_chill' : pickNextRoamMood(roam);
+            roam.phaseStart = now;
+            roam.phaseDur = roamPauseDuration(roam.mood);
           }
         }
       }
@@ -2287,8 +2304,15 @@
       var curPos = cellCenter(roam.r, roam.c);
       var pHop = 0;
       var pBob = 0;
-      var pSprite = SPRITE_PONY_TRAPPED;
-      if (roam.mood === 'heart_prance') {
+      var pSprite = SPRITE_PONY_IDLE;
+      if (roam.mood === 'idle_chill') {
+        pBob = Math.sin(now / 360) * 1.1;
+        if (now > anim.nextBlink) {
+          anim.blinkUntil = now + 130;
+          anim.nextBlink = now + 2600 + Math.random() * 2400;
+        }
+        pSprite = (now < anim.blinkUntil) ? SPRITE_PONY_BLINK : SPRITE_PONY_IDLE;
+      } else if (roam.mood === 'heart_prance') {
         pHop = Math.max(0, Math.sin(now / 210)) * 4.2;
         pSprite = (Math.floor(now / 360) % 2 === 0) ? SPRITE_PONY_TRAPPED : SPRITE_PONY_HAPPY_2;
       } else if (roam.mood === 'sing_note') {

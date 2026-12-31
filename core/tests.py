@@ -2920,13 +2920,21 @@ class PuzzleCommunityV1Tests(TestCase):
             self.assertContains(play_resp, "星辰推箱")
             self.assertContains(play_resp, "/static/games/test-puzzle-demo/index.html?v=")
             self.assertContains(play_resp, "谷内概况")  # right sidebar stays visible!
-            self.assertContains(play_resp, "今日解法")
+            self.assertNotContains(play_resp, "今日解法")
+            self.assertContains(play_resp, 'id="play-suggest-btn"')
+            self.assertContains(play_resp, "提个建议")
+            self.assertContains(play_resp, f'href="{reverse("tree_detail", args=[curated_spatial.pk])}"')
             self.assertContains(play_resp, 'id="play-share-btn"')
             self.assertContains(play_resp, 'id="share-modal"')
             self.assertContains(play_resp, 'id="play-fullscreen-btn"')
             self.assertContains(play_resp, 'class="px-icon icon-expand"')
             self.assertContains(play_resp, 'class="px-icon icon-shrink"')
             self.assertContains(play_resp, f'id="tree-water-{curated_spatial.pk}"')
+            play_html = play_resp.content.decode("utf-8")
+            self.assertLess(
+                play_html.index('id="play-suggest-btn"'),
+                play_html.index(f'id="tree-water-{curated_spatial.pk}"'),
+            )
             self.assertNotContains(play_resp, "游戏树与成长年轮")
             self.assertContains(play_resp, reverse("post_detail", args=[hint_post.pk]))
             self.assertNotContains(play_resp, "下一款：")

@@ -2442,6 +2442,8 @@ textarea { resize: vertical; }
   font: inherit;
   font-size: 12.5px;
   line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
@@ -2707,6 +2709,13 @@ textarea { resize: vertical; }
     padding: 10px 12px;
     gap: 8px;
     line-height: 1.5;
+  }
+  .play-inline-footer-actions {
+    gap: 6px;
+  }
+  .play-share-trigger {
+    padding: 4px 8px;
+    font-size: 12px;
   }
   .play-inline-card.is-fullscreen .play-inline-footer {
     padding: 9px calc(14px + env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
