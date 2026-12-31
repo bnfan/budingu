@@ -175,6 +175,30 @@
       opacity: 0.72;
     }
 
+    .lives-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      vertical-align: middle;
+    }
+
+    .life-heart {
+      width: 15px;
+      height: 15px;
+      display: inline-block;
+      transition: transform 0.16s ease, opacity 0.2s ease;
+    }
+
+    .life-heart.is-lost {
+      opacity: 0.28;
+      filter: grayscale(1);
+      transform: scale(0.86);
+    }
+
+    .lives-bar.is-hurt {
+      animation: statusShake 0.34s ease;
+    }
+
     .status-banner-wrap {
       min-height: 28px;
       margin-bottom: 8px;
@@ -270,12 +294,57 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-top: 8px;
-      padding-top: 8px;
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 10px;
       border-top: 1px solid var(--border-soft);
       font-size: 12px;
       color: var(--muted);
+    }
+
+    .mode-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+
+    .mode-btn {
+      min-height: 34px;
+      padding: 5px 13px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .mode-btn:hover:not(.is-active) {
+      color: var(--ink);
+    }
+
+    .mode-btn.is-active[data-mode="cat"] {
+      background: var(--maple);
+      color: #fff;
+      box-shadow: 0 1px 4px rgba(196, 75, 37, 0.28);
+    }
+
+    .mode-btn.is-active[data-mode="x"] {
+      background: var(--ink);
+      color: var(--surface);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
     }
 
     .auto-x-toggle {
@@ -286,6 +355,7 @@
       font-size: 12px;
       color: var(--ink);
       font-weight: 600;
+      white-space: nowrap;
     }
 
     .auto-x-toggle input {
@@ -340,6 +410,51 @@
 
     .result-modal.is-win {
       border-color: var(--green-border);
+    }
+
+    .result-modal.is-lose {
+      max-width: 392px;
+      padding: 22px 20px 18px;
+      border-radius: 14px;
+      border-color: rgba(196, 75, 37, 0.42);
+    }
+
+    .result-modal.is-lose .result-sprite-box {
+      background: var(--maple-soft);
+      border-color: rgba(196, 75, 37, 0.28);
+    }
+
+    .result-tip-card {
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      text-align: left;
+      margin: 0 0 14px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: #fdf8ee;
+      border: 1px solid #eed9b0;
+      color: var(--ink);
+    }
+
+    html[data-theme="dark"] .result-tip-card {
+      background: rgba(226, 162, 70, 0.10);
+      border-color: rgba(226, 162, 70, 0.28);
+    }
+
+    .result-tip-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      margin-top: 1px;
+      color: var(--amber);
+    }
+
+    .result-tip-text {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--ink);
+      font-weight: 500;
     }
 
     .result-close {
@@ -795,6 +910,7 @@
       <div class="stat-group">
         <span class="stat-item">⏱ <strong id="stat-time">00:00</strong></span>
         <span class="stat-item">🐱 <strong id="stat-cats">0</strong><span class="stat-cap">/7</span></span>
+        <span class="lives-bar" id="stat-lives" title="剩余 3 颗爱心（找错猫扣 1 颗，扣完重来）" aria-label="剩余生命值"></span>
         <span class="stat-item" id="stat-best-wrap" style="display:none;">今日最佳 <strong id="stat-best">-</strong></span>
         <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日全网极速榜">🏆 今日榜</button>
         <button type="button" class="rank-trigger-btn" id="btn-replay-bar" style="display:none;" title="观看昨日冠军通关回放">🎬 昨日冠军</button>
@@ -813,11 +929,14 @@
     <div class="board-wrap">
       <canvas id="board" width="406" height="406" aria-label="7x7 猫咪领地逻辑棋盘"></canvas>
       <div class="board-sub-bar" id="board-sub-bar">
+        <div class="mode-seg" role="group" aria-label="操作模式切换">
+          <button type="button" class="mode-btn is-active" id="btn-mode-cat" data-mode="cat" aria-pressed="true">🐱 放猫咪</button>
+          <button type="button" class="mode-btn" id="btn-mode-x" data-mode="x" aria-pressed="false">✕ 标排除</button>
+        </div>
         <label class="auto-x-toggle" title="放猫时自动在同行、同列、同色块和周围 8 格标上浅色 ×">
           <input type="checkbox" id="chk-auto-x" checked>
-          <span>放猫自动标 ×</span>
+          <span>自动标 ×</span>
         </label>
-        <span>点 1 下标 × · 点 2 下放猫 · 滑动连标 ×</span>
       </div>
     </div>
 
@@ -833,8 +952,8 @@
     </div>
 
     <div class="legend-line" id="legend-line">
-      <div>每行、每列、每色块各放 1 只猫，任意两只猫不能相邻（含斜角）</div>
-      <div>每日 0 点更新谜题</div>
+      <div>每行、每列、每色块各 1 只猫，任意两猫不可相邻（含斜角）· 共 3 颗心</div>
+      <div>滑动或右键快捷标 × · 每日 0 点更新谜题</div>
     </div>
   </div>
 
@@ -847,9 +966,24 @@
       </div>
       <div class="result-title" id="result-title"></div>
       <div class="result-metrics" id="result-metrics"></div>
+      <div class="result-tip-card" id="result-tip-card">
+        <svg class="result-tip-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="5" y="1" width="6" height="2" fill="currentColor"/>
+          <rect x="3" y="3" width="2" height="4" fill="currentColor"/>
+          <rect x="11" y="3" width="2" height="4" fill="currentColor"/>
+          <rect x="5" y="3" width="6" height="5" fill="#f6c844"/>
+          <rect x="4" y="7" width="2" height="2" fill="currentColor"/>
+          <rect x="10" y="7" width="2" height="2" fill="currentColor"/>
+          <rect x="6" y="8" width="4" height="2" fill="#f6c844"/>
+          <rect x="5" y="10" width="6" height="2" fill="currentColor"/>
+          <rect x="6" y="13" width="4" height="2" fill="currentColor"/>
+        </svg>
+        <div class="result-tip-text" id="result-tip-text"></div>
+      </div>
       <div class="daily-rank-box" id="result-rank-box" style="display:none;"></div>
       <p class="result-desc" id="result-desc"></p>
       <div class="result-actions">
+        <button type="button" class="btn-primary" id="btn-retry-lose" style="display:none;min-height:42px;font-size:14px;">再挑战一次</button>
         <button type="button" class="btn-green" id="btn-share-notes" style="display:none;">贴战绩到下方比解法</button>
         <button type="button" class="btn-primary" id="btn-copy-card">复制分享战绩卡</button>
         <div class="result-actions-row">
@@ -1019,6 +1153,12 @@
       notes.forEach(function (n, idx) {
         playTone(n, idx === 3 ? 0.24 : 0.09, 'triangle', 0.065, idx * 0.085);
       });
+    }
+
+    function sfxLose() {
+      playTone(392, 0.1, 'sawtooth', 0.045, 0);
+      playTone(311, 0.12, 'sawtooth', 0.045, 0.11);
+      playTone(233, 0.24, 'sawtooth', 0.045, 0.23);
     }
 
     // -----------------------------------------------------------------------
@@ -1493,6 +1633,7 @@
       pops: [], // [{r, c, start}]
       hintCell: null, // {r, c, until}
       particles: [],
+      wrongFlash: null, // {r, c, start, until, conflictRows, conflictCols, conflictRegs, adjacentPairs, conflictSet}
       conflictShakeStart: 0,
       conflictShakeUntil: 0,
     };
@@ -1633,11 +1774,30 @@
       }
     }
 
+    var MAX_LIVES = 3;
+    var inputMode = 'cat'; // 'cat' | 'x'
+    var CAT_LOSE_TIPS = [
+      '先从格子最少的色块下手，往往一眼就能锁定第一只猫。',
+      '不确定时切到「✕ 标排除」打草稿，想清楚再切回「🐱 放猫咪」。',
+      '如果某个色块的所有空位都在同一行，那这一行的其他格都可以直接标 ×。',
+      '每只猫周围 8 格（含斜角）都不能再放猫，善用这个约束能快速缩圈。',
+      '按住棋盘滑动可以直接连标或连擦 ×，PC 端右键也能随时标 ×。',
+      '每道 7×7 谜题都有唯一纯逻辑解，绝不需要硬猜！',
+    ];
+    var catLoseTipIdx = -1;
+
+    function pickCatLoseTip() {
+      var next = Math.floor(Math.random() * CAT_LOSE_TIPS.length);
+      if (next === catLoseTipIdx) next = (next + 1) % CAT_LOSE_TIPS.length;
+      catLoseTipIdx = next;
+      return CAT_LOSE_TIPS[next];
+    }
+
     function startNewGame() {
       dailyInfo = getShanghaiDateInfo();
       var puzzle = generateDailyPuzzle(dailyInfo.key);
       var emptyMarks = [];
-      for (var r = 0; r < N; r++) emptyMarks.push(new Array(N).fill(0)); // 0=empty, 1=manual X, 2=cat
+      for (var r = 0; r < N; r++) emptyMarks.push(new Array(N).fill(0)); // 0=empty, 1=manual X, 2=cat, 3=confirmed wrong X
       state = {
         mode: 'daily',
         dailyKey: dailyInfo.key,
@@ -1648,15 +1808,20 @@
         history: [],
         catOrder: [], // [[r,c], ...] order cats were placed
         taps: 0,
+        mistakes: 0,
+        lives: MAX_LIVES,
         hintsUsed: 0,
+        feedback: null, // {type: 'warn'|'hint', text: string}
+        loseTip: '',
         startedAt: null,
         elapsedSec: 0,
-        status: 'playing', // 'playing' | 'won'
+        status: 'playing', // 'playing' | 'won' | 'lost'
         conflicts: emptyConflicts(),
       };
       anim.pops = [];
       anim.hintCell = null;
       anim.particles = [];
+      anim.wrongFlash = null;
       anim.conflictShakeUntil = 0;
       startTimer();
       updateUI();
@@ -1672,7 +1837,11 @@
       state.history = [];
       state.catOrder = [];
       state.taps = 0;
+      state.mistakes = 0;
+      state.lives = MAX_LIVES;
       state.hintsUsed = 0;
+      state.feedback = null;
+      state.loseTip = '';
       state.startedAt = null;
       state.elapsedSec = 0;
       state.status = 'playing';
@@ -1680,6 +1849,7 @@
       anim.pops = [];
       anim.hintCell = null;
       anim.particles = [];
+      anim.wrongFlash = null;
       anim.conflictShakeUntil = 0;
       startTimer();
       updateUI();
@@ -1690,7 +1860,6 @@
     function pushHistorySnapshot() {
       state.history.push({
         marks: cloneMarks(state.marks),
-        catOrder: state.catOrder.map(function (p) { return [p[0], p[1]]; }),
       });
       if (state.history.length > 120) state.history.shift();
     }
@@ -1698,8 +1867,17 @@
     function undoMove() {
       if (!state || !state.history.length || state.status !== 'playing') return;
       var snap = state.history.pop();
-      state.marks = snap.marks;
-      state.catOrder = snap.catOrder;
+      // Restore manual pencil X marks while preserving confirmed true cats (2) & confirmed wrong marks (3)
+      for (var r = 0; r < N; r++) {
+        for (var c = 0; c < N; c++) {
+          if (state.marks[r][c] !== 2 && state.marks[r][c] !== 3) {
+            var prevVal = snap.marks[r][c];
+            state.marks[r][c] = (prevVal === 1) ? 1 : 0;
+          }
+        }
+      }
+      state.feedback = null;
+      anim.wrongFlash = null;
       state.conflicts = computeConflicts(state.marks, state.regions);
       updateUI();
       draw();
@@ -1789,13 +1967,105 @@
       }
     }
 
+    function probeWrongPlacement(r, c) {
+      var conflictSet = {};
+      var conflictRows = {};
+      var conflictCols = {};
+      var conflictRegs = {};
+      var adjacentPairs = [];
+      var reason = '';
+      var reg = state.regions[r][c];
+      conflictSet[r + ',' + c] = true;
+
+      for (var rr = 0; rr < N; rr++) {
+        for (var cc = 0; cc < N; cc++) {
+          if (state.marks[rr][cc] !== 2) continue;
+          var hit = false;
+          if (rr === r) {
+            hit = true;
+            conflictRows[r] = true;
+            if (!reason) reason = '❌ 找错啦！第 ' + (r + 1) + ' 行已经有猫了';
+          }
+          if (cc === c) {
+            hit = true;
+            conflictCols[c] = true;
+            if (!reason) reason = '❌ 找错啦！第 ' + (c + 1) + ' 列已经有猫了';
+          }
+          if (state.regions[rr][cc] === reg) {
+            hit = true;
+            conflictRegs[reg] = true;
+            if (!reason) reason = '❌ 找错啦！同一色块已经有猫了';
+          }
+          if (Math.abs(rr - r) <= 1 && Math.abs(cc - c) <= 1) {
+            hit = true;
+            adjacentPairs.push([{ r: r, c: c }, { r: rr, c: cc }]);
+            if (!reason) reason = '❌ 找错啦！这里会和旁边的猫贴贴（斜角也不行）';
+          }
+          if (hit) conflictSet[rr + ',' + cc] = true;
+        }
+      }
+      if (!reason) {
+        reason = '❌ 找错啦！第 ' + (r + 1) + ' 行第 ' + (c + 1) + ' 列没有藏猫，已标 ×';
+      }
+      return {
+        conflictSet: conflictSet,
+        conflictRows: conflictRows,
+        conflictCols: conflictCols,
+        conflictRegs: conflictRegs,
+        adjacentPairs: adjacentPairs,
+        reason: reason,
+      };
+    }
+
     function setCellValue(r, c, newVal, recordSnapshot) {
       if (replay && replay.active) return;
       if (!state || state.status !== 'playing') return;
       if (state.marks[r][c] === newVal) return;
 
       if (!state.startedAt) state.startedAt = Date.now();
-      if (recordSnapshot) pushHistorySnapshot();
+
+      // Meowdoku / Minesweeper instant check when placing a cat (costs 1 heart on mistake!)
+      if (newVal === 2 && state.solution && state.solution[r] !== c) {
+        state.marks[r][c] = 3; // confirmed wrong spot (coral-red X)
+        state.taps += 1;
+        state.mistakes = (state.mistakes || 0) + 1;
+        state.lives = Math.max(0, MAX_LIVES - state.mistakes);
+        var probe = probeWrongPlacement(r, c);
+        var now = performance.now();
+        anim.wrongFlash = {
+          r: r,
+          c: c,
+          start: now,
+          until: now + 720,
+          conflictSet: probe.conflictSet,
+          conflictRows: probe.conflictRows,
+          conflictCols: probe.conflictCols,
+          conflictRegs: probe.conflictRegs,
+          adjacentPairs: probe.adjacentPairs,
+        };
+        if (state.lives <= 0) {
+          state.status = 'lost';
+          state.loseTip = pickCatLoseTip();
+          stopTimer();
+          state.feedback = { type: 'warn', text: '💔 3 颗心用完啦！' };
+          sfxLose();
+          updateUI();
+          triggerConflictFeedback();
+          pulseLivesHurt();
+          draw();
+          scheduleResultModal(520);
+          return;
+        }
+        state.feedback = { type: 'warn', text: probe.reason + '（剩 ' + state.lives + ' 颗心）' };
+        sfxConflict();
+        updateUI();
+        triggerConflictFeedback();
+        pulseLivesHurt();
+        draw();
+        return;
+      }
+
+      if (recordSnapshot && newVal !== 2) pushHistorySnapshot();
 
       state.marks[r][c] = newVal;
       state.taps += 1;
@@ -1803,6 +2073,8 @@
       if (newVal === 2) {
         state.catOrder = state.catOrder.filter(function (p) { return !(p[0] === r && p[1] === c); });
         state.catOrder.push([r, c]);
+        state.feedback = null;
+        anim.wrongFlash = null;
         anim.pops.push({ r: r, c: c, start: performance.now() });
       } else {
         state.catOrder = state.catOrder.filter(function (p) { return !(p[0] === r && p[1] === c); });
@@ -1873,11 +2145,15 @@
       }
       if (bestRow !== -1) {
         var targetCol = state.solution[bestRow];
-        pushHistorySnapshot();
         state.marks[bestRow][targetCol] = 2;
         state.catOrder.push([bestRow, targetCol]);
         state.hintsUsed += 1;
         state.taps += 1;
+        state.feedback = {
+          type: 'hint',
+          text: '💡 已提示第 ' + (bestRow + 1) + ' 行第 ' + (targetCol + 1) + ' 列必有猫（优先锁定最小候选色块）',
+        };
+        anim.wrongFlash = null;
         anim.pops.push({ r: bestRow, c: targetCol, start: performance.now() });
         anim.hintCell = { r: bestRow, c: targetCol, until: performance.now() + 1800 };
         sfxHint();
@@ -1978,12 +2254,24 @@
       var thinBorder = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(38,37,34,0.15)';
       var manualXColor = isDark ? 'rgba(235,234,230,0.78)' : 'rgba(38,37,34,0.65)';
       var autoXColor = isDark ? 'rgba(235,234,230,0.28)' : 'rgba(38,37,34,0.22)';
+      var wrongXColor = isDark ? 'rgba(248, 113, 113, 0.85)' : 'rgba(220, 38, 38, 0.72)';
       var conflictStroke = isDark ? '#f87171' : '#dc2626';
       var conflictPulse = 0.5 + 0.5 * Math.sin(now / 150);
 
       ctx.clearRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
       var autoXSet = (replay && replay.active) ? {} : computeAutoXSet(state.marks, state.regions);
-      var cf = state.conflicts || emptyConflicts();
+      var wf = (anim.wrongFlash && now < anim.wrongFlash.until) ? anim.wrongFlash : null;
+      if (anim.wrongFlash && !wf) anim.wrongFlash = null;
+      var cf = wf
+        ? {
+            conflictSet: wf.conflictSet,
+            conflictRows: wf.conflictRows,
+            conflictCols: wf.conflictCols,
+            conflictRegs: wf.conflictRegs,
+            adjacentPairs: wf.adjacentPairs,
+            hasConflict: true,
+          }
+        : (state.conflicts || emptyConflicts());
 
       // 1. Fill 7 colored regions + crisp high-contrast conflict indicators
       for (var r = 0; r < N; r++) {
@@ -2124,6 +2412,32 @@
 
           if (val === 1) {
             drawPixelX(center.x, center.y, 14, manualXColor, 2.4);
+          } else if (val === 3) {
+            // Confirmed wrong spot: show shaking angry cat during flash, then crisp red X
+            var isFlashingWrong = wf && wf.r === r3 && wf.c === c3;
+            if (isFlashingWrong) {
+              var wfProg = (now - wf.start) / (wf.until - wf.start);
+              var catAlpha = wfProg < 0.72 ? 1 : Math.max(0, 1 - (wfProg - 0.72) / 0.28);
+              if (wfProg > 0.55) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, (wfProg - 0.55) / 0.3);
+                drawPixelX(center.x, center.y, 15, wrongXColor, 2.6);
+                ctx.restore();
+              }
+              ctx.save();
+              ctx.globalAlpha = catAlpha;
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(
+                SPRITE_CAT_ANGRY,
+                Math.round(center.x - 21 + shakeOffset),
+                Math.round(center.y - 21),
+                42,
+                42
+              );
+              ctx.restore();
+            } else {
+              drawPixelX(center.x, center.y, 15, wrongXColor, 2.6);
+            }
           } else if (val === 0 && autoXSet[key]) {
             drawPixelX(center.x, center.y, 9, autoXColor, 1.5);
           } else if (val === 2) {
@@ -2206,7 +2520,19 @@
       visited: {},
     };
 
+    canvas.addEventListener('contextmenu', function (ev) {
+      ev.preventDefault();
+      if (replay && replay.active) return;
+      if (!state || state.status !== 'playing') return;
+      var cell = cellFromPointer(ev);
+      if (!cell) return;
+      var cur = state.marks[cell.r][cell.c];
+      if (cur === 2 || cur === 3) return;
+      setCellValue(cell.r, cell.c, cur === 1 ? 0 : 1, true);
+    });
+
     canvas.addEventListener('pointerdown', function (ev) {
+      if (ev.button === 2) return;
       if (replay && replay.active) return;
       if (!state || state.status !== 'playing') return;
       var cell = cellFromPointer(ev);
@@ -2230,9 +2556,9 @@
       if (!drag.moved) {
         if (cell.r === drag.startCell.r && cell.c === drag.startCell.c) return;
         drag.moved = true;
-        // Apply paintVal to start cell too if it isn't a cat
+        // Apply paintVal to start cell too if it isn't a found cat or confirmed wrong spot
         var sc = drag.startCell;
-        if (state.marks[sc.r][sc.c] !== 2) {
+        if (state.marks[sc.r][sc.c] !== 2 && state.marks[sc.r][sc.c] !== 3) {
           pushHistorySnapshot();
           drag.snapshotTaken = true;
           setCellValue(sc.r, sc.c, drag.paintVal, false);
@@ -2240,7 +2566,7 @@
       }
       if (!drag.visited[k]) {
         drag.visited[k] = true;
-        if (state.marks[cell.r][cell.c] !== 2) {
+        if (state.marks[cell.r][cell.c] !== 2 && state.marks[cell.r][cell.c] !== 3) {
           if (!drag.snapshotTaken) {
             pushHistorySnapshot();
             drag.snapshotTaken = true;
@@ -2259,16 +2585,54 @@
       drag.startCell = null;
       if (!wasMoved && sc && state && state.status === 'playing') {
         var cur = state.marks[sc.r][sc.c];
-        var next;
-        if (cur === 0) {
-          // If this cell already displays an auto-X, tapping jumps straight to placing a cat
-          // so the player gets immediate crisp conflict feedback instead of "faint X -> dark X"
-          var curAutoX = computeAutoXSet(state.marks, state.regions);
-          next = curAutoX[sc.r + ',' + sc.c] ? 2 : 1;
-        } else {
-          next = (cur + 1) % 3;
+        if (cur === 2 && state.solution && state.solution[sc.r] === sc.c) {
+          // Confirmed correct cat stays safely locked; give a cute happy bounce on tap
+          anim.pops.push({ r: sc.r, c: sc.c, start: performance.now() });
+          return;
         }
-        setCellValue(sc.r, sc.c, next, true);
+        if (cur === 3) {
+          // Already confirmed empty spot: remind gently without losing another heart
+          state.feedback = { type: 'warn', text: '❌ 第 ' + (sc.r + 1) + ' 行第 ' + (sc.c + 1) + ' 列已确认没有猫（不扣心）' };
+          sfxCross();
+          updateUI();
+          triggerConflictFeedback();
+          return;
+        }
+        if (inputMode === 'x') {
+          // X Mode: single tap toggles pencil X cleanly, zero risk of losing a heart
+          setCellValue(sc.r, sc.c, cur === 1 ? 0 : 1, true);
+          return;
+        }
+        // Cat Mode: guard against accidental clicks on already-excluded cells (no heart lost!)
+        if (cur === 1) {
+          state.feedback = { type: 'hint', text: '🚫 你已把此格标为 ×（不扣心，切到「✕ 标排除」或右键可取消）' };
+          sfxCross();
+          updateUI();
+          return;
+        }
+        var curAutoX = computeAutoXSet(state.marks, state.regions);
+        if (curAutoX[sc.r + ',' + sc.c]) {
+          var guardProbe = probeWrongPlacement(sc.r, sc.c);
+          var nowTs = performance.now();
+          anim.wrongFlash = {
+            r: -1,
+            c: -1,
+            start: nowTs,
+            until: nowTs + 460,
+            conflictSet: guardProbe.conflictSet,
+            conflictRows: guardProbe.conflictRows,
+            conflictCols: guardProbe.conflictCols,
+            conflictRegs: guardProbe.conflictRegs,
+            adjacentPairs: guardProbe.adjacentPairs,
+          };
+          state.feedback = { type: 'hint', text: '🚫 此格已被现有猫咪排除（不扣心）' };
+          sfxCross();
+          updateUI();
+          triggerConflictFeedback();
+          draw();
+          return;
+        }
+        setCellValue(sc.r, sc.c, 2, true);
       }
     }
 
@@ -2287,19 +2651,26 @@
     var elSoundBtn = document.getElementById('btn-sound');
     var elTime = document.getElementById('stat-time');
     var elCats = document.getElementById('stat-cats');
+    var elLives = document.getElementById('stat-lives');
     var elBestWrap = document.getElementById('stat-best-wrap');
     var elBest = document.getElementById('stat-best');
     var elStatusBanner = document.getElementById('status-banner-wrap');
     var elStatus = document.getElementById('status-text');
+    var elBtnModeCat = document.getElementById('btn-mode-cat');
+    var elBtnModeX = document.getElementById('btn-mode-x');
     var elAutoX = document.getElementById('chk-auto-x');
     var elBoardSubBar = document.getElementById('board-sub-bar');
     var elOverlay = document.getElementById('result-overlay');
+    var elResultCard = document.getElementById('result-card');
     var elResultSprite = document.getElementById('result-sprite-canvas');
     var elBtnCloseResult = document.getElementById('btn-close-result');
     var elResultTitle = document.getElementById('result-title');
     var elResultMetrics = document.getElementById('result-metrics');
+    var elResultTipCard = document.getElementById('result-tip-card');
+    var elResultTipText = document.getElementById('result-tip-text');
     var elResultRankBox = document.getElementById('result-rank-box');
     var elResultDesc = document.getElementById('result-desc');
+    var elBtnRetryLose = document.getElementById('btn-retry-lose');
     var elBtnShareNotes = document.getElementById('btn-share-notes');
     var elBtnCopyCard = document.getElementById('btn-copy-card');
     var elBtnRetryAfter = document.getElementById('btn-retry-after');
@@ -2745,7 +3116,7 @@
     }
 
     function openResultModal() {
-      if (!state || state.status !== 'won') return;
+      if (!state || state.status === 'playing') return;
       elOverlay.classList.add('is-open');
       syncParentModalState();
     }
@@ -2756,17 +3127,65 @@
       syncParentModalState();
     }
 
-    function scheduleResultModal() {
+    function scheduleResultModal(delayMs) {
       clearTimeout(resultModalTimer);
-      resultModalTimer = setTimeout(openResultModal, 280);
+      var wait = (typeof delayMs === 'number' && delayMs >= 0) ? delayMs : 280;
+      resultModalTimer = setTimeout(openResultModal, wait);
     }
 
-    function renderResultSprite() {
+    function renderResultSprite(sprite) {
       if (!elResultSprite) return;
       var sctx = elResultSprite.getContext('2d');
       sctx.clearRect(0, 0, 16, 16);
       sctx.imageSmoothingEnabled = false;
-      sctx.drawImage(SPRITE_CAT_HAPPY, 0, 0, 16, 16);
+      sctx.drawImage(sprite || SPRITE_CAT_HAPPY, 0, 0, 16, 16);
+    }
+
+    var HEART_SVG =
+      '<svg class="life-heart" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
+        '<rect x="3" y="3" width="4" height="2" fill="#7c1724"/>' +
+        '<rect x="9" y="3" width="4" height="2" fill="#7c1724"/>' +
+        '<rect x="2" y="5" width="12" height="4" fill="#7c1724"/>' +
+        '<rect x="3" y="9" width="10" height="2" fill="#7c1724"/>' +
+        '<rect x="5" y="11" width="6" height="2" fill="#7c1724"/>' +
+        '<rect x="7" y="13" width="2" height="1" fill="#7c1724"/>' +
+        '<rect x="3" y="4" width="4" height="4" fill="#ef3348"/>' +
+        '<rect x="9" y="4" width="4" height="4" fill="#ef3348"/>' +
+        '<rect x="4" y="6" width="8" height="4" fill="#ef3348"/>' +
+        '<rect x="5" y="10" width="6" height="1" fill="#ef3348"/>' +
+        '<rect x="7" y="11" width="2" height="2" fill="#ef3348"/>' +
+        '<rect x="4" y="5" width="1" height="1" fill="#ffd4da"/>' +
+      '</svg>';
+
+    function renderLivesBar() {
+      if (!elLives || !state) return;
+      var lives = typeof state.lives === 'number' ? state.lives : MAX_LIVES;
+      var html = '';
+      for (var i = 0; i < MAX_LIVES; i++) {
+        var lostCls = i >= lives ? ' is-lost' : '';
+        html += HEART_SVG.replace('class="life-heart"', 'class="life-heart' + lostCls + '"');
+      }
+      elLives.innerHTML = html;
+      elLives.title = '剩余 ' + lives + ' / ' + MAX_LIVES + ' 颗爱心（找错猫扣 1 颗）';
+    }
+
+    function pulseLivesHurt() {
+      if (!elLives) return;
+      elLives.classList.remove('is-hurt');
+      void elLives.offsetWidth;
+      elLives.classList.add('is-hurt');
+    }
+
+    function setInputMode(mode) {
+      inputMode = (mode === 'x') ? 'x' : 'cat';
+      if (elBtnModeCat) {
+        elBtnModeCat.classList.toggle('is-active', inputMode === 'cat');
+        elBtnModeCat.setAttribute('aria-pressed', inputMode === 'cat' ? 'true' : 'false');
+      }
+      if (elBtnModeX) {
+        elBtnModeX.classList.toggle('is-active', inputMode === 'x');
+        elBtnModeX.setAttribute('aria-pressed', inputMode === 'x' ? 'true' : 'false');
+      }
     }
 
     var ICON_SOUND_ON =
@@ -2818,6 +3237,7 @@
       }
       if (elTime) elTime.textContent = formatTime(state.elapsedSec);
       if (elCats) elCats.textContent = String(state.conflicts ? state.conflicts.cats.length : 0);
+      renderLivesBar();
       elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
       elHintBtn.disabled = state.status !== 'playing';
       elCopyToast.textContent = '';
@@ -2834,9 +3254,15 @@
       if (state.status === 'won') {
         elStatus.classList.add('is-win');
         elStatus.innerHTML = '🎉 推理通关！（用时 ' + formatTime(state.elapsedSec) + '）<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看成绩</button>';
+      } else if (state.status === 'lost') {
+        elStatus.classList.add('is-warn');
+        elStatus.innerHTML = '💔 3 颗心用完啦！<button type="button" class="reopen-result-btn" id="btn-reopen-result">查看结果</button>';
       } else if (state.conflicts && state.conflicts.hasConflict) {
         elStatus.classList.add('is-warn');
         elStatus.textContent = state.conflicts.reason;
+      } else if (state.feedback && state.feedback.text) {
+        elStatus.classList.add(state.feedback.type === 'hint' ? 'is-hint' : 'is-warn');
+        elStatus.textContent = state.feedback.text;
       } else {
         elStatus.textContent = '';
       }
@@ -2846,10 +3272,12 @@
 
       if (state.status === 'playing') {
         closeResultModal();
+        if (elResultCard) elResultCard.className = 'result-modal';
       } else if (state.status === 'won') {
-        renderResultSprite();
+        if (elResultCard) elResultCard.className = 'result-modal is-win';
+        renderResultSprite(SPRITE_CAT_HAPPY);
         var sec = state.elapsedSec;
-        if (sec <= 30 && state.hintsUsed === 0) {
+        if (sec <= 30 && state.hintsUsed === 0 && !state.mistakes) {
           elResultTitle.textContent = '🏆 闪电猫神！' + formatTime(sec) + ' 秒杀通关！';
         } else if (sec <= 75) {
           elResultTitle.textContent = '🎉 丝滑推理！' + formatTime(sec) + ' 全部就位！';
@@ -2858,10 +3286,14 @@
         }
         elResultMetrics.innerHTML =
           '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);font-weight:700;">用时 ' + formatTime(sec) + '</span>' +
-          '<span class="metric-chip">7×7 唯一解</span>' +
+          ((state.mistakes || 0) > 0
+            ? '<span class="metric-chip" style="color:var(--maple);">剩余 ' + state.lives + ' 颗心</span>'
+            : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">满心零失误</span>') +
           (state.hintsUsed > 0
             ? '<span class="metric-chip">提示 ' + state.hintsUsed + ' 次</span>'
             : '<span class="metric-chip" style="color:var(--green);border-color:var(--green-border);">无提示</span>');
+        if (elResultTipCard) elResultTipCard.style.display = 'none';
+        elResultDesc.style.display = 'block';
         elResultDesc.textContent = '每只猫咪都有了自己的专属领地，互不打扰！';
         if (elResultRankBox) {
           if (previewDayKey) {
@@ -2872,11 +3304,35 @@
             elResultRankBox.innerHTML = buildRankBoxHtml(liveStats, true);
           }
         }
-        elBtnShareNotes.style.display = (!previewDayKey && window.parent !== window) ? 'block' : 'none';
+        if (elBtnRetryLose) elBtnRetryLose.style.display = 'none';
+        if (elBtnShareNotes) elBtnShareNotes.style.display = 'none';
         elBtnCopyCard.style.display = previewDayKey ? 'none' : 'block';
+        elBtnRetryAfter.style.display = 'inline-flex';
+      } else if (state.status === 'lost') {
+        if (elResultCard) elResultCard.className = 'result-modal is-lose';
+        renderResultSprite(SPRITE_CAT_ANGRY);
+        var foundCats = state.conflicts ? state.conflicts.cats.length : 0;
+        elResultTitle.textContent = '💔 3 颗心用完啦！猫咪吓跑了';
+        elResultMetrics.innerHTML =
+          '<span class="metric-chip">已找到 ' + foundCats + ' / 7 只猫</span>' +
+          '<span class="metric-chip">用时 ' + formatTime(state.elapsedSec) + '</span>';
+        if (elResultTipCard && elResultTipText) {
+          elResultTipText.textContent = state.loseTip || pickCatLoseTip();
+          elResultTipCard.style.display = 'flex';
+        }
+        elResultDesc.style.display = 'none';
+        elResultDesc.textContent = '';
+        if (elResultRankBox) elResultRankBox.style.display = 'none';
+        if (elBtnRetryLose) elBtnRetryLose.style.display = 'block';
+        if (elBtnShareNotes) elBtnShareNotes.style.display = 'none';
+        elBtnCopyCard.style.display = 'none';
+        elBtnRetryAfter.style.display = 'none';
       }
     }
 
+    if (elBtnModeCat) elBtnModeCat.addEventListener('click', function () { setInputMode('cat'); });
+    if (elBtnModeX) elBtnModeX.addEventListener('click', function () { setInputMode('x'); });
+    if (elBtnRetryLose) elBtnRetryLose.addEventListener('click', restartCurrentBoard);
     elUndoBtn.addEventListener('click', undoMove);
     elHintBtn.addEventListener('click', applyLogicHint);
     elRestartBtn.addEventListener('click', restartCurrentBoard);
@@ -2910,6 +3366,14 @@
         if (elOverlay.classList.contains('is-open')) closeResultModal();
         else if (elBoardOverlay && elBoardOverlay.classList.contains('is-open')) closeBoardModal();
         else if (replay.active) exitReplayMode();
+      } else if (
+        (e.key === 'x' || e.key === 'X' || e.key === ' ') &&
+        !elOverlay.classList.contains('is-open') &&
+        !(elBoardOverlay && elBoardOverlay.classList.contains('is-open')) &&
+        !(replay && replay.active)
+      ) {
+        e.preventDefault();
+        setInputMode(inputMode === 'cat' ? 'x' : 'cat');
       }
     });
     elSoundBtn.addEventListener('click', function () {
