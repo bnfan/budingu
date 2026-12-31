@@ -175,9 +175,27 @@
       opacity: 0.72;
     }
 
+    .status-banner-wrap {
+      min-height: 28px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
     .status-pill {
-      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 12.5px;
+      line-height: 1.35;
       color: var(--muted);
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      max-width: 100%;
+      text-align: center;
     }
 
     .status-pill:empty {
@@ -185,13 +203,42 @@
     }
 
     .status-pill.is-warn {
-      color: var(--maple);
+      background: rgba(220, 38, 38, 0.11);
+      border-color: rgba(220, 38, 38, 0.42);
+      color: #c81e1e;
+      font-weight: 700;
+    }
+
+    html[data-theme="dark"] .status-pill.is-warn {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(248, 113, 113, 0.48);
+      color: #fca5a5;
+    }
+
+    .status-pill.is-hint {
+      background: rgba(180, 105, 14, 0.11);
+      border-color: rgba(180, 105, 14, 0.38);
+      color: var(--amber);
       font-weight: 600;
     }
 
     .status-pill.is-win {
+      background: var(--green-bg);
+      border-color: var(--green-border);
       color: var(--green);
-      font-weight: 600;
+      font-weight: 700;
+    }
+
+    .status-pill.is-shake {
+      animation: statusShake 0.34s ease;
+    }
+
+    @keyframes statusShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
     }
 
     /* Board Container */
@@ -752,7 +799,10 @@
         <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日全网极速榜">🏆 今日榜</button>
         <button type="button" class="rank-trigger-btn" id="btn-replay-bar" style="display:none;" title="观看昨日冠军通关回放">🎬 昨日冠军</button>
       </div>
-      <span class="status-pill" id="status-text"></span>
+    </div>
+
+    <div class="status-banner-wrap" id="status-banner-wrap">
+      <span class="status-pill" id="status-text" role="status" aria-live="polite"></span>
     </div>
 
     <div class="replay-bar" id="replay-bar">
@@ -955,8 +1005,8 @@
     }
 
     function sfxConflict() {
-      playTone(220, 0.09, 'sawtooth', 0.04, 0);
-      playTone(185, 0.11, 'sawtooth', 0.035, 0.07);
+      playTone(220, 0.09, 'sawtooth', 0.055, 0);
+      playTone(175, 0.12, 'sawtooth', 0.05, 0.075);
     }
 
     function sfxHint() {
@@ -1047,15 +1097,15 @@
     ], CAT_PALETTE);
 
     var SPRITE_CAT_ANGRY = makeSprite([
-      '................',
-      '..OO........OO..',
-      '..OPO......OPO..',
+      '......A.A.......',
+      '..OO...A....OO..',
+      '..OPO.A.A..OPO..',
       '.OBBBOOOOOOBBBO.',
       '.OBBBTBBBBTBBBO.',
-      '.OBBABBBBBBABBO.',
-      '.OBBEABBBBAEBBO.',
+      '.OBBAABBBBAABBO.',
+      '.OBBBEABBAEBBBO.',
       '.OBBEEBPPBEEBBO.',
-      '..OBBBBBBBBBBO..',
+      '..OBBBBAABBBBO..',
       '...ORRRGGRRRO...',
       '..OBBBCCCCBBBO..',
       '..OBBCCCCCCBBOO.',
@@ -1443,8 +1493,34 @@
       pops: [], // [{r, c, start}]
       hintCell: null, // {r, c, until}
       particles: [],
+      conflictShakeStart: 0,
+      conflictShakeUntil: 0,
     };
     var timerInterval = null;
+
+    function emptyConflicts() {
+      return {
+        cats: [],
+        conflictSet: {},
+        conflictRows: {},
+        conflictCols: {},
+        conflictRegs: {},
+        adjacentPairs: [],
+        hasConflict: false,
+        reason: '',
+      };
+    }
+
+    function triggerConflictFeedback() {
+      var now = performance.now();
+      anim.conflictShakeStart = now;
+      anim.conflictShakeUntil = now + 380;
+      if (elStatus) {
+        elStatus.classList.remove('is-shake');
+        void elStatus.offsetWidth;
+        elStatus.classList.add('is-shake');
+      }
+    }
 
     function cloneMarks(m) {
       return m.map(function (row) { return row.slice(); });
@@ -1465,6 +1541,10 @@
         }
       }
       var conflictSet = {};
+      var conflictRows = {};
+      var conflictCols = {};
+      var conflictRegs = {};
+      var adjacentPairs = [];
       var reason = '';
 
       for (var i = 0; i < cats.length; i++) {
@@ -1474,16 +1554,23 @@
           var bad = false;
           if (a.r === b.r) {
             bad = true;
-            if (!reason) reason = '⚠️ 第 ' + (a.r + 1) + ' 行放了两只猫';
-          } else if (a.c === b.c) {
+            conflictRows[a.r] = true;
+            if (!reason) reason = '⚠️ 第 ' + (a.r + 1) + ' 行放了两只猫（点猫可取消）';
+          }
+          if (a.c === b.c) {
             bad = true;
-            if (!reason) reason = '⚠️ 第 ' + (a.c + 1) + ' 列放了两只猫';
-          } else if (a.reg === b.reg) {
+            conflictCols[a.c] = true;
+            if (!reason) reason = '⚠️ 第 ' + (a.c + 1) + ' 列放了两只猫（点猫可取消）';
+          }
+          if (a.reg === b.reg) {
             bad = true;
-            if (!reason) reason = '⚠️ 同一色块只能放 1 只猫';
-          } else if (Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1) {
+            conflictRegs[a.reg] = true;
+            if (!reason) reason = '⚠️ 同一色块只能放 1 只猫（点猫可取消）';
+          }
+          if (Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1) {
             bad = true;
-            if (!reason) reason = '⚠️ 两只猫相邻贴贴啦（斜角也不行）';
+            adjacentPairs.push([a, b]);
+            if (!reason) reason = '⚠️ 两只猫相邻贴贴啦，斜角也不行（点猫可取消）';
           }
           if (bad) {
             conflictSet[a.r + ',' + a.c] = true;
@@ -1491,7 +1578,16 @@
           }
         }
       }
-      return { cats: cats, conflictSet: conflictSet, hasConflict: Object.keys(conflictSet).length > 0, reason: reason };
+      return {
+        cats: cats,
+        conflictSet: conflictSet,
+        conflictRows: conflictRows,
+        conflictCols: conflictCols,
+        conflictRegs: conflictRegs,
+        adjacentPairs: adjacentPairs,
+        hasConflict: Object.keys(conflictSet).length > 0,
+        reason: reason,
+      };
     }
 
     function computeAutoXSet(marks, regions) {
@@ -1556,11 +1652,12 @@
         startedAt: null,
         elapsedSec: 0,
         status: 'playing', // 'playing' | 'won'
-        conflicts: { cats: [], conflictSet: {}, hasConflict: false, reason: '' },
+        conflicts: emptyConflicts(),
       };
       anim.pops = [];
       anim.hintCell = null;
       anim.particles = [];
+      anim.conflictShakeUntil = 0;
       startTimer();
       updateUI();
       draw();
@@ -1579,10 +1676,11 @@
       state.startedAt = null;
       state.elapsedSec = 0;
       state.status = 'playing';
-      state.conflicts = { cats: [], conflictSet: {}, hasConflict: false, reason: '' };
+      state.conflicts = emptyConflicts();
       anim.pops = [];
       anim.hintCell = null;
       anim.particles = [];
+      anim.conflictShakeUntil = 0;
       startTimer();
       updateUI();
       draw();
@@ -1711,15 +1809,21 @@
       }
 
       checkWinAfterChange();
+      var triggeredConflict = false;
       if (state.status !== 'won') {
         if (newVal === 2) {
-          if (state.conflicts.hasConflict) sfxConflict();
-          else sfxCat();
+          if (state.conflicts.hasConflict) {
+            sfxConflict();
+            triggeredConflict = true;
+          } else {
+            sfxCat();
+          }
         } else if (newVal === 1) {
           sfxCross();
         }
       }
       updateUI();
+      if (triggeredConflict) triggerConflictFeedback();
       draw();
     }
 
@@ -1741,7 +1845,7 @@
             sfxHint();
             updateUI();
             if (elStatus) {
-              elStatus.className = 'status-pill is-warn';
+              elStatus.className = 'status-pill is-hint';
               elStatus.textContent = '💡 已帮你撤回第 ' + (r + 1) + ' 行一只放错位置的猫';
             }
             draw();
@@ -1849,6 +1953,22 @@
       ctx.restore();
     }
 
+    function drawCellHazardHatch(x, y, size, color) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + 1, y + 1, size - 2, size - 2);
+      ctx.clip();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (var d = -size; d < size * 2; d += 10) {
+        ctx.moveTo(x + d, y);
+        ctx.lineTo(x + d - size, y + size);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function draw(ts) {
       if (!state) return;
       var now = ts || performance.now();
@@ -1856,13 +1976,16 @@
       var palette = isDark ? REGION_COLORS_DARK : REGION_COLORS_LIGHT;
       var thickBorder = isDark ? '#0f1012' : '#2c2925';
       var thinBorder = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(38,37,34,0.15)';
-      var manualXColor = isDark ? 'rgba(235,234,230,0.72)' : 'rgba(38,37,34,0.58)';
+      var manualXColor = isDark ? 'rgba(235,234,230,0.78)' : 'rgba(38,37,34,0.65)';
       var autoXColor = isDark ? 'rgba(235,234,230,0.28)' : 'rgba(38,37,34,0.22)';
+      var conflictStroke = isDark ? '#f87171' : '#dc2626';
+      var conflictPulse = 0.5 + 0.5 * Math.sin(now / 150);
 
       ctx.clearRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
       var autoXSet = (replay && replay.active) ? {} : computeAutoXSet(state.marks, state.regions);
+      var cf = state.conflicts || emptyConflicts();
 
-      // 1. Fill 7 colored regions
+      // 1. Fill 7 colored regions + crisp high-contrast conflict indicators
       for (var r = 0; r < N; r++) {
         for (var c = 0; c < N; c++) {
           var x = PAD + c * CELL_PX;
@@ -1871,10 +1994,31 @@
           ctx.fillStyle = palette[regId % palette.length];
           ctx.fillRect(x, y, CELL_PX, CELL_PX);
 
-          // Conflict red tint
-          if (state.conflicts && state.conflicts.conflictSet[r + ',' + c]) {
-            ctx.fillStyle = isDark ? 'rgba(239, 68, 68, 0.34)' : 'rgba(220, 38, 38, 0.22)';
+          var inConflictLine = Boolean(
+            (cf.conflictRows && cf.conflictRows[r]) ||
+            (cf.conflictCols && cf.conflictCols[c]) ||
+            (cf.conflictRegs && cf.conflictRegs[regId])
+          );
+          var isConflictCat = Boolean(cf.conflictSet && cf.conflictSet[r + ',' + c]);
+
+          if (inConflictLine && !isConflictCat) {
+            ctx.fillStyle = isDark
+              ? 'rgba(239, 68, 68, ' + (0.14 + 0.06 * conflictPulse).toFixed(2) + ')'
+              : 'rgba(220, 38, 38, ' + (0.11 + 0.05 * conflictPulse).toFixed(2) + ')';
             ctx.fillRect(x, y, CELL_PX, CELL_PX);
+          }
+
+          if (isConflictCat) {
+            ctx.fillStyle = isDark
+              ? 'rgba(239, 68, 68, ' + (0.30 + 0.10 * conflictPulse).toFixed(2) + ')'
+              : 'rgba(220, 38, 38, ' + (0.20 + 0.08 * conflictPulse).toFixed(2) + ')';
+            ctx.fillRect(x, y, CELL_PX, CELL_PX);
+            drawCellHazardHatch(
+              x,
+              y,
+              CELL_PX,
+              isDark ? 'rgba(248, 113, 113, 0.28)' : 'rgba(220, 38, 38, 0.22)'
+            );
           }
 
           // Hint flash highlight
@@ -1931,12 +2075,46 @@
       ctx.stroke();
       ctx.restore();
 
+      // 3b. Bold red inner frames on conflicting cat cells & connector for adjacent-touching cats
+      if (cf.hasConflict) {
+        ctx.save();
+        ctx.strokeStyle = conflictStroke;
+        ctx.lineWidth = 3;
+        for (var cr = 0; cr < N; cr++) {
+          for (var cc = 0; cc < N; cc++) {
+            if (cf.conflictSet[cr + ',' + cc]) {
+              ctx.strokeRect(PAD + cc * CELL_PX + 2.5, PAD + cr * CELL_PX + 2.5, CELL_PX - 5, CELL_PX - 5);
+            }
+          }
+        }
+        if (cf.adjacentPairs && cf.adjacentPairs.length) {
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 2.4;
+          ctx.globalAlpha = 0.72 + 0.28 * conflictPulse;
+          ctx.beginPath();
+          for (var ap = 0; ap < cf.adjacentPairs.length; ap++) {
+            var pA = cellCenter(cf.adjacentPairs[ap][0].r, cf.adjacentPairs[ap][0].c);
+            var pB = cellCenter(cf.adjacentPairs[ap][1].r, cf.adjacentPairs[ap][1].c);
+            ctx.moveTo(pA.x, pA.y);
+            ctx.lineTo(pB.x, pB.y);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // 4. Draw marks (manual X, auto X, or pixel cat!)
       var activePops = [];
       for (var pi = 0; pi < anim.pops.length; pi++) {
         if (now - anim.pops[pi].start < 180) activePops.push(anim.pops[pi]);
       }
       anim.pops = activePops;
+
+      var shakeOffset = 0;
+      if (anim.conflictShakeUntil > now) {
+        var shakeLeft = (anim.conflictShakeUntil - now) / 380;
+        shakeOffset = Math.sin((now - anim.conflictShakeStart) * 0.068) * 4.5 * shakeLeft;
+      }
 
       for (var r3 = 0; r3 < N; r3++) {
         for (var c3 = 0; c3 < N; c3++) {
@@ -1945,9 +2123,9 @@
           var key = r3 + ',' + c3;
 
           if (val === 1) {
-            drawPixelX(center.x, center.y, 14, manualXColor, 2.2);
+            drawPixelX(center.x, center.y, 14, manualXColor, 2.4);
           } else if (val === 0 && autoXSet[key]) {
-            drawPixelX(center.x, center.y, 10, autoXColor, 1.6);
+            drawPixelX(center.x, center.y, 9, autoXColor, 1.5);
           } else if (val === 2) {
             var scale = 1;
             for (var k = 0; k < anim.pops.length; k++) {
@@ -1956,17 +2134,18 @@
                 scale = t < 0.5 ? (0.65 + 0.5 * (t / 0.5)) : (1.15 - 0.15 * ((t - 0.5) / 0.5));
               }
             }
-            var isBad = state.conflicts && state.conflicts.conflictSet[key];
+            var isBad = cf.conflictSet && cf.conflictSet[key];
             var sprite = isBad
               ? SPRITE_CAT_ANGRY
               : (state.status === 'won' ? SPRITE_CAT_HAPPY : SPRITE_CAT_IDLE);
             var bob = state.status === 'won' ? Math.sin(now / 180 + r3) * 2.2 : 0;
+            var dxShake = isBad ? shakeOffset : 0;
             var drawSize = Math.round(42 * scale);
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             ctx.drawImage(
               sprite,
-              Math.round(center.x - drawSize / 2),
+              Math.round(center.x - drawSize / 2 + dxShake),
               Math.round(center.y - drawSize / 2 + bob),
               drawSize,
               drawSize
@@ -2080,7 +2259,15 @@
       drag.startCell = null;
       if (!wasMoved && sc && state && state.status === 'playing') {
         var cur = state.marks[sc.r][sc.c];
-        var next = (cur + 1) % 3; // 0 (empty) -> 1 (X) -> 2 (cat) -> 0 (empty)
+        var next;
+        if (cur === 0) {
+          // If this cell already displays an auto-X, tapping jumps straight to placing a cat
+          // so the player gets immediate crisp conflict feedback instead of "faint X -> dark X"
+          var curAutoX = computeAutoXSet(state.marks, state.regions);
+          next = curAutoX[sc.r + ',' + sc.c] ? 2 : 1;
+        } else {
+          next = (cur + 1) % 3;
+        }
         setCellValue(sc.r, sc.c, next, true);
       }
     }
@@ -2102,6 +2289,7 @@
     var elCats = document.getElementById('stat-cats');
     var elBestWrap = document.getElementById('stat-best-wrap');
     var elBest = document.getElementById('stat-best');
+    var elStatusBanner = document.getElementById('status-banner-wrap');
     var elStatus = document.getElementById('status-text');
     var elAutoX = document.getElementById('chk-auto-x');
     var elBoardSubBar = document.getElementById('board-sub-bar');
@@ -2421,7 +2609,7 @@
         regions: f.regions,
         marks: cloneMarks(f.marks),
         status: f.status,
-        conflicts: { cats: [], conflictSet: {}, hasConflict: false, reason: '' },
+        conflicts: emptyConflicts(),
         moveOrderMap: f.moveOrderMap,
       };
       if (animateForward && clamped > 0 && f.lastMove) {
@@ -2465,6 +2653,7 @@
 
       if (elHudTop) elHudTop.style.display = 'none';
       if (elStatsBar) elStatsBar.style.display = 'none';
+      if (elStatusBanner) elStatusBanner.style.display = 'none';
       if (elBoardSubBar) elBoardSubBar.style.display = 'none';
       if (elLegendLine) elLegendLine.style.display = 'none';
       if (elReplayBar) elReplayBar.classList.add('is-active');
@@ -2488,6 +2677,7 @@
       }
       if (elHudTop) elHudTop.style.display = '';
       if (elStatsBar) elStatsBar.style.display = '';
+      if (elStatusBanner) elStatusBanner.style.display = '';
       if (elBoardSubBar) elBoardSubBar.style.display = '';
       if (elLegendLine) elLegendLine.style.display = '';
       if (elReplayBar) elReplayBar.classList.remove('is-active');
