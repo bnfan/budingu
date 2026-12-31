@@ -1276,6 +1276,16 @@
       '#474136', // warm stone
     ];
 
+    var REGION_NAMES = [
+      '浅桃色',
+      '鹅黄色',
+      '薄荷绿',
+      '天蓝色',
+      '浅紫色',
+      '浅粉色',
+      '燕麦色',
+    ];
+
     // -----------------------------------------------------------------------
     // 4. Deterministic Daily 7x7 Unique-Solution Queens Generator
     // -----------------------------------------------------------------------
@@ -1631,7 +1641,7 @@
     var state = null;
     var anim = {
       pops: [], // [{r, c, start}]
-      hintCell: null, // {r, c, until}
+      hintHighlight: null, // {focus: [[r,c],...], elim: [[r,c],...], until}
       particles: [],
       wrongFlash: null, // {r, c, start, until, conflictRows, conflictCols, conflictRegs, adjacentPairs, conflictSet}
       conflictShakeStart: 0,
@@ -1819,7 +1829,7 @@
         conflicts: emptyConflicts(),
       };
       anim.pops = [];
-      anim.hintCell = null;
+      anim.hintHighlight = null;
       anim.particles = [];
       anim.wrongFlash = null;
       anim.conflictShakeUntil = 0;
@@ -1847,7 +1857,7 @@
       state.status = 'playing';
       state.conflicts = emptyConflicts();
       anim.pops = [];
-      anim.hintCell = null;
+      anim.hintHighlight = null;
       anim.particles = [];
       anim.wrongFlash = null;
       anim.conflictShakeUntil = 0;
@@ -2099,68 +2109,487 @@
       draw();
     }
 
-    function applyLogicHint() {
-      if (replay && replay.active) return;
-      if (!state || state.status !== 'playing') return;
-      if (!state.startedAt) state.startedAt = Date.now();
-
-      // 1. First check if player placed any wrong cat
+    function buildCandidateState(marks, regions) {
+      var rowDone = new Array(N).fill(false);
+      var colDone = new Array(N).fill(false);
+      var regDone = new Array(N).fill(false);
+      var cats = [];
       for (var r = 0; r < N; r++) {
         for (var c = 0; c < N; c++) {
-          if (state.marks[r][c] === 2 && state.solution[r] !== c) {
-            pushHistorySnapshot();
-            state.marks[r][c] = 1;
-            state.catOrder = state.catOrder.filter(function (p) { return !(p[0] === r && p[1] === c); });
-            state.hintsUsed += 1;
-            anim.hintCell = { r: r, c: c, until: performance.now() + 1800 };
-            state.conflicts = computeConflicts(state.marks, state.regions);
-            sfxHint();
-            updateUI();
-            if (elStatus) {
-              elStatus.className = 'status-pill is-hint';
-              elStatus.textContent = '💡 已帮你撤回第 ' + (r + 1) + ' 行一只放错位置的猫';
+          if (marks[r][c] === 2) {
+            cats.push([r, c, regions[r][c]]);
+            rowDone[r] = true;
+            colDone[c] = true;
+            regDone[regions[r][c]] = true;
+          }
+        }
+      }
+      var open = [];
+      for (var r2 = 0; r2 < N; r2++) {
+        var rowArr = new Array(N).fill(false);
+        for (var c2 = 0; c2 < N; c2++) {
+          if (marks[r2][c2] !== 0) continue;
+          if (rowDone[r2] || colDone[c2] || regDone[regions[r2][c2]]) continue;
+          var touches = false;
+          for (var k = 0; k < cats.length; k++) {
+            if (Math.abs(cats[k][0] - r2) <= 1 && Math.abs(cats[k][1] - c2) <= 1) {
+              touches = true;
+              break;
             }
-            draw();
-            return;
+          }
+          if (!touches) rowArr[c2] = true;
+        }
+        open.push(rowArr);
+      }
+      return { open: open, rowDone: rowDone, colDone: colDone, regDone: regDone };
+    }
+
+    function simulatePlacementContradiction(cand, regions, pr, pc, propagate) {
+      var open = cand.open.map(function (row) { return row.slice(); });
+      var rowDone = cand.rowDone.slice();
+      var colDone = cand.colDone.slice();
+      var regDone = cand.regDone.slice();
+
+      function placeVirtual(r, c) {
+        var reg = regions[r][c];
+        rowDone[r] = true;
+        colDone[c] = true;
+        regDone[reg] = true;
+        for (var rr = 0; rr < N; rr++) {
+          for (var cc = 0; cc < N; cc++) {
+            if (!open[rr][cc]) continue;
+            if (
+              rr === r || cc === c || regions[rr][cc] === reg ||
+              (Math.abs(rr - r) <= 1 && Math.abs(cc - c) <= 1)
+            ) {
+              open[rr][cc] = false;
+            }
           }
         }
       }
 
-      // 2. Otherwise reveal one unplaced true cat (preferring smallest unplaced region)
-      var regionSize = new Array(N).fill(0);
-      for (var rr = 0; rr < N; rr++) {
-        for (var cc = 0; cc < N; cc++) regionSize[state.regions[rr][cc]]++;
+      function findDeadUnit() {
+        for (var reg = 0; reg < N; reg++) {
+          if (regDone[reg]) continue;
+          var cnt = 0;
+          for (var r = 0; r < N; r++) {
+            for (var c = 0; c < N; c++) {
+              if (regions[r][c] === reg && open[r][c]) cnt++;
+            }
+          }
+          if (cnt === 0) return { kind: 'reg', idx: reg };
+        }
+        for (var r2 = 0; r2 < N; r2++) {
+          if (rowDone[r2]) continue;
+          var rcnt = 0;
+          for (var c2 = 0; c2 < N; c2++) if (open[r2][c2]) rcnt++;
+          if (rcnt === 0) return { kind: 'row', idx: r2 };
+        }
+        for (var c3 = 0; c3 < N; c3++) {
+          if (colDone[c3]) continue;
+          var ccnt = 0;
+          for (var r3 = 0; r3 < N; r3++) if (open[r3][c3]) ccnt++;
+          if (ccnt === 0) return { kind: 'col', idx: c3 };
+        }
+        return null;
       }
+
+      placeVirtual(pr, pc);
+      var dead = findDeadUnit();
+      if (dead) return dead;
+      if (!propagate) return null;
+
+      for (var step = 0; step < N; step++) {
+        var forced = null;
+        for (var reg = 0; reg < N && !forced; reg++) {
+          if (regDone[reg]) continue;
+          var cell = null, count = 0;
+          for (var r = 0; r < N; r++) {
+            for (var c = 0; c < N; c++) {
+              if (regions[r][c] === reg && open[r][c]) { count++; cell = [r, c]; }
+            }
+          }
+          if (count === 1) forced = cell;
+        }
+        for (var r2 = 0; r2 < N && !forced; r2++) {
+          if (rowDone[r2]) continue;
+          var rcell = null, rcnt = 0;
+          for (var c2 = 0; c2 < N; c2++) {
+            if (open[r2][c2]) { rcnt++; rcell = [r2, c2]; }
+          }
+          if (rcnt === 1) forced = rcell;
+        }
+        for (var c3 = 0; c3 < N && !forced; c3++) {
+          if (colDone[c3]) continue;
+          var ccell = null, ccnt = 0;
+          for (var r3 = 0; r3 < N; r3++) {
+            if (open[r3][c3]) { ccnt++; ccell = [r3, c3]; }
+          }
+          if (ccnt === 1) forced = ccell;
+        }
+        if (!forced) break;
+        placeVirtual(forced[0], forced[1]);
+        dead = findDeadUnit();
+        if (dead) return dead;
+      }
+      return null;
+    }
+
+    function findNextHumanHint() {
+      var regions = state.regions;
+      var marks = state.marks;
+      var sol = state.solution;
+
+      // Tier 0: Fix any mistaken manual X placed on a true cat cell
+      for (var r0 = 0; r0 < N; r0++) {
+        var c0 = sol[r0];
+        if (marks[r0][c0] === 1) {
+          return {
+            action: 'erase_x',
+            cells: [[r0, c0]],
+            focus: [[r0, c0]],
+            elim: [],
+            text: '💡 第 ' + (r0 + 1) + ' 行第 ' + (c0 + 1) + ' 列的 × 标错啦，已帮你擦除',
+          };
+        }
+      }
+
+      var cand = buildCandidateState(marks, regions);
+      var regCells = [];
+      var rowCells = [];
+      var colCells = [];
+      for (var i = 0; i < N; i++) {
+        regCells.push([]);
+        rowCells.push([]);
+        colCells.push([]);
+      }
+      for (var r = 0; r < N; r++) {
+        for (var c = 0; c < N; c++) {
+          if (cand.open[r][c]) {
+            regCells[regions[r][c]].push([r, c]);
+            rowCells[r].push([r, c]);
+            colCells[c].push([r, c]);
+          }
+        }
+      }
+
+      // Tier 1: Naked Single — only 1 open cell left in an unplaced region, row, or column
+      for (var reg = 0; reg < N; reg++) {
+        if (!cand.regDone[reg] && regCells[reg].length === 1) {
+          var p = regCells[reg][0];
+          return {
+            action: 'place_cat',
+            cell: p,
+            focus: [p],
+            elim: [],
+            text: '💡 ' + REGION_NAMES[reg] + '块只剩第 ' + (p[0] + 1) + ' 行第 ' + (p[1] + 1) + ' 列唯一空位，必有猫！',
+          };
+        }
+      }
+      for (var rr = 0; rr < N; rr++) {
+        if (!cand.rowDone[rr] && rowCells[rr].length === 1) {
+          var rp = rowCells[rr][0];
+          return {
+            action: 'place_cat',
+            cell: rp,
+            focus: [rp],
+            elim: [],
+            text: '💡 第 ' + (rp[0] + 1) + ' 行只剩第 ' + (rp[1] + 1) + ' 列唯一空位，必有猫！',
+          };
+        }
+      }
+      for (var cc = 0; cc < N; cc++) {
+        if (!cand.colDone[cc] && colCells[cc].length === 1) {
+          var cp = colCells[cc][0];
+          return {
+            action: 'place_cat',
+            cell: cp,
+            focus: [cp],
+            elim: [],
+            text: '💡 第 ' + (cp[1] + 1) + ' 列只剩第 ' + (cp[0] + 1) + ' 行唯一空位，必有猫！',
+          };
+        }
+      }
+
+      // Tier 2: Line-Region Locking (Pointing & Claiming)
+      for (var reg2 = 0; reg2 < N; reg2++) {
+        if (cand.regDone[reg2] || regCells[reg2].length < 2) continue;
+        var cells = regCells[reg2];
+        var sameRow = cells.every(function (pt) { return pt[0] === cells[0][0]; });
+        if (sameRow) {
+          var tr = cells[0][0];
+          var rElims = rowCells[tr].filter(function (pt) { return regions[pt[0]][pt[1]] !== reg2; });
+          if (rElims.length) {
+            return {
+              action: 'mark_x',
+              cells: rElims,
+              focus: cells,
+              elim: rElims,
+              text: '💡 ' + REGION_NAMES[reg2] + '块全在第 ' + (tr + 1) + ' 行，已排除该行其余 ' + rElims.length + ' 格',
+            };
+          }
+        }
+        var sameCol = cells.every(function (pt) { return pt[1] === cells[0][1]; });
+        if (sameCol) {
+          var tc = cells[0][1];
+          var cElims = colCells[tc].filter(function (pt) { return regions[pt[0]][pt[1]] !== reg2; });
+          if (cElims.length) {
+            return {
+              action: 'mark_x',
+              cells: cElims,
+              focus: cells,
+              elim: cElims,
+              text: '💡 ' + REGION_NAMES[reg2] + '块全在第 ' + (tc + 1) + ' 列，已排除该列其余 ' + cElims.length + ' 格',
+            };
+          }
+        }
+      }
+
+      for (var rr2 = 0; rr2 < N; rr2++) {
+        if (cand.rowDone[rr2] || rowCells[rr2].length < 2) continue;
+        var rcs = rowCells[rr2];
+        var rReg = regions[rcs[0][0]][rcs[0][1]];
+        if (rcs.every(function (pt) { return regions[pt[0]][pt[1]] === rReg; })) {
+          var regElimsR = regCells[rReg].filter(function (pt) { return pt[0] !== rr2; });
+          if (regElimsR.length) {
+            return {
+              action: 'mark_x',
+              cells: regElimsR,
+              focus: rcs,
+              elim: regElimsR,
+              text: '💡 第 ' + (rr2 + 1) + ' 行只剩' + REGION_NAMES[rReg] + '块，已排除该色块其他行 ' + regElimsR.length + ' 格',
+            };
+          }
+        }
+      }
+
+      for (var cc2 = 0; cc2 < N; cc2++) {
+        if (cand.colDone[cc2] || colCells[cc2].length < 2) continue;
+        var ccs = colCells[cc2];
+        var cReg = regions[ccs[0][0]][ccs[0][1]];
+        if (ccs.every(function (pt) { return regions[pt[0]][pt[1]] === cReg; })) {
+          var regElimsC = regCells[cReg].filter(function (pt) { return pt[1] !== cc2; });
+          if (regElimsC.length) {
+            return {
+              action: 'mark_x',
+              cells: regElimsC,
+              focus: ccs,
+              elim: regElimsC,
+              text: '💡 第 ' + (cc2 + 1) + ' 列只剩' + REGION_NAMES[cReg] + '块，已排除该色块其他列 ' + regElimsC.length + ' 格',
+            };
+          }
+        }
+      }
+
+      // Tier 3: Common 8-Neighbor Elimination (touches every candidate of a small unit)
+      var unitList = [];
+      for (var uReg = 0; uReg < N; uReg++) {
+        if (!cand.regDone[uReg] && regCells[uReg].length >= 2 && regCells[uReg].length <= 3) {
+          unitList.push({ label: REGION_NAMES[uReg] + '块', cells: regCells[uReg] });
+        }
+      }
+      for (var uRow = 0; uRow < N; uRow++) {
+        if (!cand.rowDone[uRow] && rowCells[uRow].length >= 2 && rowCells[uRow].length <= 3) {
+          unitList.push({ label: '第 ' + (uRow + 1) + ' 行', cells: rowCells[uRow] });
+        }
+      }
+      for (var uCol = 0; uCol < N; uCol++) {
+        if (!cand.colDone[uCol] && colCells[uCol].length >= 2 && colCells[uCol].length <= 3) {
+          unitList.push({ label: '第 ' + (uCol + 1) + ' 列', cells: colCells[uCol] });
+        }
+      }
+      unitList.sort(function (a, b) { return a.cells.length - b.cells.length; });
+      for (var ui = 0; ui < unitList.length; ui++) {
+        var u = unitList[ui];
+        var unitSet = {};
+        u.cells.forEach(function (pt) { unitSet[pt[0] + ',' + pt[1]] = true; });
+        var adjElims = [];
+        for (var er = 0; er < N; er++) {
+          for (var ec = 0; ec < N; ec++) {
+            if (!cand.open[er][ec] || unitSet[er + ',' + ec]) continue;
+            var touchesAll = u.cells.every(function (pt) {
+              return Math.abs(pt[0] - er) <= 1 && Math.abs(pt[1] - ec) <= 1;
+            });
+            if (touchesAll) adjElims.push([er, ec]);
+          }
+        }
+        if (adjElims.length) {
+          return {
+            action: 'mark_x',
+            cells: adjElims,
+            focus: u.cells,
+            elim: adjElims,
+            text: '💡 无论' + u.label + '的猫放哪格，都会紧挨这 ' + adjElims.length + ' 格，已排除',
+          };
+        }
+      }
+
+      // Tier 4: 1-Step Contradiction (placing here immediately wipes out another region/row/col)
+      var openOrder = [];
+      for (var ar = 0; ar < N; ar++) {
+        for (var ac = 0; ac < N; ac++) {
+          if (cand.open[ar][ac]) {
+            openOrder.push({ r: ar, c: ac, regLen: regCells[regions[ar][ac]].length });
+          }
+        }
+      }
+      openOrder.sort(function (a, b) { return a.regLen - b.regLen; });
+      for (var oi = 0; oi < openOrder.length; oi++) {
+        var candPt = openOrder[oi];
+        var dead1 = simulatePlacementContradiction(cand, regions, candPt.r, candPt.c, false);
+        if (dead1) {
+          var deadLabel = dead1.kind === 'reg'
+            ? (REGION_NAMES[dead1.idx] + '块')
+            : (dead1.kind === 'row' ? ('第 ' + (dead1.idx + 1) + ' 行') : ('第 ' + (dead1.idx + 1) + ' 列'));
+          var focusUnits = dead1.kind === 'reg'
+            ? regCells[dead1.idx]
+            : (dead1.kind === 'row' ? rowCells[dead1.idx] : colCells[dead1.idx]);
+          return {
+            action: 'mark_x',
+            cells: [[candPt.r, candPt.c]],
+            focus: focusUnits,
+            elim: [[candPt.r, candPt.c]],
+            text: '💡 若第 ' + (candPt.r + 1) + ' 行第 ' + (candPt.c + 1) + ' 列放猫，会把' + deadLabel + '全部封死，已排除',
+          };
+        }
+      }
+
+      // Tier 5: Two-Region Subset occupying the exact same 2 rows or 2 columns
+      var activeRegs = [];
+      for (var sr = 0; sr < N; sr++) {
+        if (!cand.regDone[sr] && regCells[sr].length > 0) activeRegs.push(sr);
+      }
+      for (var aIdx = 0; aIdx < activeRegs.length; aIdx++) {
+        for (var bIdx = aIdx + 1; bIdx < activeRegs.length; bIdx++) {
+          var rA = activeRegs[aIdx], rB = activeRegs[bIdx];
+          var combo = regCells[rA].concat(regCells[rB]);
+          var rowSet = {};
+          var colSet = {};
+          combo.forEach(function (pt) { rowSet[pt[0]] = true; colSet[pt[1]] = true; });
+          var rowsUsed = Object.keys(rowSet).map(Number);
+          if (rowsUsed.length === 2) {
+            var pairRowElims = [];
+            rowsUsed.forEach(function (rNum) {
+              rowCells[rNum].forEach(function (pt) {
+                var rg = regions[pt[0]][pt[1]];
+                if (rg !== rA && rg !== rB) pairRowElims.push(pt);
+              });
+            });
+            if (pairRowElims.length) {
+              return {
+                action: 'mark_x',
+                cells: pairRowElims,
+                focus: combo,
+                elim: pairRowElims,
+                text: '💡 ' + REGION_NAMES[rA] + '与' + REGION_NAMES[rB] + '共占第 ' + (rowsUsed[0] + 1) + '、' + (rowsUsed[1] + 1) + ' 行，已排除其余 ' + pairRowElims.length + ' 格',
+              };
+            }
+          }
+          var colsUsed = Object.keys(colSet).map(Number);
+          if (colsUsed.length === 2) {
+            var pairColElims = [];
+            colsUsed.forEach(function (cNum) {
+              colCells[cNum].forEach(function (pt) {
+                var rg = regions[pt[0]][pt[1]];
+                if (rg !== rA && rg !== rB) pairColElims.push(pt);
+              });
+            });
+            if (pairColElims.length) {
+              return {
+                action: 'mark_x',
+                cells: pairColElims,
+                focus: combo,
+                elim: pairColElims,
+                text: '💡 ' + REGION_NAMES[rA] + '与' + REGION_NAMES[rB] + '共占第 ' + (colsUsed[0] + 1) + '、' + (colsUsed[1] + 1) + ' 列，已排除其余 ' + pairColElims.length + ' 格',
+              };
+            }
+          }
+        }
+      }
+
+      // Tier 6: Forced-Chain Contradiction (simulate singles propagation)
+      for (var ci = 0; ci < openOrder.length; ci++) {
+        var cpt = openOrder[ci];
+        if (sol[cpt.r] === cpt.c) continue;
+        var deadChain = simulatePlacementContradiction(cand, regions, cpt.r, cpt.c, true);
+        if (deadChain) {
+          return {
+            action: 'mark_x',
+            cells: [[cpt.r, cpt.c]],
+            focus: [[cpt.r, cpt.c]],
+            elim: [[cpt.r, cpt.c]],
+            text: '💡 假设第 ' + (cpt.r + 1) + ' 行第 ' + (cpt.c + 1) + ' 列放猫会连锁推导出矛盾，已排除',
+          };
+        }
+      }
+
+      // Tier 7: Final safety net — reveal true cat in smallest remaining candidate region
       var bestRow = -1;
       var bestSize = 999;
       for (var row = 0; row < N; row++) {
-        var col = state.solution[row];
-        if (state.marks[row][col] !== 2) {
-          var rs = regionSize[state.regions[row][col]];
-          if (rs < bestSize) {
-            bestSize = rs;
+        var col = sol[row];
+        if (marks[row][col] !== 2) {
+          var sz = regCells[regions[row][col]].length || 99;
+          if (sz < bestSize) {
+            bestSize = sz;
             bestRow = row;
           }
         }
       }
       if (bestRow !== -1) {
-        var targetCol = state.solution[bestRow];
-        state.marks[bestRow][targetCol] = 2;
-        state.catOrder.push([bestRow, targetCol]);
-        state.hintsUsed += 1;
-        state.taps += 1;
-        state.feedback = {
-          type: 'hint',
-          text: '💡 已提示第 ' + (bestRow + 1) + ' 行第 ' + (targetCol + 1) + ' 列必有猫（优先锁定最小候选色块）',
+        var targetCol = sol[bestRow];
+        return {
+          action: 'place_cat',
+          cell: [bestRow, targetCol],
+          focus: [[bestRow, targetCol]],
+          elim: [],
+          text: '💡 经全局唯一解推演，第 ' + (bestRow + 1) + ' 行第 ' + (targetCol + 1) + ' 列必有猫',
         };
-        anim.wrongFlash = null;
-        anim.pops.push({ r: bestRow, c: targetCol, start: performance.now() });
-        anim.hintCell = { r: bestRow, c: targetCol, until: performance.now() + 1800 };
-        sfxHint();
-        checkWinAfterChange();
-        updateUI();
-        draw();
       }
+      return null;
+    }
+
+    function applyLogicHint() {
+      if (replay && replay.active) return;
+      if (!state || state.status !== 'playing') return;
+      if (!state.startedAt) state.startedAt = Date.now();
+
+      var hint = findNextHumanHint();
+      if (!hint) return;
+
+      var now = performance.now();
+      state.hintsUsed += 1;
+      anim.wrongFlash = null;
+      anim.hintHighlight = {
+        focus: hint.focus || [],
+        elim: hint.elim || [],
+        until: now + 2600,
+      };
+
+      if (hint.action === 'erase_x') {
+        pushHistorySnapshot();
+        hint.cells.forEach(function (pt) {
+          if (state.marks[pt[0]][pt[1]] === 1) state.marks[pt[0]][pt[1]] = 0;
+        });
+      } else if (hint.action === 'mark_x') {
+        pushHistorySnapshot();
+        hint.cells.forEach(function (pt) {
+          if (state.marks[pt[0]][pt[1]] === 0) state.marks[pt[0]][pt[1]] = 1;
+        });
+      } else if (hint.action === 'place_cat') {
+        var p = hint.cell;
+        state.marks[p[0]][p[1]] = 2;
+        state.catOrder = state.catOrder.filter(function (x) { return !(x[0] === p[0] && x[1] === p[1]); });
+        state.catOrder.push([p[0], p[1]]);
+        state.taps += 1;
+        anim.pops.push({ r: p[0], c: p[1], start: now });
+        checkWinAfterChange();
+      }
+
+      state.feedback = { type: 'hint', text: hint.text };
+      sfxHint();
+      updateUI();
+      draw();
     }
 
     // -----------------------------------------------------------------------
@@ -2309,14 +2738,21 @@
             );
           }
 
-          // Hint flash highlight
-          if (anim.hintCell && anim.hintCell.r === r && anim.hintCell.c === c) {
-            if (now < anim.hintCell.until) {
-              var pulse = 0.22 + 0.16 * Math.sin(now / 90);
-              ctx.fillStyle = 'rgba(246, 200, 68, ' + pulse.toFixed(2) + ')';
-              ctx.fillRect(x, y, CELL_PX, CELL_PX);
+          // Multi-cell logic hint highlight (gold focus cells + amber eliminated cells)
+          if (anim.hintHighlight) {
+            if (now < anim.hintHighlight.until) {
+              var hPulse = 0.24 + 0.16 * Math.sin(now / 100);
+              var isFocus = anim.hintHighlight.focus.some(function (pt) { return pt[0] === r && pt[1] === c; });
+              var isElim = anim.hintHighlight.elim.some(function (pt) { return pt[0] === r && pt[1] === c; });
+              if (isFocus) {
+                ctx.fillStyle = 'rgba(245, 180, 36, ' + hPulse.toFixed(2) + ')';
+                ctx.fillRect(x, y, CELL_PX, CELL_PX);
+              } else if (isElim) {
+                ctx.fillStyle = 'rgba(196, 75, 37, ' + (hPulse * 0.55).toFixed(2) + ')';
+                ctx.fillRect(x, y, CELL_PX, CELL_PX);
+              }
             } else {
-              anim.hintCell = null;
+              anim.hintHighlight = null;
             }
           }
         }
