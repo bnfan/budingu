@@ -13,13 +13,13 @@ TRAP_PONY_OPTIMAL_SCORES: dict[str, int] = {
     "2026-12-29": 15,
     "2026-12-30": 22,  # Curated #005 Sawtooth Ridge & SW Decoy (10 stumps, (1,1) ridge, 0 pinches, cliff=3, unique 22)
     "2026-12-31": 21,  # Curated #006 Central Basin (10 stumps, 0 edge, 5 inner, continuous 11..21, unique 21)
-    "2027-01-01": 21,
+    "2027-01-01": 21,  # Curated #007 New Year Basin (10 stumps, 0 edge, 5 inner, continuous 11..21, unique 21, opt1st=7, lux1st=21)
     "2027-01-02": 19,  # Curated #008 Northern Crown & SE Decoy (10 stumps, 0 edge, 6 inner, continuous 11..19, unique 19)
     "2027-01-03": 20,
-    "2027-01-04": 22,
-    "2027-01-05": 18,
+    "2027-01-04": 20,  # Curated #010 Twin Gates (10 stumps, 0 edge, 5 inner, continuous 11..20, unique 20, opt1st=10, lux1st=26)
+    "2027-01-05": 19,  # Curated #011 Open Meadow (10 stumps, 0 edge, 6 inner, adj=0, continuous 11..19, unique 19, opt1st=6, lux1st=27)
     "2027-01-06": 19,
-    "2027-01-07": 20,
+    "2027-01-07": 20,  # Curated #013 South Rampart (10 stumps, 0 edge, 6 inner, continuous 11..20, unique 20, opt1st=6, lux1st=15)
     "2027-01-08": 18,
     "2027-01-09": 22,
     "2027-01-10": 17,

@@ -365,6 +365,18 @@
       border-color: rgba(226, 162, 70, 0.28);
     }
 
+    .result-modal.is-win .result-tip-card {
+      margin: 0 0 10px;
+      padding: 9px 11px;
+      gap: 8px;
+      border-radius: 9px;
+    }
+
+    .result-modal.is-win .result-tip-text {
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
     .result-tip-icon {
       width: 18px;
       height: 18px;
@@ -2032,7 +2044,11 @@
     var CURATED_DAILY_BOARDS = {
       '2026-12-30': [[1,1],[2,2],[3,1],[3,7],[4,2],[5,4],[6,5],[6,6],[6,7],[7,2]],
       '2026-12-31': [[1,7],[2,2],[2,3],[3,7],[5,4],[5,6],[6,2],[6,7],[7,5],[7,6]],
+      '2027-01-01': [[2,1],[2,5],[2,7],[3,7],[4,1],[5,4],[5,5],[6,3],[6,4],[7,7]],
       '2027-01-02': [[1,1],[1,7],[2,2],[3,3],[3,6],[5,1],[5,5],[6,2],[6,5],[7,7]],
+      '2027-01-04': [[2,2],[3,1],[3,7],[4,3],[4,6],[4,7],[6,2],[6,5],[7,4],[7,6]],
+      '2027-01-05': [[2,1],[2,6],[3,2],[3,5],[3,7],[5,7],[6,2],[6,4],[6,5],[6,7]],
+      '2027-01-07': [[1,5],[2,1],[2,4],[3,4],[3,7],[4,7],[5,2],[6,4],[6,5],[6,6]],
     };
 
     function generateBoardForDay(dayKey) {
@@ -2859,6 +2875,20 @@
       };
     }
 
+    function buildSmallPastureWinTip(enc, steps, opt) {
+      var remaining = Math.max(0, MAX_POSTS - steps);
+      var diff = opt > 0 ? Math.max(0, opt - enc) : -1;
+      if (diff >= 0 && diff <= 5) return '';
+      if (remaining >= 2 && (enc <= 10 || diff > 5)) {
+        var targetHint = opt > 0 ? Math.max(15, opt - 5) : 15;
+        return '还剩 ' + remaining + ' 根木桩没用完！多借天然树桩向外扩圈，试着把牧场拓宽到 ' + targetHint + '+ 格。';
+      }
+      if (enc <= 8) {
+        return '首局稳稳围住很棒！下次别急着贴身收口，提前 2 格绕天然树桩布防，牧场能轻松拓宽。';
+      }
+      return '';
+    }
+
     function renderWinResultMedalAndCopy() {
       if (!state || state.status !== 'won') return;
       var enc = state.enclosure.length;
@@ -2886,6 +2916,16 @@
         if (elResultMedalCard) {
           elResultMedalCard.style.display = 'none';
           elResultMedalCard.innerHTML = '';
+        }
+      }
+      if (elResultTipCard && elResultTipText) {
+        var winTip = buildSmallPastureWinTip(enc, state.steps, opt);
+        if (winTip) {
+          elResultTipText.textContent = winTip;
+          elResultTipCard.style.display = 'flex';
+        } else {
+          elResultTipText.textContent = '';
+          elResultTipCard.style.display = 'none';
         }
       }
     }

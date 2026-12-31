@@ -2290,7 +2290,7 @@ def _normalize_game_moves(slug: str, raw_moves, expected_steps: int) -> str:
             return ""
         cleaned = []
         seen = set()
-        for item in raw_moves:
+        for idx, item in enumerate(raw_moves):
             if isinstance(item, dict):
                 r, c = item.get("r"), item.get("c")
             elif isinstance(item, (list, tuple)) and len(item) == 2:
@@ -2299,7 +2299,11 @@ def _normalize_game_moves(slug: str, raw_moves, expected_steps: int) -> str:
                 return ""
             if not isinstance(r, int) or not isinstance(c, int) or isinstance(r, bool) or isinstance(c, bool):
                 return ""
-            if not (0 <= r < 9 and 0 <= c < 9) or (r == 4 and c == 4):
+            if not (0 <= r < 9 and 0 <= c < 9):
+                return ""
+            # Pony starts at (4, 4) so only the very first move is forbidden on center;
+            # on turn 2+ the pony has moved off (4, 4) and players may legally fence it.
+            if idx == 0 and r == 4 and c == 4:
                 return ""
             if (r, c) in seen:
                 return ""

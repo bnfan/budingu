@@ -3176,9 +3176,13 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-29"), 15)
         self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-30"), 22)
 
-        # Curated #006 (2026-12-31) & #008 (2027-01-02)
+        # Curated #006..#013 upcoming week boards
         self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-31"), 21)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-01"), 21)
         self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-02"), 19)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-04"), 20)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-05"), 19)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-07"), 20)
 
         # Full 365-day table with tightened floor/ceiling on v2 dates (>= 2026-12-31)
         self.assertEqual(len(TRAP_PONY_OPTIMAL_SCORES), 365)
@@ -3190,7 +3194,56 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertIn("BOARD_GEN_V2_START = '2026-12-31'", html_text)
         self.assertIn("function generateBoardV2(", html_text)
         self.assertIn("'2026-12-31': [[1,7],[2,2],[2,3],[3,7],[5,4],[5,6],[6,2],[6,7],[7,5],[7,6]]", html_text)
+        self.assertIn("'2027-01-01': [[2,1],[2,5],[2,7],[3,7],[4,1],[5,4],[5,5],[6,3],[6,4],[7,7]]", html_text)
         self.assertIn("'2027-01-02': [[1,1],[1,7],[2,2],[3,3],[3,6],[5,1],[5,5],[6,2],[6,5],[7,7]]", html_text)
+        self.assertIn("'2027-01-04': [[2,2],[3,1],[3,7],[4,3],[4,6],[4,7],[6,2],[6,5],[7,4],[7,6]]", html_text)
+        self.assertIn("'2027-01-05': [[2,1],[2,6],[3,2],[3,5],[3,7],[5,7],[6,2],[6,4],[6,5],[6,7]]", html_text)
+        self.assertIn("'2027-01-07': [[1,5],[2,1],[2,4],[3,4],[3,7],[4,7],[5,2],[6,4],[6,5],[6,6]]", html_text)
+        self.assertIn("function buildSmallPastureWinTip(", html_text)
+
+    def test_trap_pony_moves_allow_center_after_first_turn_only(self):
+        """P0: (4, 4) is forbidden on turn 1 (pony spawn) but allowed on turn 2+ once the pony moves away."""
+        import json
+        from core.models import GameDailyScore
+
+        submit_url = reverse("game_daily_score_submit", args=["trap-pony"])
+        day_key = (timezone.now() + timedelta(hours=8)).date().strftime("%Y-%m-%d")
+
+        # Turn 2+ placing on (4, 4) MUST preserve moves_json
+        valid_center_moves = [[3, 4], [4, 4], [5, 4], [4, 5], [3, 5], [5, 5], [4, 3]]
+        r_ok = self.client.post(
+            submit_url,
+            data=json.dumps({
+                "day_key": day_key,
+                "score": 6,
+                "steps": len(valid_center_moves),
+                "used_undo": False,
+                "moves": valid_center_moves,
+                "guest_token": "tp_center_ok",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r_ok.status_code, 200)
+        row_ok = GameDailyScore.objects.get(slug="trap-pony", day_key=day_key, guest_token="tp_center_ok")
+        self.assertEqual(json.loads(row_ok.moves_json), valid_center_moves)
+
+        # Turn 1 placing on (4, 4) MUST still be rejected (moves_json empty)
+        invalid_first_center = [[4, 4], [3, 4], [5, 4], [4, 5], [3, 5], [5, 5]]
+        r_bad = self.client.post(
+            submit_url,
+            data=json.dumps({
+                "day_key": day_key,
+                "score": 5,
+                "steps": len(invalid_first_center),
+                "used_undo": False,
+                "moves": invalid_first_center,
+                "guest_token": "tp_center_bad",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(r_bad.status_code, 200)
+        row_bad = GameDailyScore.objects.get(slug="trap-pony", day_key=day_key, guest_token="tp_center_bad")
+        self.assertEqual(row_bad.moves_json, "")
 
     def test_yesterday_champion_replay_unlock_and_no_today_spoilers(self):
         """Today's moves are saved privately and never leaked; yesterday's #1 champion replay unlocks after midnight."""
