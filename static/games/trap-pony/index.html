@@ -1184,7 +1184,7 @@
     </div>
 
     <div class="bottom-actions" id="bottom-actions">
-      <button type="button" class="action-btn" id="btn-undo" disabled title="悔棋一步（每局上限 3 次）">↩ 悔棋(3)</button>
+      <button type="button" class="action-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
       <button type="button" class="action-btn" id="btn-restart" title="重新开始本局">↻ 重来</button>
     </div>
 
@@ -1819,7 +1819,6 @@
     var START_R = 4;
     var START_C = 4;
     var MAX_POSTS = 12;
-    var MAX_UNDOS = 3;
     var EPOCH_UTC_MS = Date.UTC(2026, 11, 26); // 2026-12-26 -> #001
 
     var previewDayKey = '';
@@ -2426,7 +2425,6 @@
         steps: 0,
         moves: [], // [{r, c}]
         history: [], // snapshots for undo
-        undoCount: 0,
         usedUndo: false,
         status: 'playing', // 'playing' | 'won' | 'lost'
         loseReason: '', // 'edge' | 'out_of_posts'
@@ -2453,7 +2451,6 @@
       state.steps = 0;
       state.moves = [];
       state.history = [];
-      state.undoCount = 0;
       state.usedUndo = false;
       state.status = 'playing';
       state.loseReason = '';
@@ -2473,7 +2470,6 @@
 
     function undoMove() {
       if (!state || !state.history.length || state.status !== 'playing') return;
-      if ((state.undoCount || 0) >= MAX_UNDOS) return;
       var snap = state.history.pop();
       state.grid = snap.grid;
       state.ponyR = snap.ponyR;
@@ -2482,7 +2478,6 @@
       state.steps = snap.steps;
       state.moves = snap.moves;
       state.nervous = snap.nervous;
-      state.undoCount = (state.undoCount || 0) + 1;
       state.usedUndo = true;
       anim.ponyFrom = null;
       anim.ponyTo = null;
@@ -3187,7 +3182,7 @@
       { tag: 'posts', text: '动手前先数一遍缺口，超过 12 个就果断换线。' },
       { tag: 'posts', text: '有些角落树桩是诱饵，果断舍弃反而圈更大。' },
       { tag: 'edge', text: '先封开阔一侧，把小野马赶进树桩密集区。' },
-      { tag: 'all', text: '每局有 3 次「悔棋」机会，留到关键收口微调边界更划算。' },
+      { tag: 'all', text: '善用「悔棋」微调边界，常能多偷 1~2 格。' },
       { tag: 'all', text: '首局不必贪大，先稳稳围住解锁今日全网榜！' },
     ];
     var loseTipQueue = [];
@@ -3999,12 +3994,7 @@
       if (elSteps.parentElement) {
         elSteps.parentElement.classList.toggle('is-low', remaining <= 3);
       }
-      var undosLeft = Math.max(0, MAX_UNDOS - (state.undoCount || 0));
-      elUndoBtn.textContent = '↩ 悔棋(' + undosLeft + ')';
-      elUndoBtn.disabled = !state.history.length || state.status !== 'playing' || undosLeft <= 0;
-      elUndoBtn.title = undosLeft > 0
-        ? ('悔棋一步（本局剩余 ' + undosLeft + '/' + MAX_UNDOS + ' 次）')
-        : '本局 3 次悔棋已用完';
+      elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
       elCopyToast.textContent = '';
 
       var dailyBest = progress.daily[state.dailyKey];
