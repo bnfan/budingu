@@ -67,8 +67,17 @@
     }
 
     .app {
-      max-width: 640px;
+      max-width: 720px;
       margin: 0 auto;
+    }
+
+    .stage-top,
+    .stage-bottom {
+      min-width: 0;
+    }
+
+    .kbd-hints {
+      display: none;
     }
 
     /* Top Daily Challenge & Global Rank Header */
@@ -257,7 +266,8 @@
     canvas#board {
       display: block;
       width: 100%;
-      max-width: 472px;
+      max-width: 640px;
+      aspect-ratio: 448 / 384;
       height: auto;
       cursor: pointer;
       touch-action: manipulation;
@@ -1092,8 +1102,179 @@
       cursor: not-allowed;
     }
 
+    /* Desktop Widescreen Stage (>= 840px): Maximize Hex Board + Docked Right Panel */
+    @media (min-width: 840px) {
+      body {
+        padding: calc(14px + var(--fs-top-inset, 0px)) 16px calc(16px + var(--fs-bottom-inset, 0px));
+      }
+
+      html.is-fullscreen body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .app {
+        width: 100%;
+        max-width: 1280px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 268px;
+        grid-template-rows: auto 1fr;
+        grid-template-areas:
+          "board top"
+          "board bottom";
+        column-gap: 16px;
+        row-gap: 12px;
+        align-items: start;
+      }
+
+      html.is-fullscreen .app {
+        max-width: min(1420px, 100%);
+        align-items: center;
+      }
+
+      .board-wrap {
+        grid-area: board;
+        padding: 10px 8px;
+        border-radius: 12px;
+        justify-content: center;
+      }
+
+      canvas#board {
+        width: 100%;
+        max-width: min(860px, 100%);
+      }
+
+      html.is-fullscreen canvas#board {
+        max-width: min(
+          1060px,
+          100%,
+          calc((100dvh - var(--fs-top-inset, 0px) - var(--fs-bottom-inset, 0px) - 56px) * 448 / 384)
+        );
+      }
+
+      .stage-top {
+        grid-area: top;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .stage-bottom {
+        grid-area: bottom;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .hud-top {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        margin-bottom: 0;
+      }
+
+      .daily-badge {
+        justify-content: center;
+        font-size: 13px;
+        padding: 8px 12px;
+        border-radius: 8px;
+      }
+
+      .hud-rank-actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+      }
+
+      .rank-trigger-btn {
+        justify-content: center;
+        padding: 7px 10px;
+        border-radius: 8px;
+        font-size: 12.5px;
+      }
+
+      .sub-status-bar {
+        margin-bottom: 0;
+        padding: 9px 11px;
+        border-radius: 8px;
+        background: var(--surface);
+        border: 1px solid var(--border-soft);
+        text-align: left;
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+
+      .preview-tools-bar {
+        margin: 0;
+        justify-content: flex-start;
+      }
+
+      .replay-bar {
+        margin-bottom: 0;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+      }
+
+      .personal-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 0;
+      }
+
+      .personal-stat-card:first-child {
+        grid-column: 1 / -1;
+        padding: 12px 10px;
+      }
+
+      .personal-stat-card:first-child .personal-stat-label {
+        font-size: 12px;
+      }
+
+      .personal-stat-card:first-child .personal-stat-val {
+        font-size: 24px;
+      }
+
+      .personal-stat-card {
+        padding: 10px 8px;
+      }
+
+      .personal-stat-val {
+        font-size: 16px;
+      }
+
+      .bottom-actions {
+        max-width: none;
+        width: 100%;
+        margin: 0;
+        gap: 8px;
+      }
+
+      .action-btn {
+        min-height: 46px;
+        font-size: 14px;
+      }
+
+      .replay-controls {
+        margin-top: 0;
+      }
+
+      .kbd-hints {
+        display: block;
+        text-align: center;
+        font-size: 11.5px;
+        color: var(--muted);
+        padding-top: 2px;
+        opacity: 0.85;
+      }
+    }
+
     @media (max-width: 520px) {
-      body { padding: calc(8px + var(--fs-top-inset, 0px)) 8px calc(10px + var(--fs-bottom-inset, 0px)); }
+      body { padding: calc(8px + var(--fs-top-inset, 0px)) 6px calc(10px + var(--fs-bottom-inset, 0px)); }
       .hud-top {
         gap: 6px;
         margin-bottom: 5px;
@@ -1114,11 +1295,14 @@
       }
       .sub-status-bar {
         font-size: 11.5px;
-        margin-bottom: 7px;
+        margin-bottom: 6px;
       }
       .board-wrap {
-        padding: 6px 2px;
+        padding: 4px 0;
         border-radius: 8px;
+      }
+      canvas#board {
+        max-width: 100%;
       }
       .personal-stats-grid {
         gap: 6px;
@@ -1143,59 +1327,65 @@
 </head>
 <body>
   <div class="app" id="app">
-    <div class="hud-top" id="hud-top">
-      <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-26</span></div>
-      <div class="hud-rank-actions">
-        <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日全网牧场榜">🏆 今日榜</button>
-        <button type="button" class="rank-trigger-btn" id="btn-replay-bar" style="display:none;" title="观看昨日冠军通关回放">🎬 昨日冠军</button>
+    <div class="stage-top">
+      <div class="hud-top" id="hud-top">
+        <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-26</span></div>
+        <div class="hud-rank-actions">
+          <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日全网牧场榜">🏆 今日榜</button>
+          <button type="button" class="rank-trigger-btn" id="btn-replay-bar" style="display:none;" title="观看昨日冠军通关回放">🎬 昨日冠军</button>
+        </div>
       </div>
-    </div>
 
-    <div class="sub-status-bar" id="status-text">每日 0 点更新谜题 · 限量 12 桩，围住的牧场越大越好</div>
+      <div class="sub-status-bar" id="status-text">每日 0 点更新谜题 · 限量 12 桩，围住的牧场越大越好</div>
 
-    <div class="preview-tools-bar" id="preview-tools-bar" aria-label="明日预览挪桩工具">
-      <button type="button" class="preview-tool-btn" id="btn-preview-edit" title="选中地图上的固有树桩并挪到任意空格">✋ 挪动树桩</button>
-      <button type="button" class="preview-tool-btn" id="btn-preview-reset" style="display:none;" title="还原为明日默认棋局">↺ 还原原图</button>
-      <button type="button" class="preview-tool-btn" id="btn-preview-copy" title="复制当前固有树桩坐标数组">📋 复制坐标</button>
-    </div>
+      <div class="preview-tools-bar" id="preview-tools-bar" aria-label="明日预览挪桩工具">
+        <button type="button" class="preview-tool-btn" id="btn-preview-edit" title="选中地图上的固有树桩并挪到任意空格">✋ 挪动树桩</button>
+        <button type="button" class="preview-tool-btn" id="btn-preview-reset" style="display:none;" title="还原为明日默认棋局">↺ 还原原图</button>
+        <button type="button" class="preview-tool-btn" id="btn-preview-copy" title="复制当前固有树桩坐标数组">📋 复制坐标</button>
+      </div>
 
-    <div class="replay-bar" id="replay-bar">
-      <span class="replay-title" id="replay-title">🎬 昨日冠军回放</span>
-      <span class="replay-meta" id="replay-meta"></span>
+      <div class="replay-bar" id="replay-bar">
+        <span class="replay-title" id="replay-title">🎬 昨日冠军回放</span>
+        <span class="replay-meta" id="replay-meta"></span>
+      </div>
     </div>
 
     <div class="board-wrap">
       <canvas id="board" width="448" height="384" aria-label="9x9 围住小野马六边形像素棋盘"></canvas>
     </div>
 
-    <div class="personal-stats-grid" id="personal-stats">
-      <div class="personal-stat-card">
-        <span class="personal-stat-label">剩余木桩</span>
-        <span class="personal-stat-val"><span id="stat-steps">12</span><span class="stat-cap">/12</span></span>
+    <div class="stage-bottom">
+      <div class="personal-stats-grid" id="personal-stats">
+        <div class="personal-stat-card">
+          <span class="personal-stat-label">剩余木桩</span>
+          <span class="personal-stat-val"><span id="stat-steps">12</span><span class="stat-cap">/12</span></span>
+        </div>
+        <div class="personal-stat-card">
+          <span class="personal-stat-label">今日最佳</span>
+          <span class="personal-stat-val" id="stat-best">--</span>
+        </div>
+        <div class="personal-stat-card">
+          <span class="personal-stat-label">连胜</span>
+          <span class="personal-stat-val" id="stat-streak">0 天</span>
+        </div>
       </div>
-      <div class="personal-stat-card">
-        <span class="personal-stat-label">今日最佳</span>
-        <span class="personal-stat-val" id="stat-best">--</span>
-      </div>
-      <div class="personal-stat-card">
-        <span class="personal-stat-label">连胜</span>
-        <span class="personal-stat-val" id="stat-streak">0 天</span>
-      </div>
-    </div>
 
-    <div class="bottom-actions" id="bottom-actions">
-      <button type="button" class="action-btn" id="btn-undo" disabled title="悔棋一步">↩ 悔棋</button>
-      <button type="button" class="action-btn" id="btn-restart" title="重新开始本局">↻ 重来</button>
-    </div>
+      <div class="bottom-actions" id="bottom-actions">
+        <button type="button" class="action-btn" id="btn-undo" disabled title="悔棋一步 (Z)">↩ 悔棋</button>
+        <button type="button" class="action-btn" id="btn-restart" title="重新开始本局 (R)">↻ 重来</button>
+      </div>
 
-    <div class="replay-controls" id="replay-controls">
-      <div class="replay-btn-row">
-        <button type="button" class="tool-btn" id="btn-replay-reset" title="回到开局">⏮</button>
-        <button type="button" class="tool-btn" id="btn-replay-prev" title="上一步">◀</button>
-        <button type="button" class="tool-btn" id="btn-replay-toggle" title="播放 / 暂停">⏸ 暂停</button>
-        <button type="button" class="tool-btn" id="btn-replay-next" title="下一步">▶</button>
-        <span class="replay-step-badge" id="replay-step-badge">0 / 12</span>
-        <button type="button" class="btn-primary" id="btn-replay-exit" style="padding:5px 11px;font-size:12px;">返回今日挑战</button>
+      <div class="kbd-hints">快捷键：Z 悔棋 · R 重来</div>
+
+      <div class="replay-controls" id="replay-controls">
+        <div class="replay-btn-row">
+          <button type="button" class="tool-btn" id="btn-replay-reset" title="回到开局">⏮</button>
+          <button type="button" class="tool-btn" id="btn-replay-prev" title="上一步">◀</button>
+          <button type="button" class="tool-btn" id="btn-replay-toggle" title="播放 / 暂停">⏸ 暂停</button>
+          <button type="button" class="tool-btn" id="btn-replay-next" title="下一步">▶</button>
+          <span class="replay-step-badge" id="replay-step-badge">0 / 12</span>
+          <button type="button" class="btn-primary" id="btn-replay-exit" style="padding:5px 11px;font-size:12px;">返回今日挑战</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1288,22 +1478,35 @@
       document.documentElement.dataset.theme = t;
     })();
 
-    function applyFsInsets(topPx, bottomPx) {
+    function applyFsInsets(topPx, bottomPx, isFullscreen) {
       document.documentElement.style.setProperty('--fs-top-inset', Math.max(0, Math.ceil(topPx || 0)) + 'px');
       document.documentElement.style.setProperty('--fs-bottom-inset', Math.max(0, Math.ceil(bottomPx || 0)) + 'px');
+      if (typeof isFullscreen === 'boolean') {
+        document.documentElement.classList.toggle('is-fullscreen', isFullscreen);
+      }
+      if (typeof setupCanvasDPI === 'function') {
+        requestAnimationFrame(function () {
+          setupCanvasDPI();
+          if (state) draw();
+        });
+      }
     }
 
     (function initFsInsets() {
       try {
         if (window.parent && window.parent !== window && window.parent.document) {
           var card = window.parent.document.getElementById('play-inline-card');
-          if (card && card.classList.contains('is-fullscreen') && card.getAttribute('data-fs-overlay') === '1') {
+          var isFs = Boolean(card && card.classList.contains('is-fullscreen'));
+          if (isFs && card.getAttribute('data-fs-overlay') === '1') {
             var hd = card.querySelector('.play-inline-head');
             var ft = card.querySelector('.play-inline-footer');
             applyFsInsets(
               hd ? hd.getBoundingClientRect().height : 0,
-              ft ? ft.getBoundingClientRect().height : 0
+              ft ? ft.getBoundingClientRect().height : 0,
+              true
             );
+          } else {
+            document.documentElement.classList.toggle('is-fullscreen', isFs);
           }
         }
       } catch (e) {}
@@ -1315,7 +1518,7 @@
         applyTheme(e.data.theme);
       }
       if (e.data.type === 'budingu:fs_insets') {
-        applyFsInsets(e.data.top, e.data.bottom);
+        applyFsInsets(e.data.top, e.data.bottom, Boolean(e.data.fullscreen));
       }
       if (e.data.type === 'budingu:close_modal') {
         if (elOverlay && elOverlay.classList.contains('is-open')) closeResultModal();
@@ -2699,11 +2902,19 @@
     var ORIGIN_X = (LOGICAL_W - GRID_PIXEL_W) / 2 + HEX_W / 2;
     var ORIGIN_Y = (LOGICAL_H - GRID_PIXEL_H) / 2 + HEX_R;
 
+    var lastCanvasScale = 0;
     function setupCanvasDPI() {
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(LOGICAL_W * dpr);
-      canvas.height = Math.round(LOGICAL_H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!canvas || !ctx) return;
+      var rect = canvas.getBoundingClientRect();
+      var displayW = rect && rect.width ? rect.width : LOGICAL_W;
+      var cssRatio = Math.max(1, displayW / LOGICAL_W);
+      var dpr = window.devicePixelRatio || 1;
+      var backingScale = Math.max(2, Math.min(4.5, Math.ceil(cssRatio * dpr * 2) / 2));
+      if (backingScale === lastCanvasScale && canvas.width > 0) return;
+      lastCanvasScale = backingScale;
+      canvas.width = Math.round(LOGICAL_W * backingScale);
+      canvas.height = Math.round(LOGICAL_H * backingScale);
+      ctx.setTransform(backingScale, 0, 0, backingScale, 0, 0);
       ctx.imageSmoothingEnabled = false;
     }
     setupCanvasDPI();
@@ -4182,6 +4393,19 @@
         if (elOverlay.classList.contains('is-open')) closeResultModal();
         else if (elBoardOverlay && elBoardOverlay.classList.contains('is-open')) closeBoardModal();
         else if (replay.active) exitReplayMode();
+        return;
+      }
+      if (elOverlay.classList.contains('is-open') || (elBoardOverlay && elBoardOverlay.classList.contains('is-open')) || replay.active) {
+        return;
+      }
+      var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea') return;
+      if ((e.key === 'z' || e.key === 'Z') && !e.altKey) {
+        e.preventDefault();
+        undoMove();
+      } else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        restartCurrentBoard();
       }
     });
 
@@ -4227,9 +4451,22 @@
       });
     });
 
-    window.addEventListener('resize', notifyParentHeight);
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        setupCanvasDPI();
+        if (state) draw();
+        notifyParentHeight();
+      }, 60);
+    });
 
     startNewGame('daily');
+    requestAnimationFrame(function () {
+      setupCanvasDPI();
+      if (state) draw();
+      notifyParentHeight();
+    });
     fetchDailyStats();
     requestAnimationFrame(loop);
   })();
