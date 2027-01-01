@@ -2215,6 +2215,7 @@
         fromPos: null,
         toPos: null,
         mood: 'heart_prance',
+        pendingMood: null,
         lastSpecialMood: 'heart_prance',
         encLookup: encLookup,
       };
@@ -2242,26 +2243,34 @@
 
       if (roam.phase === 'pause') {
         if (elapsed >= roam.phaseDur) {
-          // Only occasionally stroll (45%); otherwise stay relaxed in place and transition calmly
-          var shouldWalk = Math.random() < 0.45;
-          var nextCell = shouldWalk ? pickRoamStep(roam) : null;
-          if (nextCell) {
-            roam.fromPos = cellCenter(roam.r, roam.c);
-            roam.toPos = cellCenter(nextCell[0], nextCell[1]);
-            roam.prevR = roam.r;
-            roam.prevC = roam.c;
-            roam.r = nextCell[0];
-            roam.c = nextCell[1];
-            if (roam.toPos.x < roam.fromPos.x - 1) roam.facing = -1;
-            else if (roam.toPos.x > roam.fromPos.x + 1) roam.facing = 1;
-            roam.phase = 'walk';
-            roam.phaseStart = now;
-            roam.phaseDur = 480 + Math.floor(Math.random() * 100);
-            roam.stepsLeft = Math.random() < 0.8 ? 1 : 2;
-          } else {
-            roam.mood = pickNextRoamMood(roam);
+          var nextMood = pickNextRoamMood(roam);
+          // If staying in the same state (e.g. extending calm idle_chill), no need to run
+          if (nextMood === roam.mood) {
             roam.phaseStart = now;
             roam.phaseDur = roamPauseDuration(roam.mood);
+          } else {
+            // Always run/trot first before switching to a new expression (when pasture has >=2 cells)
+            var nextCell = pickRoamStep(roam);
+            if (nextCell) {
+              roam.pendingMood = nextMood;
+              roam.fromPos = cellCenter(roam.r, roam.c);
+              roam.toPos = cellCenter(nextCell[0], nextCell[1]);
+              roam.prevR = roam.r;
+              roam.prevC = roam.c;
+              roam.r = nextCell[0];
+              roam.c = nextCell[1];
+              if (roam.toPos.x < roam.fromPos.x - 1) roam.facing = -1;
+              else if (roam.toPos.x > roam.fromPos.x + 1) roam.facing = 1;
+              roam.phase = 'walk';
+              roam.phaseStart = now;
+              roam.phaseDur = 480 + Math.floor(Math.random() * 100);
+              roam.stepsLeft = Math.random() < 0.8 ? 1 : 2;
+            } else {
+              // Single-cell pasture fallback: switch in place
+              roam.mood = nextMood;
+              roam.phaseStart = now;
+              roam.phaseDur = roamPauseDuration(roam.mood);
+            }
           }
         }
       } else if (roam.phase === 'walk') {
@@ -2283,8 +2292,8 @@
             roam.phase = 'pause';
             roam.fromPos = null;
             roam.toPos = null;
-            // After strolling, usually settle into calm 'idle_chill' (65%) or a joyful expression
-            roam.mood = Math.random() < 0.65 ? 'idle_chill' : pickNextRoamMood(roam);
+            roam.mood = roam.pendingMood || 'idle_chill';
+            roam.pendingMood = null;
             roam.phaseStart = now;
             roam.phaseDur = roamPauseDuration(roam.mood);
           }
