@@ -179,6 +179,7 @@ SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "https://budingu.com").rstrip("/
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "布丁谷 <bud@budingu.com>").strip()
 EMAIL_REPLY_TO = os.environ.get("EMAIL_REPLY_TO", "").strip()
+KNOCK_NOTIFY_EMAIL = os.environ.get("KNOCK_NOTIFY_EMAIL", "ibnf@qq.com").strip()
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10"))
 EMAIL_BACKEND = (

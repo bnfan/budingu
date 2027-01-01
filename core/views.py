@@ -32,6 +32,7 @@ from .avatar import (
 )
 from .emotes import EMOTE_VERSION, is_valid_emote, render_emote_svg
 from .game_optimal import get_game_optimal_score
+from .mail_utils import send_knock_admin_notify_email
 from .forms import (
     CommentForm,
     InviteRegisterForm,
@@ -822,6 +823,7 @@ def knock_request(request):
                         knock.normalized_email = norm_email
                         knock.submit_ip = client_ip
                         knock.save()
+                        send_knock_admin_notify_email(knock)
                         submitted = True
                         form = KnockRequestForm()
                         knock_ts = _make_knock_ts_token()

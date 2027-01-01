@@ -3186,7 +3186,7 @@ class PuzzleCommunityV1Tests(TestCase):
 
         # Curated #006..#013 upcoming week boards
         self.assertEqual(get_game_optimal_score("trap-pony", "2026-12-31"), 21)
-        self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-01"), 21)
+        self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-01"), 19)
         self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-02"), 19)
         self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-04"), 20)
         self.assertEqual(get_game_optimal_score("trap-pony", "2027-01-05"), 19)
@@ -3202,7 +3202,7 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertIn("BOARD_GEN_V2_START = '2026-12-31'", html_text)
         self.assertIn("function generateBoardV2(", html_text)
         self.assertIn("'2026-12-31': [[1,7],[2,2],[2,3],[3,7],[5,4],[5,6],[6,2],[6,7],[7,5],[7,6]]", html_text)
-        self.assertIn("'2027-01-01': [[2,1],[2,5],[2,7],[3,7],[4,1],[5,4],[5,5],[6,3],[6,4],[7,7]]", html_text)
+        self.assertIn("'2027-01-01': [[1,2],[1,3],[2,3],[2,6],[5,2],[5,5],[6,5],[6,6],[7,3],[7,4]]", html_text)
         self.assertIn("'2027-01-02': [[1,1],[1,7],[2,2],[3,3],[3,6],[5,1],[5,5],[6,2],[6,5],[7,7]]", html_text)
         self.assertIn("'2027-01-04': [[2,2],[3,1],[3,7],[4,3],[4,6],[4,7],[6,2],[6,5],[7,4],[7,6]]", html_text)
         self.assertIn("'2027-01-05': [[2,1],[2,6],[3,2],[3,5],[3,7],[5,7],[6,2],[6,4],[6,5],[6,7]]", html_text)
@@ -3475,4 +3475,42 @@ class PuzzleCommunityV1Tests(TestCase):
         self.assertIn("eldercand", root_usernames)
         self.assertContains(tree_resp, "独立开脉")
         self.assertContains(tree_resp, "守谷人")
+
+    @override_settings(
+        KNOCK_MIN_SUBMIT_SECONDS=0,
+        TURNSTILE_SITE_KEY="",
+        TURNSTILE_SECRET_KEY="",
+        KNOCK_NOTIFY_EMAIL="ibnf@qq.com",
+        SITE_BASE_URL="https://budingu.com",
+    )
+    def test_knock_submission_sends_admin_notify_email(self):
+        """Each accepted /knock/ submission sends a reminder email to KNOCK_NOTIFY_EMAIL without blocking on errors."""
+        from django.core import mail
+
+        mail.outbox.clear()
+        get_resp = self.client.get(reverse("knock"))
+        self.assertEqual(get_resp.status_code, 200)
+        knock_ts = get_resp.context["knock_ts"]
+
+        post_resp = self.client.post(
+            reverse("knock"),
+            {
+                "email": "new_applicant@example.com",
+                "profile_url": "https://github.com/newapplicant",
+                "intro": "最近在用 AI 写推箱子小游戏，很喜欢布丁谷的氛围，希望能进来切磋关卡设计。",
+                "knock_ts": knock_ts,
+            },
+        )
+        self.assertEqual(post_resp.status_code, 200)
+        self.assertTrue(post_resp.context["submitted"])
+        knock = KnockRequest.objects.get(email="new_applicant@example.com")
+
+        self.assertEqual(len(mail.outbox), 1)
+        notify = mail.outbox[0]
+        self.assertEqual(notify.to, ["ibnf@qq.com"])
+        self.assertEqual(notify.reply_to, ["new_applicant@example.com"])
+        self.assertIn("new_applicant@example.com", notify.subject)
+        self.assertIn("推箱子小游戏", notify.body)
+        self.assertIn(f"https://budingu.com/admin/core/knockrequest/{knock.pk}/change/", notify.body)
+
 
