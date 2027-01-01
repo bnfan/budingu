@@ -6,10 +6,7 @@
 {% block og_title %}{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %} · 布丁谷{% endblock %}
 {% block og_description %}{% if tree %}{{ tree.tagline }}{% else %}在布丁谷浏览器直玩烧脑像素益智小游戏{% endif %}{% endblock %}
 
-{% block page_layout %}
-<div class="layout{% if slug == 'trap-pony' %} layout-play-wide{% endif %}">
-  <section class="main-col">
-    {% block content %}
+{% block content %}
 <article class="card play-inline-card{% if start_fullscreen %} is-fullscreen{% endif %}" id="play-inline-card"{% if supports_shell_sound %} data-fs-overlay="1"{% endif %}>
   <div class="card-head play-inline-head">
     <div class="play-inline-title-group">
@@ -532,10 +529,4 @@
   });
 })();
 </script>
-{% endblock %}
-  </section>
-  <aside class="side-col">
-    {% include "partials/sidebar.html" %}
-  </aside>
-</div>
 {% endblock %}
