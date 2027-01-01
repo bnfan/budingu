@@ -2179,8 +2179,8 @@
       if (roam.mood !== 'idle_chill') {
         if (Math.random() < 0.78) return 'idle_chill';
       } else {
-        // Even after lounging, sometimes keep lounging a bit longer (35%), else show a joyful expression
-        if (Math.random() < 0.35) return 'idle_chill';
+        // Occasionally linger in idle_chill (15%), otherwise move on to a joyful expression
+        if (Math.random() < 0.15) return 'idle_chill';
       }
       var choices = ROAM_SPECIAL_MOODS.filter(function (m) { return m !== roam.lastSpecialMood; });
       if (!choices.length) choices = ROAM_SPECIAL_MOODS;
@@ -2191,9 +2191,9 @@
 
     function roamPauseDuration(mood) {
       if (mood === 'idle_chill') {
-        return 8500 + Math.floor(Math.random() * 5500); // 8.5~14s calm lounging
+        return 6500 + Math.floor(Math.random() * 4000); // 6.5~10.5s calm lounging
       }
-      return 4800 + Math.floor(Math.random() * 2600); // 4.8~7.4s expressive beat
+      return 4500 + Math.floor(Math.random() * 2300); // 4.5~6.8s expressive beat
     }
 
     function initPonyRoam(enclosure, ponyR, ponyC, facing, nowTs) {
