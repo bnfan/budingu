@@ -1147,6 +1147,10 @@ textarea { resize: vertical; }
   image-rendering: pixelated;
   display: block;
 }
+.px-tree-img[src*="/games/"],
+.play-game-icon {
+  border-radius: 6px;
+}
 .forest-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -2427,6 +2431,103 @@ textarea { resize: vertical; }
 }
 .play-inline-card.is-fullscreen[data-fs-overlay="1"].has-game-modal .play-inline-frame-wrap {
   z-index: 250;
+}
+
+/* Trap Pony: Maximum Immersion Layered Pure-Green Meadow Shell (enclose.horse inspired) */
+.play-inline-card[data-game-slug="trap-pony"] {
+  --tp-bg: #3b7f45;
+  --tp-bg-top: #32723c;
+  --tp-bg-bot: #2c6636;
+  --tp-ink: #ffffff;
+  --tp-muted: rgba(238, 252, 238, 0.86);
+  --tp-glass: rgba(255, 255, 255, 0.14);
+  --tp-glass-hover: rgba(255, 255, 255, 0.24);
+  --tp-glass-border: rgba(255, 255, 255, 0.26);
+  --tp-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' shape-rendering='crispEdges'%3E%3Crect x='10' y='16' width='2' height='4' fill='%231d4f26' fill-opacity='.17'/%3E%3Crect x='12' y='14' width='2' height='6' fill='%23a6ea90' fill-opacity='.16'/%3E%3Crect x='14' y='17' width='2' height='3' fill='%231d4f26' fill-opacity='.15'/%3E%3Crect x='54' y='28' width='2' height='3' fill='%231d4f26' fill-opacity='.15'/%3E%3Crect x='56' y='26' width='2' height='5' fill='%23a6ea90' fill-opacity='.14'/%3E%3Crect x='78' y='10' width='4' height='2' fill='%2321582b' fill-opacity='.12'/%3E%3Crect x='80' y='8' width='2' height='2' fill='%23b2f09c' fill-opacity='.15'/%3E%3Crect x='26' y='58' width='2' height='4' fill='%23a6ea90' fill-opacity='.15'/%3E%3Crect x='28' y='56' width='2' height='6' fill='%231d4f26' fill-opacity='.16'/%3E%3Crect x='72' y='66' width='2' height='4' fill='%231d4f26' fill-opacity='.16'/%3E%3Crect x='74' y='64' width='2' height='6' fill='%23a6ea90' fill-opacity='.15'/%3E%3C/svg%3E");
+  background-color: var(--tp-bg-top);
+  border-color: rgba(20, 56, 26, 0.28);
+  color: var(--tp-ink);
+}
+:root[data-theme="dark"] .play-inline-card[data-game-slug="trap-pony"] {
+  --tp-bg: #122418;
+  --tp-bg-top: #0d1d13;
+  --tp-bg-bot: #0a170f;
+  --tp-ink: #ecf7ee;
+  --tp-muted: rgba(182, 218, 190, 0.84);
+  --tp-glass: rgba(255, 255, 255, 0.08);
+  --tp-glass-hover: rgba(255, 255, 255, 0.16);
+  --tp-glass-border: rgba(154, 212, 168, 0.22);
+  --tp-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' shape-rendering='crispEdges'%3E%3Crect x='10' y='16' width='2' height='4' fill='%23050d08' fill-opacity='.34'/%3E%3Crect x='12' y='14' width='2' height='6' fill='%2359b873' fill-opacity='.11'/%3E%3Crect x='54' y='28' width='2' height='3' fill='%23050d08' fill-opacity='.30'/%3E%3Crect x='56' y='26' width='2' height='5' fill='%2359b873' fill-opacity='.10'/%3E%3Crect x='26' y='58' width='2' height='4' fill='%2359b873' fill-opacity='.10'/%3E%3Crect x='28' y='56' width='2' height='6' fill='%23050d08' fill-opacity='.32'/%3E%3Crect x='72' y='66' width='2' height='4' fill='%23050d08' fill-opacity='.30'/%3E%3Crect x='74' y='64' width='2' height='6' fill='%2359b873' fill-opacity='.10'/%3E%3C/svg%3E");
+  border-color: #24422c;
+}
+.play-inline-card[data-game-slug="trap-pony"].is-fullscreen,
+.play-inline-card[data-game-slug="trap-pony"] .play-inline-frame-wrap,
+.play-inline-card[data-game-slug="trap-pony"] .play-inline-iframe {
+  background: var(--tp-bg-top);
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-inline-head {
+  background-color: var(--tp-bg-top);
+  background-image: var(--tp-tile);
+  background-size: 96px 96px;
+  border-bottom: 0;
+  color: var(--tp-ink);
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-inline-footer {
+  background-color: var(--tp-bg-bot);
+  background-image: var(--tp-tile);
+  background-size: 96px 96px;
+  border-top: 0;
+  color: var(--tp-muted);
+}
+.play-inline-card[data-game-slug="trap-pony"].is-fullscreen[data-fs-overlay="1"] .play-inline-head,
+.play-inline-card[data-game-slug="trap-pony"].is-fullscreen[data-fs-overlay="1"] .play-inline-footer {
+  background: transparent;
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-game-icon {
+  box-shadow: 0 1px 3px rgba(10, 36, 14, 0.28);
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-inline-title {
+  color: var(--tp-ink);
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-inline-meta-pill {
+  background: var(--tp-glass);
+  border-color: var(--tp-glass-border);
+  color: var(--tp-ink);
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-inline-owner a {
+  color: var(--tp-ink);
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-fs-btn,
+.play-inline-card[data-game-slug="trap-pony"] .play-fs-theme-btn,
+.play-inline-card[data-game-slug="trap-pony"] .play-inline-actions .btn-ghost,
+.play-inline-card[data-game-slug="trap-pony"] .play-share-trigger,
+.play-inline-card[data-game-slug="trap-pony"] .tree-water-btn {
+  background: var(--tp-glass);
+  border-color: var(--tp-glass-border);
+  color: var(--tp-ink);
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-fs-btn:hover,
+.play-inline-card[data-game-slug="trap-pony"] .play-fs-theme-btn:hover,
+.play-inline-card[data-game-slug="trap-pony"] .play-inline-actions .btn-ghost:hover,
+.play-inline-card[data-game-slug="trap-pony"] .play-share-trigger:hover,
+.play-inline-card[data-game-slug="trap-pony"] .tree-water-btn:hover:not(.is-static) {
+  background: var(--tp-glass-hover);
+  border-color: rgba(255, 255, 255, 0.48);
+  color: var(--tp-ink);
+}
+.play-inline-card[data-game-slug="trap-pony"] .tree-water-btn.is-watered {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.44);
+  color: var(--tp-ink);
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-sound-btn {
+  --maple: #ffe082;
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-sound-btn.is-muted {
+  color: var(--tp-muted);
+}
+.play-inline-card[data-game-slug="trap-pony"] .play-fs-theme-btn .icon-moon {
+  filter: brightness(2.05) contrast(1.08);
 }
 
 /* Share Button (matches .tree-water-btn style in footer) & Share Modal */

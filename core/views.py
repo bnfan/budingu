@@ -2221,6 +2221,13 @@ def play_game(request, slug: str):
         tomorrow_bj = (timezone.now() + timedelta(hours=8)).date() + timedelta(days=1)
         staff_preview_tomorrow_key = tomorrow_bj.strftime("%Y-%m-%d")
 
+    game_icon_file = game_index.parent / "icon.png"
+    game_icon_url = (
+        f"{settings.STATIC_URL}games/{slug}/icon.png?v={_compute_game_version(game_icon_file)}"
+        if game_icon_file.is_file()
+        else ""
+    )
+
     return render(
         request,
         "core/play_game.html",
@@ -2228,6 +2235,7 @@ def play_game(request, slug: str):
             "feed": "forest",
             "slug": slug,
             "game_iframe_src": f"{settings.STATIC_URL}games/{slug}/index.html?v={_compute_game_version(game_index)}",
+            "game_icon_url": game_icon_url,
             "tree": tree,
             "water_daily_used": water_daily_used,
             "water_daily_limit": water_daily_limit,

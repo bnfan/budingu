@@ -9,7 +9,8 @@
   <meta property="og:title" content="{% block og_title %}布丁谷 · 邀请制Puzzle小游戏交流社区{% endblock %}">
   <meta property="og:description" content="{% block og_description %}浏览器直玩烧脑 Web 益智小游戏，种下你的游戏树，和谷民一起打磨好作品。{% endblock %}">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/svg+xml" href="{% static maple_logo_path %}">
+  {% block favicon %}<link rel="icon" type="image/svg+xml" href="{% static maple_logo_path %}">{% endblock %}
+  {% block extra_head %}{% endblock %}
   <link rel="alternate" type="application/rss+xml" title="布丁谷 · RSS" href="{% url 'rss_feed' %}">
   <script>
     (function () {

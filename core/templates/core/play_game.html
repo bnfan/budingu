@@ -5,19 +5,38 @@
 {% block meta_description %}{% if tree %}{{ tree.name }}（{{ tree.get_genre_display }}）：{{ tree.tagline }} — 在布丁谷浏览器免登录直接开玩，与谷民一起切磋解法。{% else %}布丁谷 Web 益智小游戏直玩游乐场。{% endif %}{% endblock %}
 {% block og_title %}{% if tree %}{{ tree.name }}{% else %}{{ slug }}{% endif %} · 布丁谷{% endblock %}
 {% block og_description %}{% if tree %}{{ tree.tagline }}{% else %}在布丁谷浏览器直玩烧脑像素益智小游戏{% endif %}{% endblock %}
+{% block favicon %}
+  {% if game_icon_url %}
+    <link rel="icon" type="image/png" href="{{ game_icon_url }}">
+    <link rel="apple-touch-icon" href="{{ game_icon_url }}">
+  {% else %}
+    <link rel="icon" type="image/svg+xml" href="{% static maple_logo_path %}">
+  {% endif %}
+{% endblock %}
+{% block extra_head %}
+  {% if game_icon_url %}
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ game_icon_url }}">
+  {% endif %}
+  {% if slug == 'trap-pony' %}
+    <meta name="theme-color" id="play-theme-color" content="#32723c">
+  {% endif %}
+{% endblock %}
 
 {% block content %}
-<article class="card play-inline-card{% if start_fullscreen %} is-fullscreen{% endif %}" id="play-inline-card"{% if supports_shell_sound %} data-fs-overlay="1"{% endif %}>
+<article class="card play-inline-card{% if start_fullscreen %} is-fullscreen{% endif %}" id="play-inline-card" data-game-slug="{{ slug }}"{% if supports_shell_sound %} data-fs-overlay="1"{% endif %}>
   <div class="card-head play-inline-head">
     <div class="play-inline-title-group">
       {% if tree %}
         <a href="{% url 'tree_detail' tree.pk %}" title="查看游戏树详情" style="display:inline-flex;align-items:center;flex-shrink:0;">
-          <img class="px-tree-img" src="{{ tree.icon_url }}" alt="" style="width:24px;height:24px;">
+          <img class="px-tree-img{% if game_icon_url %} play-game-icon{% endif %}" src="{% if game_icon_url %}{{ game_icon_url }}{% else %}{{ tree.icon_url }}{% endif %}" alt="" style="width:26px;height:26px;">
         </a>
         <strong class="play-inline-title">{{ tree.name }}</strong>
         <span class="meta-pill play-inline-meta-pill">{{ tree.get_genre_display }}</span>
         <span class="meta-pill play-inline-meta-pill {% if tree.difficulty == 'hard' %}meta-pill-hard{% endif %}">{{ tree.get_difficulty_display }}</span>
       {% else %}
+        {% if game_icon_url %}
+          <img class="px-tree-img play-game-icon" src="{{ game_icon_url }}" alt="" style="width:26px;height:26px;flex-shrink:0;">
+        {% endif %}
         <strong class="play-inline-title">{{ slug }}</strong>
       {% endif %}
     </div>
@@ -172,7 +191,9 @@
     </div>
 
     <div class="share-preview-box">
-      {% if tree %}
+      {% if game_icon_url %}
+        <img class="px-tree-img play-game-icon" src="{{ game_icon_url }}" alt="" style="width:34px;height:34px;flex-shrink:0;">
+      {% elif tree %}
         <img class="px-tree-img" src="{{ tree.icon_url }}" alt="" style="width:32px;height:32px;flex-shrink:0;">
       {% else %}
         <img class="px-icon" src="{% static maple_logo_path %}" alt="" style="width:28px;height:28px;flex-shrink:0;">
@@ -210,7 +231,15 @@
   var fsBtn = document.getElementById('play-fullscreen-btn');
   if (!iframe) return;
 
+  var themeColorMeta = document.getElementById('play-theme-color');
+  function syncThemeColorMeta() {
+    if (!themeColorMeta) return;
+    var theme = document.documentElement.dataset.theme || 'light';
+    themeColorMeta.setAttribute('content', theme === 'dark' ? '#0d1d13' : '#32723c');
+  }
+
   function syncThemeToGame() {
+    syncThemeColorMeta();
     if (!iframe.contentWindow) return;
     var theme = document.documentElement.dataset.theme || 'light';
     try {
@@ -218,6 +247,7 @@
     } catch (e) {}
   }
 
+  syncThemeColorMeta();
   iframe.addEventListener('load', syncThemeToGame);
   var themeToggle = document.getElementById('theme-toggle');
   if (themeToggle) {

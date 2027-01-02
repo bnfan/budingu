@@ -1,4 +1,6 @@
 from datetime import timedelta
+import hashlib
+from pathlib import Path
 import secrets
 from urllib.parse import urlparse
 
@@ -1106,7 +1108,25 @@ class ProjectTree(models.Model):
         return False
 
     @property
+    def custom_game_icon_url(self) -> str:
+        slug = (self.play_slug or "").strip()
+        if not slug:
+            return ""
+        games_root = (Path(settings.BASE_DIR) / "static" / "games").resolve()
+        icon_file = (games_root / slug / "icon.png").resolve()
+        try:
+            if not icon_file.is_relative_to(games_root) or not icon_file.is_file():
+                return ""
+            digest = hashlib.sha256(icon_file.read_bytes()).hexdigest()[:8]
+        except OSError:
+            return ""
+        return f"{settings.STATIC_URL}games/{slug}/icon.png?v={digest}"
+
+    @property
     def icon_url(self) -> str:
+        custom = self.custom_game_icon_url
+        if custom:
+            return custom
         return f"{reverse('tree_icon_svg', args=[self.species, self.stage])}?v={TREE_ICON_VERSION}"
 
     @property

@@ -4,15 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>围住小野马 · 布丁谷每日逻辑挑战</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
   <style>
     :root {
-      --bg: #f6f3ea;
-      --bg-soft: #eee9db;
+      --stage-bg: #3b7f45;
+      --stage-bg-top: #32723c;
+      --stage-bg-mid: #438c4e;
+      --stage-bg-bot: #2c6636;
+      --stage-ink: #ffffff;
+      --stage-muted: rgba(238, 252, 238, 0.86);
+      --stage-glass: rgba(255, 255, 255, 0.15);
+      --stage-glass-hover: rgba(255, 255, 255, 0.25);
+      --stage-glass-border: rgba(255, 255, 255, 0.26);
+      --stage-rack-bg: rgba(16, 52, 22, 0.30);
+      --stage-rack-border: rgba(255, 255, 255, 0.22);
+      --stage-warn: #ffe082;
+      --stage-win: #d9ffcf;
+      --meadow-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' shape-rendering='crispEdges'%3E%3Crect x='10' y='16' width='2' height='4' fill='%231d4f26' fill-opacity='.17'/%3E%3Crect x='12' y='14' width='2' height='6' fill='%23a6ea90' fill-opacity='.16'/%3E%3Crect x='14' y='17' width='2' height='3' fill='%231d4f26' fill-opacity='.15'/%3E%3Crect x='54' y='28' width='2' height='3' fill='%231d4f26' fill-opacity='.15'/%3E%3Crect x='56' y='26' width='2' height='5' fill='%23a6ea90' fill-opacity='.14'/%3E%3Crect x='78' y='10' width='4' height='2' fill='%2321582b' fill-opacity='.12'/%3E%3Crect x='80' y='8' width='2' height='2' fill='%23b2f09c' fill-opacity='.15'/%3E%3Crect x='26' y='58' width='2' height='4' fill='%23a6ea90' fill-opacity='.15'/%3E%3Crect x='28' y='56' width='2' height='6' fill='%231d4f26' fill-opacity='.16'/%3E%3Crect x='30' y='59' width='2' height='3' fill='%23a6ea90' fill-opacity='.13'/%3E%3Crect x='72' y='66' width='2' height='4' fill='%231d4f26' fill-opacity='.16'/%3E%3Crect x='74' y='64' width='2' height='6' fill='%23a6ea90' fill-opacity='.15'/%3E%3Crect x='44' y='82' width='4' height='2' fill='%2321582b' fill-opacity='.12'/%3E%3Crect x='46' y='80' width='2' height='2' fill='%23b2f09c' fill-opacity='.14'/%3E%3Crect x='6' y='84' width='2' height='2' fill='%23b2f09c' fill-opacity='.13'/%3E%3Crect x='88' y='44' width='2' height='2' fill='%231d4f26' fill-opacity='.14'/%3E%3C/svg%3E");
+
+      --bg: #f2f7f1;
+      --bg-soft: #e6f0e5;
       --surface: #ffffff;
-      --border: #e2ddd0;
-      --border-soft: #ece7da;
-      --ink: #262522;
-      --muted: #6f6c64;
+      --border: #cfe0ce;
+      --border-soft: #e1ece0;
+      --ink: #1e2d21;
+      --muted: #586f5c;
       --maple: #c44b25;
       --maple-bg: rgba(196, 75, 37, 0.08);
       --maple-soft: rgba(196, 75, 37, 0.12);
@@ -20,22 +37,22 @@
       --green-bg: #eaf7ee;
       --green-border: #b6dec3;
       --amber: #b4690e;
-      --hex-fill: #e0edcf;
-      --hex-fill-alt1: #e6f2d6;
-      --hex-fill-alt2: #d8e8c5;
-      --hex-lip: #b4c89f;
-      --hex-stroke: #c4d5b0;
-      --hex-edge-fill: #edf3de;
-      --hex-edge-lip: #c7d4b3;
-      --hex-edge-stroke: #cedab9;
-      --hex-hover: #cde3b5;
-      --hex-dim: #e9ebe2;
-      --hex-dim-lip: #d6d9ce;
-      --hex-dim-stroke: #d9dcd2;
-      --hex-trapped: #c6eccf;
-      --hex-trapped-lip: #76ba89;
-      --hex-trapped-stroke: #2f9653;
-      --shadow: rgba(38, 37, 34, 0.08);
+      --hex-fill: #7ac16b;
+      --hex-fill-alt1: #83c873;
+      --hex-fill-alt2: #71b962;
+      --hex-lip: #2d6636;
+      --hex-stroke: #5ea551;
+      --hex-edge-fill: #93d382;
+      --hex-edge-lip: #3a7743;
+      --hex-edge-stroke: #79bf6a;
+      --hex-hover: #a5df92;
+      --hex-dim: #4c8c54;
+      --hex-dim-lip: #306738;
+      --hex-dim-stroke: #5b9a62;
+      --hex-trapped: #baf2a6;
+      --hex-trapped-lip: #4e9e54;
+      --hex-trapped-stroke: #f2ffeb;
+      --shadow: rgba(12, 42, 18, 0.16);
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       --fs-top-inset: 0px;
@@ -43,13 +60,28 @@
     }
 
     html[data-theme="dark"] {
-      --bg: #131614;
-      --bg-soft: #1a1f1c;
-      --surface: #1b201d;
-      --border: #2c352f;
-      --border-soft: #232b26;
-      --ink: #ebeae6;
-      --muted: #98a29b;
+      --stage-bg: #122418;
+      --stage-bg-top: #0d1d13;
+      --stage-bg-mid: #162e1f;
+      --stage-bg-bot: #0a170f;
+      --stage-ink: #ecf7ee;
+      --stage-muted: rgba(182, 218, 190, 0.82);
+      --stage-glass: rgba(255, 255, 255, 0.08);
+      --stage-glass-hover: rgba(255, 255, 255, 0.16);
+      --stage-glass-border: rgba(154, 212, 168, 0.22);
+      --stage-rack-bg: rgba(6, 18, 10, 0.44);
+      --stage-rack-border: rgba(148, 206, 162, 0.22);
+      --stage-warn: #ffb870;
+      --stage-win: #86efac;
+      --meadow-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' shape-rendering='crispEdges'%3E%3Crect x='10' y='16' width='2' height='4' fill='%23050d08' fill-opacity='.34'/%3E%3Crect x='12' y='14' width='2' height='6' fill='%2359b873' fill-opacity='.11'/%3E%3Crect x='54' y='28' width='2' height='3' fill='%23050d08' fill-opacity='.30'/%3E%3Crect x='56' y='26' width='2' height='5' fill='%2359b873' fill-opacity='.10'/%3E%3Crect x='26' y='58' width='2' height='4' fill='%2359b873' fill-opacity='.10'/%3E%3Crect x='28' y='56' width='2' height='6' fill='%23050d08' fill-opacity='.32'/%3E%3Crect x='72' y='66' width='2' height='4' fill='%23050d08' fill-opacity='.30'/%3E%3Crect x='74' y='64' width='2' height='6' fill='%2359b873' fill-opacity='.10'/%3E%3Crect x='46' y='80' width='2' height='2' fill='%236bd488' fill-opacity='.10'/%3E%3Crect x='80' y='8' width='2' height='2' fill='%236bd488' fill-opacity='.10'/%3E%3C/svg%3E");
+
+      --bg: #102016;
+      --bg-soft: #162b1d;
+      --surface: #183021;
+      --border: #2a4a34;
+      --border-soft: #213c2a;
+      --ink: #ebf6ed;
+      --muted: #98b9a0;
       --maple: #e06b44;
       --maple-bg: rgba(224, 107, 68, 0.14);
       --maple-soft: rgba(224, 107, 68, 0.18);
@@ -57,38 +89,101 @@
       --green-bg: rgba(78, 196, 120, 0.14);
       --green-border: rgba(78, 196, 120, 0.34);
       --amber: #e2a246;
-      --hex-fill: #202c24;
-      --hex-fill-alt1: #243228;
-      --hex-fill-alt2: #1c2720;
-      --hex-lip: #121a15;
-      --hex-stroke: #324438;
-      --hex-edge-fill: #263329;
-      --hex-edge-lip: #162019;
-      --hex-edge-stroke: #3a4e3f;
-      --hex-hover: #2f4335;
-      --hex-dim: #181d1a;
-      --hex-dim-lip: #101412;
-      --hex-dim-stroke: #242c27;
-      --hex-trapped: #1b432a;
-      --hex-trapped-lip: #112b1b;
-      --hex-trapped-stroke: #4ed07d;
+      --hex-fill: #1e452a;
+      --hex-fill-alt1: #234e30;
+      --hex-fill-alt2: #193c24;
+      --hex-lip: #0c1e12;
+      --hex-stroke: #316640;
+      --hex-edge-fill: #295836;
+      --hex-edge-lip: #122919;
+      --hex-edge-stroke: #3e7c4f;
+      --hex-hover: #326c42;
+      --hex-dim: #152b1c;
+      --hex-dim-lip: #0b180f;
+      --hex-dim-stroke: #213c29;
+      --hex-trapped: #286d3d;
+      --hex-trapped-lip: #154123;
+      --hex-trapped-stroke: #74f09d;
       --shadow: rgba(0, 0, 0, 0.34);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+    html {
+      min-height: 100%;
+      background-color: var(--stage-bg-bot);
+    }
+
     body {
+      position: relative;
+      min-height: 100vh;
+      min-height: 100dvh;
       margin: 0;
       padding: calc(10px + var(--fs-top-inset, 0px)) 10px calc(12px + var(--fs-bottom-inset, 0px));
-      background: var(--bg);
-      color: var(--ink);
+      background-color: var(--stage-bg);
+      background-image:
+        var(--meadow-tile),
+        radial-gradient(ellipse 76% 56% at 50% 45%, rgba(146, 224, 122, 0.28) 0%, rgba(96, 180, 92, 0.12) 48%, rgba(34, 86, 44, 0) 78%),
+        linear-gradient(158deg, rgba(182, 240, 152, 0.10) 0%, rgba(182, 240, 152, 0) 42%, rgba(14, 48, 20, 0.10) 100%),
+        linear-gradient(180deg, var(--stage-bg-top) 0%, var(--stage-bg-mid) 46%, var(--stage-bg-bot) 100%);
+      background-size: 96px 96px, 100% 100%, 100% 100%, 100% 100%;
+      background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+      color: var(--stage-ink);
       font-family: var(--sans);
       font-size: 13.5px;
       line-height: 1.5;
       user-select: none;
     }
 
+    html[data-theme="dark"] body {
+      background-image:
+        var(--meadow-tile),
+        radial-gradient(ellipse 72% 54% at 50% 45%, rgba(62, 154, 92, 0.22) 0%, rgba(32, 92, 54, 0.09) 50%, rgba(10, 23, 15, 0) 78%),
+        linear-gradient(180deg, var(--stage-bg-top) 0%, var(--stage-bg-mid) 48%, var(--stage-bg-bot) 100%);
+      background-size: 96px 96px, 100% 100%, 100% 100%;
+      background-repeat: repeat, no-repeat, no-repeat;
+    }
+
+    /* Subtle Ambient Drifting Meadow Pollen / Forest Fireflies */
+    .meadow-ambient {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .meadow-mote {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      border-radius: 1px;
+      background: rgba(235, 255, 204, 0.52);
+      box-shadow: 0 0 4px rgba(220, 255, 180, 0.35);
+      opacity: 0;
+      animation: meadowDrift var(--dur, 12s) ease-in-out var(--delay, 0s) infinite;
+    }
+
+    html[data-theme="dark"] .meadow-mote {
+      background: rgba(168, 246, 156, 0.62);
+      box-shadow: 0 0 7px rgba(134, 239, 172, 0.55);
+    }
+
+    @keyframes meadowDrift {
+      0% { transform: translate3d(0, 14px, 0) scale(0.7); opacity: 0; }
+      22% { opacity: 0.72; }
+      55% { transform: translate3d(var(--dx, 10px), -14px, 0) scale(1); opacity: 0.42; }
+      82% { opacity: 0.65; }
+      100% { transform: translate3d(calc(var(--dx, 10px) * -0.5), -36px, 0) scale(0.65); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .meadow-ambient { display: none; }
+    }
+
     .app {
+      position: relative;
+      z-index: 1;
       max-width: 100%;
       margin: 0 auto;
     }
@@ -146,24 +241,24 @@
       margin-bottom: 8px;
       text-align: center;
       font-size: 12px;
-      color: var(--muted);
+      color: var(--stage-muted);
       line-height: 1.45;
     }
 
     .sub-status-bar.is-warn {
-      color: var(--maple);
+      color: var(--stage-warn);
       font-weight: 700;
     }
 
     .sub-status-bar.is-win {
-      color: var(--green);
+      color: var(--stage-win);
       font-weight: 700;
     }
 
     .tool-btn {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
+      border: 1px solid var(--stage-glass-border);
+      background: var(--stage-glass);
+      color: var(--stage-ink);
       font-size: 12px;
       font-weight: 600;
       padding: 5px 9px;
@@ -173,15 +268,17 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      transition: background 0.12s ease, border-color 0.12s ease;
     }
 
     .tool-btn:hover:not(:disabled) {
-      border-color: var(--maple);
-      color: var(--maple);
+      border-color: rgba(255, 255, 255, 0.5);
+      background: var(--stage-glass-hover);
+      color: var(--stage-ink);
     }
 
     .tool-btn:disabled {
-      opacity: 0.45;
+      opacity: 0.42;
       cursor: not-allowed;
     }
 
@@ -202,14 +299,14 @@
       gap: 10px;
       padding: 6px 13px;
       border-radius: 999px;
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
+      background: var(--stage-rack-bg);
+      border: 1px solid var(--stage-rack-border);
       transition: background 0.18s ease, border-color 0.18s ease;
     }
 
     .post-rack.is-low {
-      background: var(--maple-bg);
-      border-color: rgba(196, 75, 37, 0.36);
+      background: rgba(164, 52, 24, 0.36);
+      border-color: rgba(255, 224, 130, 0.5);
     }
 
     .post-rack-label {
@@ -218,7 +315,7 @@
       gap: 4px;
       font-size: 12px;
       font-weight: 600;
-      color: var(--muted);
+      color: var(--stage-muted);
       white-space: nowrap;
     }
 
@@ -226,11 +323,11 @@
       font-family: var(--mono);
       font-size: 13.5px;
       font-weight: 800;
-      color: var(--ink);
+      color: var(--stage-ink);
     }
 
     .post-rack-count.is-low {
-      color: var(--maple);
+      color: var(--stage-warn);
     }
 
     .post-pips {
@@ -255,23 +352,23 @@
       background-size: contain;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
-      filter: drop-shadow(0 1px 0 rgba(74, 35, 16, 0.22));
+      filter: drop-shadow(0 1px 1px rgba(10, 32, 14, 0.32));
       transition: transform 0.18s ease, opacity 0.2s ease, filter 0.2s ease;
     }
 
     .post-pip.is-used {
-      opacity: 0.2;
-      filter: grayscale(1) brightness(0.95);
+      opacity: 0.28;
+      filter: grayscale(1) brightness(0.75);
       transform: scale(0.84) translateY(1px);
     }
 
     html[data-theme="dark"] .post-pip.is-used {
       opacity: 0.24;
-      filter: grayscale(1) brightness(0.75);
+      filter: grayscale(1) brightness(0.7);
     }
 
     .post-rack.is-low .post-pip:not(.is-used) {
-      filter: drop-shadow(0 0 2.5px rgba(196, 75, 37, 0.65));
+      filter: drop-shadow(0 0 3px rgba(255, 224, 130, 0.8));
       animation: postLowPulse 1.35s ease-in-out infinite;
     }
 
@@ -282,7 +379,7 @@
       justify-content: center;
       gap: 10px;
       font-size: 12px;
-      color: var(--muted);
+      color: var(--stage-muted);
       line-height: 1.4;
     }
 
@@ -295,11 +392,11 @@
     .meta-strip-val {
       font-family: var(--mono);
       font-weight: 700;
-      color: var(--ink);
+      color: var(--stage-ink);
     }
 
     .meta-strip-val.is-accent {
-      color: var(--green);
+      color: var(--stage-win);
     }
 
     .meta-strip-dot {
@@ -309,7 +406,7 @@
     .stat-cap {
       font-size: 11px;
       font-weight: 500;
-      color: var(--muted);
+      color: var(--stage-muted);
     }
 
     /* Below-Board Centered Large Thumb Buttons */
@@ -325,9 +422,9 @@
       min-height: 40px;
       padding: 8px 14px;
       border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
+      border: 1px solid var(--stage-glass-border);
+      background: var(--stage-glass);
+      color: var(--stage-ink);
       font-family: inherit;
       font-size: 13.5px;
       font-weight: 700;
@@ -337,14 +434,14 @@
       justify-content: center;
       gap: 6px;
       touch-action: manipulation;
-      box-shadow: 0 1px 2px var(--shadow);
+      box-shadow: 0 2px 6px rgba(10, 32, 14, 0.14);
       transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease, transform 0.08s ease;
     }
 
     .action-btn:hover:not(:disabled) {
-      border-color: var(--maple);
-      color: var(--maple);
-      background: var(--maple-bg);
+      border-color: rgba(255, 255, 255, 0.48);
+      color: var(--stage-ink);
+      background: var(--stage-glass-hover);
     }
 
     .action-btn:active:not(:disabled) {
@@ -378,6 +475,11 @@
       cursor: pointer;
       touch-action: manipulation;
       image-rendering: pixelated;
+      filter: drop-shadow(0 8px 14px rgba(14, 48, 20, 0.30));
+    }
+
+    html[data-theme="dark"] canvas#board {
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
     }
 
     html.is-fullscreen canvas#board {
@@ -696,20 +798,21 @@
 
     .reopen-result-btn {
       margin-left: 6px;
-      padding: 1px 7px;
+      padding: 2px 8px;
       font-size: 11.5px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
+      border-radius: 999px;
+      border: 1px solid var(--stage-glass-border);
+      background: var(--stage-glass);
+      color: var(--stage-ink);
       cursor: pointer;
       font-family: inherit;
       font-weight: 600;
     }
 
     .reopen-result-btn:hover {
-      border-color: var(--maple);
-      color: var(--maple);
+      border-color: rgba(255, 255, 255, 0.5);
+      background: var(--stage-glass-hover);
+      color: var(--stage-ink);
     }
 
     /* Live Daily Leaderboard Trigger & Card */
@@ -717,21 +820,22 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 2px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--ink);
+      border: 1px solid var(--stage-glass-border);
+      background: var(--stage-glass);
+      color: var(--stage-ink);
       font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
       font-family: inherit;
-      transition: border-color 0.12s ease, color 0.12s ease;
+      transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
     }
 
     .rank-trigger-btn:hover {
-      border-color: var(--maple);
-      color: var(--maple);
+      border-color: rgba(255, 255, 255, 0.5);
+      background: var(--stage-glass-hover);
+      color: var(--stage-ink);
     }
 
     .daily-rank-box {
@@ -1102,8 +1206,8 @@
       flex-wrap: wrap;
       padding: 8px 11px;
       margin-bottom: 10px;
-      background: var(--surface);
-      border: 1.5px solid var(--green-border);
+      background: var(--stage-rack-bg);
+      border: 1px solid var(--stage-rack-border);
       border-radius: 8px;
       font-size: 12.5px;
     }
@@ -1117,13 +1221,13 @@
       align-items: center;
       gap: 6px;
       font-weight: 700;
-      color: var(--ink);
+      color: var(--stage-ink);
     }
 
     .replay-meta {
       font-family: var(--mono);
       font-size: 12px;
-      color: var(--green);
+      color: var(--stage-win);
       font-weight: 600;
     }
 
@@ -1151,7 +1255,7 @@
     .replay-step-badge {
       font-family: var(--mono);
       font-size: 12px;
-      color: var(--muted);
+      color: var(--stage-muted);
       min-width: 52px;
       text-align: center;
     }
@@ -1283,6 +1387,16 @@
   </style>
 </head>
 <body>
+  <div class="meadow-ambient" aria-hidden="true">
+    <span class="meadow-mote" style="left:8%;top:22%;--dur:11s;--delay:-2s;--dx:12px;"></span>
+    <span class="meadow-mote" style="left:19%;top:76%;--dur:13s;--delay:-7s;--dx:-9px;"></span>
+    <span class="meadow-mote" style="left:32%;top:18%;--dur:14s;--delay:-4s;--dx:8px;"></span>
+    <span class="meadow-mote" style="left:66%;top:15%;--dur:12s;--delay:-9s;--dx:-11px;"></span>
+    <span class="meadow-mote" style="left:82%;top:32%;--dur:15s;--delay:-5s;--dx:-8px;"></span>
+    <span class="meadow-mote" style="left:91%;top:68%;--dur:11.5s;--delay:-1s;--dx:9px;"></span>
+    <span class="meadow-mote" style="left:12%;top:54%;--dur:13.5s;--delay:-10s;--dx:10px;"></span>
+    <span class="meadow-mote" style="left:78%;top:82%;--dur:12.5s;--delay:-6s;--dx:-10px;"></span>
+  </div>
   <div class="app" id="app">
     <div class="stage-top">
       <div class="hud-top" id="hud-top">
@@ -3293,13 +3407,13 @@
             ctx.save();
             drawHexPath(pos.x, drawY, HEX_R - 2.2);
             ctx.fillStyle = isDark
-              ? ('rgba(224, 107, 68, ' + (0.14 + 0.14 * pulse).toFixed(3) + ')')
-              : ('rgba(196, 75, 37, ' + (0.10 + 0.11 * pulse).toFixed(3) + ')');
+              ? ('rgba(238, 108, 68, ' + (0.18 + 0.16 * pulse).toFixed(3) + ')')
+              : ('rgba(220, 68, 38, ' + (0.16 + 0.14 * pulse).toFixed(3) + ')');
             ctx.fill();
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 2.2;
             ctx.strokeStyle = isDark
-              ? ('rgba(224, 107, 68, ' + (0.55 + 0.35 * pulse).toFixed(3) + ')')
-              : ('rgba(196, 75, 37, ' + (0.48 + 0.34 * pulse).toFixed(3) + ')');
+              ? ('rgba(255, 162, 102, ' + (0.62 + 0.34 * pulse).toFixed(3) + ')')
+              : ('rgba(255, 224, 130, ' + (0.68 + 0.30 * pulse).toFixed(3) + ')');
             ctx.stroke();
             ctx.restore();
           }
@@ -3372,10 +3486,11 @@
         var trail = computePonyEscapeTrail(state.grid, state.ponyR, state.ponyC);
         if (trail.length > 1) {
           var trailFade = isHoveringPony ? 1 : Math.max(0, Math.min(1, (anim.escapeHintUntil - now) / 480));
+          var trailColor = isDark ? '#ffb870' : '#fff3b0';
           ctx.save();
-          ctx.globalAlpha = 0.78 * trailFade;
-          ctx.strokeStyle = mapleColor;
-          ctx.lineWidth = 2.6;
+          ctx.globalAlpha = 0.88 * trailFade;
+          ctx.strokeStyle = trailColor;
+          ctx.lineWidth = 2.8;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           ctx.setLineDash([5, 6]);
@@ -3390,10 +3505,13 @@
           ctx.setLineDash([]);
           // Highlight exit target ring at trail end
           var endPt = cellCenter(trail[trail.length - 1][0], trail[trail.length - 1][1]);
-          ctx.fillStyle = mapleColor;
+          ctx.fillStyle = trailColor;
+          ctx.strokeStyle = isDark ? '#122418' : '#2d6636';
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.arc(endPt.x, endPt.y + 3, 4.2, 0, Math.PI * 2);
+          ctx.arc(endPt.x, endPt.y + 3, 4.4, 0, Math.PI * 2);
           ctx.fill();
+          ctx.stroke();
           ctx.restore();
         }
       }
