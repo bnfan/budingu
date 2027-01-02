@@ -2435,9 +2435,9 @@ textarea { resize: vertical; }
 
 /* Trap Pony: Soft Sage Meadow Diorama Shell (Scheme B) */
 .play-inline-card[data-game-slug="trap-pony"] {
-  --tp-bg: #ddebd8;
-  --tp-bg-top: #d7e6d2;
-  --tp-bg-bot: #cddfc8;
+  --tp-bg: #cde0ca;
+  --tp-bg-top: #c6dcc2;
+  --tp-bg-bot: #bcd4b8;
   --tp-ink: #213625;
   --tp-muted: rgba(33, 54, 37, 0.72);
   --tp-glass: rgba(255, 255, 255, 0.56);

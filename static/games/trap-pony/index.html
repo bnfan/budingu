@@ -8,10 +8,10 @@
   <link rel="apple-touch-icon" href="icon.png">
   <style>
     :root {
-      --stage-bg: #ddebd8;
-      --stage-bg-top: #d7e6d2;
-      --stage-bg-mid: #e4f0df;
-      --stage-bg-bot: #cddfc8;
+      --stage-bg: #cde0ca;
+      --stage-bg-top: #c6dcc2;
+      --stage-bg-mid: #d3e5cf;
+      --stage-bg-bot: #bcd4b8;
       --stage-ink: #213625;
       --stage-muted: rgba(33, 54, 37, 0.72);
       --stage-glass: rgba(255, 255, 255, 0.56);
@@ -38,18 +38,18 @@
       --green-bg: #eaf7ee;
       --green-border: #b6dec3;
       --amber: #b4690e;
-      --hex-fill: #82bd76;
-      --hex-lip: #4f8446;
-      --hex-stroke: #6ba560;
-      --hex-occ-fill: #6ba560;
-      --hex-occ-lip: #41703a;
-      --hex-occ-stroke: #578f4e;
-      --hex-hover: #9fd492;
-      --hex-dim: #b8cfb3;
-      --hex-dim-lip: #92ad8d;
-      --hex-dim-stroke: #a4bfa0;
-      --hex-trapped: #bceca9;
-      --hex-trapped-lip: #5ea861;
+      --hex-fill: #75b36c;
+      --hex-lip: #aac5a5;
+      --hex-stroke: #8fc986;
+      --hex-occ-fill: #5f9b57;
+      --hex-occ-lip: #9db998;
+      --hex-occ-stroke: #78b270;
+      --hex-hover: #8cc983;
+      --hex-dim: #b3cbb0;
+      --hex-dim-lip: #bfd4bc;
+      --hex-dim-stroke: #c5dac2;
+      --hex-trapped: #b5ec9f;
+      --hex-trapped-lip: #7abc7b;
       --hex-trapped-stroke: #ffffff;
       --shadow: rgba(24, 56, 28, 0.12);
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -3161,24 +3161,6 @@
       return { x: x, y: y };
     }
 
-    var INTERNAL_HEX_TRIS = (function () {
-      var tris = [];
-      for (var r = 0; r < SIZE - 1; r++) {
-        var isEven = (r % 2 === 0);
-        for (var c = 0; c < SIZE; c++) {
-          var bl = isEven ? [r + 1, c - 1] : [r + 1, c];
-          var br = isEven ? [r + 1, c] : [r + 1, c + 1];
-          if (bl[1] >= 0 && bl[1] < SIZE && br[1] >= 0 && br[1] < SIZE) {
-            tris.push([[r, c], bl, br]);
-          }
-          if (c + 1 < SIZE && br[1] >= 0 && br[1] < SIZE) {
-            tris.push([[r, c], [r, c + 1], br]);
-          }
-        }
-      }
-      return tris;
-    })();
-
     function drawHexPath(cx, cy, radius) {
       ctx.beginPath();
       for (var i = 0; i < 6; i++) {
@@ -3376,31 +3358,9 @@
         }
       }
 
-      // Pass -1 (Light theme): Harmonious soft-green internal seam fill (#9ec995; zero outer bleed)
-      if (!isDark) {
-        for (var ti = 0; ti < INTERNAL_HEX_TRIS.length; ti++) {
-          var tri = INTERNAL_HEX_TRIS[ti];
-          var tp0 = cellCenter(tri[0][0], tri[0][1]);
-          var tp1 = cellCenter(tri[1][0], tri[1][1]);
-          var tp2 = cellCenter(tri[2][0], tri[2][1]);
-          if (state.status === 'won' && winDimProgress > 0.3) {
-            var allEncTri = Boolean(
-              encSet[tri[0][0] + ',' + tri[0][1]] &&
-              encSet[tri[1][0] + ',' + tri[1][1]] &&
-              encSet[tri[2][0] + ',' + tri[2][1]]
-            );
-            ctx.fillStyle = allEncTri ? '#73bc74' : '#bfd4bc';
-          } else {
-            ctx.fillStyle = '#9ec995';
-          }
-          ctx.beginPath();
-          ctx.moveTo(tp0.x, tp0.y + 1.0);
-          ctx.lineTo(tp1.x, tp1.y + 1.0);
-          ctx.lineTo(tp2.x, tp2.y + 1.0);
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
+      var tileRad = HEX_R - (isDark ? 1.5 : 1.45);
+      var tileLipOffset = isDark ? 3.2 : 2.6;
+      var emptyDotColor = isDark ? hexStroke : '#629e5a';
 
       // Pass 0: Subtle 3D diorama bevel/lip beneath each hex tile
       for (var lr = 0; lr < SIZE; lr++) {
@@ -3409,7 +3369,7 @@
           var lk = lr + ',' + lc;
           var isTrappedL = Boolean(encSet[lk]);
           var hasPostL = state.grid[lr][lc] === 1 || state.grid[lr][lc] === 2;
-          drawHexPath(lpos.x, lpos.y + 3.2, HEX_R - 1.5);
+          drawHexPath(lpos.x, lpos.y + tileLipOffset, tileRad);
           if (isTrappedL) {
             ctx.fillStyle = hexTrappedLip;
           } else if (state.status === 'won' && winDimProgress > 0.3) {
@@ -3445,7 +3405,7 @@
           }
           if (isTrappedCell) bloomMap[k] = bloomProg;
 
-          drawHexPath(pos.x, drawY, HEX_R - 1.5);
+          drawHexPath(pos.x, drawY, tileRad);
           if (isEditSelected) {
             ctx.fillStyle = 'rgba(124, 58, 237, 0.20)';
           } else if (isEditHoverDest) {
@@ -3533,7 +3493,7 @@
               ctx.fillText(k, pos.x, drawY + 1);
               ctx.restore();
             } else if (!(isTrappedCell && bloomProg > 0.1) && !(state.status === 'won' && winDimProgress > 0.35)) {
-              ctx.fillStyle = hexStroke;
+              ctx.fillStyle = emptyDotColor;
               ctx.fillRect(Math.round(pos.x - 1), Math.round(drawY + 5), 2, 2);
             }
           }
