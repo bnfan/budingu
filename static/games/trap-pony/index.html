@@ -38,18 +38,18 @@
       --green-bg: #eaf7ee;
       --green-border: #b6dec3;
       --amber: #b4690e;
-      --hex-fill: #7cb972;
-      --hex-lip: #4d8546;
-      --hex-stroke: #91cb88;
-      --hex-occ-fill: #64a05b;
-      --hex-occ-lip: #3e6f38;
-      --hex-occ-stroke: #78b36f;
-      --hex-hover: #93cf89;
-      --hex-dim: #b4ccb0;
-      --hex-dim-lip: #8da988;
-      --hex-dim-stroke: #c4d8c0;
+      --hex-fill: #80bd76;
+      --hex-lip: #4a7f44;
+      --hex-stroke: #5e9657;
+      --hex-occ-fill: #68a45f;
+      --hex-occ-lip: #4a7f44;
+      --hex-occ-stroke: #5e9657;
+      --hex-hover: #96d28c;
+      --hex-dim: #b5cdb1;
+      --hex-dim-lip: #88a383;
+      --hex-dim-stroke: #9eb69a;
       --hex-trapped: #bceca9;
-      --hex-trapped-lip: #58a25b;
+      --hex-trapped-lip: #4a7f44;
       --hex-trapped-stroke: #ffffff;
       --shadow: rgba(24, 56, 28, 0.12);
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -491,7 +491,7 @@
       cursor: pointer;
       touch-action: manipulation;
       image-rendering: pixelated;
-      filter: drop-shadow(0 6px 10px rgba(32, 66, 36, 0.16));
+      filter: none;
     }
 
     html[data-theme="dark"] canvas#board {
@@ -3172,6 +3172,16 @@
       ctx.closePath();
     }
 
+    function drawHexTopBevel(cx, cy, radius) {
+      var a1 = (Math.PI / 180) * 210;
+      var a2 = (Math.PI / 180) * 270;
+      var a3 = (Math.PI / 180) * 330;
+      ctx.beginPath();
+      ctx.moveTo(cx + radius * Math.cos(a1), cy + radius * Math.sin(a1));
+      ctx.lineTo(cx + radius * Math.cos(a2), cy + radius * Math.sin(a2));
+      ctx.lineTo(cx + radius * Math.cos(a3), cy + radius * Math.sin(a3));
+    }
+
     function cssVar(name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
@@ -3357,28 +3367,56 @@
         }
       }
 
-      var tileRad = HEX_R - 1.5;
-      var tileLipOffset = 3.2;
-      var emptyDotColor = isDark ? hexStroke : '#64a05b';
+      var tileRad = isDark ? (HEX_R - 1.5) : (HEX_R - 0.85);
+      var islandOuterR = HEX_R + 0.5;
 
-      // Pass 0: Subtle 3D diorama bevel/lip beneath each hex tile
-      for (var lr = 0; lr < SIZE; lr++) {
-        for (var lc = 0; lc < SIZE; lc++) {
-          var lpos = cellCenter(lr, lc);
-          var lk = lr + ',' + lc;
-          var isTrappedL = Boolean(encSet[lk]);
-          var hasPostL = state.grid[lr][lc] === 1 || state.grid[lr][lc] === 2;
-          drawHexPath(lpos.x, lpos.y + tileLipOffset, tileRad);
-          if (isTrappedL) {
-            ctx.fillStyle = hexTrappedLip;
-          } else if (state.status === 'won' && winDimProgress > 0.3) {
-            ctx.fillStyle = hexDimLip;
-          } else if (hasPostL) {
-            ctx.fillStyle = hexOccLip;
-          } else {
-            ctx.fillStyle = hexLip;
+      // Pass 0: Light = Floating 3D Meadow Island (5px sculpted plinth + uniform carved grooves); Dark = classic 3D lip
+      if (!isDark) {
+        ctx.fillStyle = 'rgba(28, 62, 32, 0.14)';
+        for (var sr = 0; sr < SIZE; sr++) {
+          for (var sc = 0; sc < SIZE; sc++) {
+            var spos = cellCenter(sr, sc);
+            drawHexPath(spos.x, spos.y + 7.2, islandOuterR);
+            ctx.fill();
           }
-          ctx.fill();
+        }
+        for (var br = 0; br < SIZE; br++) {
+          for (var bc = 0; bc < SIZE; bc++) {
+            var bpos = cellCenter(br, bc);
+            var bk = br + ',' + bc;
+            drawHexPath(bpos.x, bpos.y + 4.8, islandOuterR);
+            ctx.fillStyle = (state.status === 'won' && !encSet[bk] && winDimProgress > 0.3) ? hexDimLip : hexLip;
+            ctx.fill();
+          }
+        }
+        for (var gr = 0; gr < SIZE; gr++) {
+          for (var gc = 0; gc < SIZE; gc++) {
+            var gpos = cellCenter(gr, gc);
+            var gk = gr + ',' + gc;
+            drawHexPath(gpos.x, gpos.y, islandOuterR);
+            ctx.fillStyle = (state.status === 'won' && !encSet[gk] && winDimProgress > 0.3) ? hexDimStroke : hexStroke;
+            ctx.fill();
+          }
+        }
+      } else {
+        for (var lr = 0; lr < SIZE; lr++) {
+          for (var lc = 0; lc < SIZE; lc++) {
+            var lpos = cellCenter(lr, lc);
+            var lk = lr + ',' + lc;
+            var isTrappedL = Boolean(encSet[lk]);
+            var hasPostL = state.grid[lr][lc] === 1 || state.grid[lr][lc] === 2;
+            drawHexPath(lpos.x, lpos.y + 3.2, tileRad);
+            if (isTrappedL) {
+              ctx.fillStyle = hexTrappedLip;
+            } else if (state.status === 'won' && winDimProgress > 0.3) {
+              ctx.fillStyle = hexDimLip;
+            } else if (hasPostL) {
+              ctx.fillStyle = hexOccLip;
+            } else {
+              ctx.fillStyle = hexLip;
+            }
+            ctx.fill();
+          }
         }
       }
 
@@ -3452,7 +3490,7 @@
           if (isTrappedCell && bloomProg > 0 && bloomProg < 1) {
             var ease = 1 - Math.pow(1 - bloomProg, 3);
             ctx.save();
-            drawHexPath(pos.x, drawY, (HEX_R - 1.5) * (0.28 + 0.72 * ease));
+            drawHexPath(pos.x, drawY, tileRad * (0.28 + 0.72 * ease));
             ctx.fillStyle = hexTrapped;
             ctx.globalAlpha = 0.4 + 0.6 * ease;
             ctx.fill();
@@ -3465,36 +3503,67 @@
             ctx.restore();
           }
 
-          ctx.save();
-          ctx.lineWidth = (isEditSelected || isEditHoverStump || isEditHoverDest) ? 2.1 : ((isTrappedCell && bloomProg > 0.35) ? 1.85 : (isHovered ? 1.9 : 1.15));
-          ctx.strokeStyle = (isEditSelected || isEditHoverStump || isEditHoverDest)
-            ? editAccent
-            : ((isTrappedCell && bloomProg > 0.35)
-                ? hexTrappedStroke
-                : (isHovered
-                    ? mapleColor
-                    : (state.status === 'won' && !isTrappedCell && winDimProgress > 0.35
-                        ? hexDimStroke
-                        : (hasPost ? hexOccStroke : hexStroke))));
-          if (isEditSelected) ctx.setLineDash([4, 3]);
-          ctx.stroke();
-          ctx.restore();
-
-          // Subtle pixel grass speck on empty cells (replaced by faint r,c coord in edit mode)
-          if (state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC) && !isHovered && !isEditHoverDest) {
-            if (showPreviewCoords) {
+          if (!isDark) {
+            if (isEditSelected || isEditHoverStump || isEditHoverDest) {
               ctx.save();
-              ctx.font = '9.5px ui-monospace, Menlo, Consolas, monospace';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillStyle = mutedColor;
-              ctx.globalAlpha = 0.42;
-              ctx.fillText(k, pos.x, drawY + 1);
+              drawHexPath(pos.x, drawY, tileRad);
+              ctx.lineWidth = 2.1;
+              ctx.strokeStyle = editAccent;
+              if (isEditSelected) ctx.setLineDash([4, 3]);
+              ctx.stroke();
               ctx.restore();
-            } else if (!(isTrappedCell && bloomProg > 0.1) && !(state.status === 'won' && winDimProgress > 0.35)) {
-              ctx.fillStyle = emptyDotColor;
-              ctx.fillRect(Math.round(pos.x - 1), Math.round(drawY + 5), 2, 2);
+            } else if (isTrappedCell && bloomProg > 0.35) {
+              ctx.save();
+              drawHexPath(pos.x, drawY, tileRad);
+              ctx.lineWidth = 1.85;
+              ctx.strokeStyle = hexTrappedStroke;
+              ctx.stroke();
+              ctx.restore();
+            } else if (isHovered) {
+              ctx.save();
+              drawHexPath(pos.x, drawY, tileRad);
+              ctx.lineWidth = 1.85;
+              ctx.strokeStyle = mapleColor;
+              ctx.stroke();
+              ctx.restore();
+            } else {
+              ctx.save();
+              drawHexTopBevel(pos.x, drawY, tileRad);
+              ctx.lineWidth = 1.25;
+              ctx.strokeStyle = (state.status === 'won' && !isTrappedCell && winDimProgress > 0.35)
+                ? 'rgba(255,255,255,0.28)'
+                : (hasPost ? 'rgba(180,232,168,0.34)' : 'rgba(220,250,212,0.44)');
+              ctx.stroke();
+              ctx.restore();
             }
+          } else {
+            ctx.save();
+            drawHexPath(pos.x, drawY, tileRad);
+            ctx.lineWidth = (isEditSelected || isEditHoverStump || isEditHoverDest) ? 2.1 : ((isTrappedCell && bloomProg > 0.35) ? 1.85 : (isHovered ? 1.9 : 1.15));
+            ctx.strokeStyle = (isEditSelected || isEditHoverStump || isEditHoverDest)
+              ? editAccent
+              : ((isTrappedCell && bloomProg > 0.35)
+                  ? hexTrappedStroke
+                  : (isHovered
+                      ? mapleColor
+                      : (state.status === 'won' && !isTrappedCell && winDimProgress > 0.35
+                          ? hexDimStroke
+                          : (hasPost ? hexOccStroke : hexStroke))));
+            if (isEditSelected) ctx.setLineDash([4, 3]);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Faint r,c coord in preview edit mode only (pixel grass speck removed for clean tiles)
+          if (showPreviewCoords && state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC) && !isHovered && !isEditHoverDest) {
+            ctx.save();
+            ctx.font = '9.5px ui-monospace, Menlo, Consolas, monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = mutedColor;
+            ctx.globalAlpha = 0.42;
+            ctx.fillText(k, pos.x, drawY + 1);
+            ctx.restore();
           }
         }
       }
