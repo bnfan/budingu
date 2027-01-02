@@ -6,24 +6,35 @@
   <title>围住小野马 · 布丁谷每日逻辑挑战</title>
   <style>
     :root {
-      --bg: #faf9f5;
+      --bg: #f6f3ea;
+      --bg-soft: #eee9db;
       --surface: #ffffff;
-      --border: #e5e2d9;
-      --border-soft: #efede6;
+      --border: #e2ddd0;
+      --border-soft: #ece7da;
       --ink: #262522;
       --muted: #6f6c64;
       --maple: #c44b25;
-      --maple-soft: rgba(196, 75, 37, 0.1);
+      --maple-bg: rgba(196, 75, 37, 0.08);
+      --maple-soft: rgba(196, 75, 37, 0.12);
       --green: #2d8a4e;
-      --green-bg: #eef8f1;
-      --green-border: #bfe3cb;
+      --green-bg: #eaf7ee;
+      --green-border: #b6dec3;
       --amber: #b4690e;
-      --hex-fill: #edf3e5;
-      --hex-stroke: #ccd8be;
-      --hex-edge-fill: #e7efe0;
-      --hex-hover: #d8e8c6;
-      --hex-trapped: #d6f0dc;
-      --hex-trapped-stroke: #3aa05f;
+      --hex-fill: #e0edcf;
+      --hex-fill-alt1: #e6f2d6;
+      --hex-fill-alt2: #d8e8c5;
+      --hex-lip: #b4c89f;
+      --hex-stroke: #c4d5b0;
+      --hex-edge-fill: #edf3de;
+      --hex-edge-lip: #c7d4b3;
+      --hex-edge-stroke: #cedab9;
+      --hex-hover: #cde3b5;
+      --hex-dim: #e9ebe2;
+      --hex-dim-lip: #d6d9ce;
+      --hex-dim-stroke: #d9dcd2;
+      --hex-trapped: #c6eccf;
+      --hex-trapped-lip: #76ba89;
+      --hex-trapped-stroke: #2f9653;
       --shadow: rgba(38, 37, 34, 0.08);
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -32,25 +43,36 @@
     }
 
     html[data-theme="dark"] {
-      --bg: #141517;
-      --surface: #1c1e22;
-      --border: #2e3239;
-      --border-soft: #252930;
+      --bg: #131614;
+      --bg-soft: #1a1f1c;
+      --surface: #1b201d;
+      --border: #2c352f;
+      --border-soft: #232b26;
       --ink: #ebeae6;
-      --muted: #989ca6;
+      --muted: #98a29b;
       --maple: #e06b44;
-      --maple-soft: rgba(224, 107, 68, 0.16);
+      --maple-bg: rgba(224, 107, 68, 0.14);
+      --maple-soft: rgba(224, 107, 68, 0.18);
       --green: #4ec478;
-      --green-bg: rgba(78, 196, 120, 0.12);
-      --green-border: rgba(78, 196, 120, 0.32);
+      --green-bg: rgba(78, 196, 120, 0.14);
+      --green-border: rgba(78, 196, 120, 0.34);
       --amber: #e2a246;
-      --hex-fill: #202722;
-      --hex-stroke: #334036;
-      --hex-edge-fill: #1c231e;
-      --hex-hover: #2d3c30;
-      --hex-trapped: #1d3c28;
-      --hex-trapped-stroke: #4ec478;
-      --shadow: rgba(0, 0, 0, 0.32);
+      --hex-fill: #202c24;
+      --hex-fill-alt1: #243228;
+      --hex-fill-alt2: #1c2720;
+      --hex-lip: #121a15;
+      --hex-stroke: #324438;
+      --hex-edge-fill: #263329;
+      --hex-edge-lip: #162019;
+      --hex-edge-stroke: #3a4e3f;
+      --hex-hover: #2f4335;
+      --hex-dim: #181d1a;
+      --hex-dim-lip: #101412;
+      --hex-dim-stroke: #242c27;
+      --hex-trapped: #1b432a;
+      --hex-trapped-lip: #112b1b;
+      --hex-trapped-stroke: #4ed07d;
+      --shadow: rgba(0, 0, 0, 0.34);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -163,46 +185,125 @@
       cursor: not-allowed;
     }
 
-    /* Below-Board Personal Stats 3-Column Strip */
-    .personal-stats-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .personal-stat-card {
-      background: var(--surface);
-      border: 1px solid var(--border-soft);
-      border-radius: 8px;
-      padding: 7px 6px;
-      text-align: center;
+    /* Tactile 12-Post Inventory Rack & Quiet Meta Strip */
+    .post-rack-wrap {
+      max-width: 100%;
+      margin: 6px auto 0;
       display: flex;
       flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .post-rack {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .post-rack.is-low {
+      background: var(--maple-bg);
+      border-color: rgba(196, 75, 37, 0.36);
+    }
+
+    .post-rack-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .post-rack-count {
+      font-family: var(--mono);
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .post-rack-count.is-low {
+      color: var(--maple);
+    }
+
+    .post-pips {
+      display: inline-flex;
       align-items: center;
       gap: 2px;
     }
 
-    .personal-stat-label {
-      font-size: 11px;
-      color: var(--muted);
-      line-height: 1.2;
+    @keyframes postLowPulse {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-1.5px) scale(1.05); }
     }
 
-    .personal-stat-val {
+    .post-pip {
+      display: inline-block;
+      width: 20px;
+      height: 18px;
+      flex: 0 0 auto;
+      background-image: var(--post-sprite-url);
+      background-repeat: no-repeat;
+      background-position: center bottom;
+      background-size: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      filter: drop-shadow(0 1px 0 rgba(74, 35, 16, 0.22));
+      transition: transform 0.18s ease, opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    .post-pip.is-used {
+      opacity: 0.2;
+      filter: grayscale(1) brightness(0.95);
+      transform: scale(0.84) translateY(1px);
+    }
+
+    html[data-theme="dark"] .post-pip.is-used {
+      opacity: 0.24;
+      filter: grayscale(1) brightness(0.75);
+    }
+
+    .post-rack.is-low .post-pip:not(.is-used) {
+      filter: drop-shadow(0 0 2.5px rgba(196, 75, 37, 0.65));
+      animation: postLowPulse 1.35s ease-in-out infinite;
+    }
+
+    .meta-strip {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .meta-strip-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .meta-strip-val {
       font-family: var(--mono);
-      font-size: 15px;
       font-weight: 700;
       color: var(--ink);
-      line-height: 1.25;
     }
 
-    .personal-stat-val.is-low {
-      color: var(--maple);
-    }
-
-    .personal-stat-val.is-accent {
+    .meta-strip-val.is-accent {
       color: var(--green);
+    }
+
+    .meta-strip-dot {
+      opacity: 0.45;
     }
 
     .stat-cap {
@@ -213,22 +314,22 @@
 
     /* Below-Board Centered Large Thumb Buttons */
     .bottom-actions {
-      max-width: 340px;
-      margin: 10px auto 0;
+      max-width: 300px;
+      margin: 9px auto 0;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }
 
     .action-btn {
-      min-height: 44px;
-      padding: 9px 14px;
+      min-height: 40px;
+      padding: 8px 14px;
       border-radius: 10px;
-      border: 1.5px solid var(--border);
+      border: 1px solid var(--border);
       background: var(--surface);
       color: var(--ink);
       font-family: inherit;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
@@ -236,6 +337,7 @@
       justify-content: center;
       gap: 6px;
       touch-action: manipulation;
+      box-shadow: 0 1px 2px var(--shadow);
       transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease, transform 0.08s ease;
     }
 
@@ -254,17 +356,17 @@
       cursor: not-allowed;
     }
 
-    /* Board Container */
+    /* Borderless Seamless Meadow Diorama Stage */
     .board-wrap {
       position: relative;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 6px 4px;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 2px 0;
       display: flex;
       flex-direction: column;
       align-items: center;
-      box-shadow: 0 2px 8px var(--shadow);
+      box-shadow: none;
     }
 
     canvas#board {
@@ -1139,29 +1241,43 @@
         margin-bottom: 6px;
       }
       .board-wrap {
-        padding: 4px 0;
-        border-radius: 8px;
+        padding: 0;
       }
       canvas#board {
         max-width: 100%;
       }
-      .personal-stats-grid {
+      .post-rack {
         gap: 6px;
-        margin-top: 8px;
+        padding: 5px 9px;
       }
-      .personal-stat-card {
-        padding: 6px 4px;
+      .post-pips {
+        gap: 1.5px;
       }
-      .personal-stat-val {
-        font-size: 14px;
+      .post-pip {
+        width: 18px;
+        height: 16px;
       }
       .bottom-actions {
-        margin-top: 9px;
+        margin-top: 8px;
         gap: 8px;
       }
       .action-btn {
-        min-height: 46px;
-        font-size: 14.5px;
+        min-height: 44px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-width: 375px) {
+      .post-rack {
+        gap: 5px;
+        padding: 4px 8px;
+      }
+      .post-pips {
+        gap: 1px;
+      }
+      .post-pip {
+        width: 16px;
+        height: 14px;
       }
     }
   </style>
@@ -1196,18 +1312,10 @@
     </div>
 
     <div class="stage-bottom">
-      <div class="personal-stats-grid" id="personal-stats">
-        <div class="personal-stat-card">
-          <span class="personal-stat-label">剩余木桩</span>
-          <span class="personal-stat-val"><span id="stat-steps">12</span><span class="stat-cap">/12</span></span>
-        </div>
-        <div class="personal-stat-card">
-          <span class="personal-stat-label">今日最佳</span>
-          <span class="personal-stat-val" id="stat-best">--</span>
-        </div>
-        <div class="personal-stat-card">
-          <span class="personal-stat-label">连胜</span>
-          <span class="personal-stat-val" id="stat-streak">0 天</span>
+      <div class="post-rack-wrap" id="personal-stats">
+        <div class="post-rack" id="post-rack" aria-label="剩余木桩">
+          <span class="post-rack-label">木桩 <span class="post-rack-count"><span id="stat-steps">12</span><span class="stat-cap">/12</span></span></span>
+          <div class="post-pips" id="post-pips" aria-hidden="true"></div>
         </div>
       </div>
 
@@ -1216,7 +1324,13 @@
         <button type="button" class="action-btn" id="btn-restart" title="重新开始本局 (R)">↻ 重来</button>
       </div>
 
-      <div class="kbd-hints">快捷键：Z 悔棋 · R 重来</div>
+      <div class="meta-strip" id="meta-strip">
+        <span class="meta-strip-item">今日最佳 <span class="meta-strip-val" id="stat-best">--</span></span>
+        <span class="meta-strip-dot">·</span>
+        <span class="meta-strip-item">连胜 <span class="meta-strip-val" id="stat-streak">0 天</span></span>
+        <span class="meta-strip-dot">·</span>
+        <span class="meta-strip-item" title="点击小野马可预览它当前的逃跑方向">点小马看路线</span>
+      </div>
 
       <div class="replay-controls" id="replay-controls">
         <div class="replay-btn-row">
@@ -1397,9 +1511,10 @@
     }
 
     // -----------------------------------------------------------------------
-    // 2. Retro 8-bit Web Audio Synthesizer (Zero External Audio Files)
+    // 2. Organic Pasture Web Audio Foley (Wood, Hooves & Marimba — Zero Files)
     // -----------------------------------------------------------------------
     var audioCtx = null;
+    var audioNoiseBuf = null;
     var soundEnabled = true;
     try {
       var savedGlobalSound = localStorage.getItem('budingu-game-sound');
@@ -1422,39 +1537,131 @@
       return audioCtx;
     }
 
-    function playTone(freq, duration, type, volume, delay) {
-      var ctx = ensureAudio();
-      if (!ctx) return;
-      var t0 = ctx.currentTime + (delay || 0);
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = type || 'square';
-      osc.frequency.setValueAtTime(freq, t0);
-      gain.gain.setValueAtTime(volume || 0.05, t0);
-      gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t0);
-      osc.stop(t0 + duration + 0.01);
+    function getNoiseBuffer(ac) {
+      if (audioNoiseBuf) return audioNoiseBuf;
+      var len = Math.floor(ac.sampleRate * 0.06);
+      var buf = ac.createBuffer(1, len, ac.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+      }
+      audioNoiseBuf = buf;
+      return buf;
     }
 
+    function playFilteredNoise(freq, q, duration, volume, delay) {
+      var ac = ensureAudio();
+      if (!ac) return;
+      var t0 = ac.currentTime + (delay || 0);
+      var src = ac.createBufferSource();
+      src.buffer = getNoiseBuffer(ac);
+      var filter = ac.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(freq, t0);
+      filter.Q.setValueAtTime(q || 2.2, t0);
+      var gain = ac.createGain();
+      gain.gain.setValueAtTime(volume || 0.08, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ac.destination);
+      src.start(t0);
+      src.stop(t0 + duration + 0.01);
+    }
+
+    function playMarimbaNote(freq, duration, volume, delay) {
+      var ac = ensureAudio();
+      if (!ac) return;
+      var t0 = ac.currentTime + (delay || 0);
+      var osc1 = ac.createOscillator();
+      var osc2 = ac.createOscillator();
+      var g1 = ac.createGain();
+      var g2 = ac.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, t0);
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, t0);
+      g1.gain.setValueAtTime(0.0001, t0);
+      g1.gain.linearRampToValueAtTime(volume || 0.08, t0 + 0.008);
+      g1.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+      g2.gain.setValueAtTime(0.0001, t0);
+      g2.gain.linearRampToValueAtTime((volume || 0.08) * 0.22, t0 + 0.005);
+      g2.gain.exponentialRampToValueAtTime(0.001, t0 + duration * 0.42);
+      osc1.connect(g1);
+      osc2.connect(g2);
+      g1.connect(ac.destination);
+      g2.connect(ac.destination);
+      osc1.start(t0);
+      osc2.start(t0);
+      osc1.stop(t0 + duration + 0.02);
+      osc2.stop(t0 + duration + 0.02);
+    }
+
+    // Crisp wooden fence-stake thud into soft meadow earth
     function sfxPlace() {
-      playTone(220, 0.055, 'triangle', 0.09, 0);
-      playTone(330, 0.05, 'square', 0.04, 0.025);
+      var ac = ensureAudio();
+      if (!ac) return;
+      var t0 = ac.currentTime;
+      var osc = ac.createOscillator();
+      var gain = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(205, t0);
+      osc.frequency.exponentialRampToValueAtTime(86, t0 + 0.072);
+      gain.gain.setValueAtTime(0.14, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.078);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.085);
+      playFilteredNoise(1050, 2.4, 0.024, 0.09, 0);
     }
+
+    // Light double pony hoof clop ("da-da")
     function sfxStep() {
-      playTone(440, 0.045, 'square', 0.035, 0.06);
+      playFilteredNoise(1450, 3.0, 0.018, 0.045, 0.045);
+      playMarimbaNote(330, 0.04, 0.032, 0.045);
+      playFilteredNoise(1720, 3.2, 0.016, 0.038, 0.095);
+      playMarimbaNote(410, 0.038, 0.026, 0.095);
     }
+
+    // Soft wooden pluck when pulling up a stake via undo
+    function sfxUndo() {
+      var ac = ensureAudio();
+      if (!ac) return;
+      var t0 = ac.currentTime;
+      var osc = ac.createOscillator();
+      var gain = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(155, t0);
+      osc.frequency.exponentialRampToValueAtTime(280, t0 + 0.055);
+      gain.gain.setValueAtTime(0.075, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.062);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.07);
+    }
+
+    // Gentle friendly chime when tapping the pony to peek escape trail
+    function sfxPonyTap() {
+      playMarimbaNote(587.33, 0.09, 0.045, 0);
+      playMarimbaNote(783.99, 0.12, 0.04, 0.055);
+    }
+
+    // Warm sunlit marimba arpeggio on pasture enclosure
     function sfxWin() {
-      playTone(523.25, 0.09, 'square', 0.05, 0);
-      playTone(659.25, 0.09, 'square', 0.05, 0.09);
-      playTone(783.99, 0.11, 'square', 0.05, 0.18);
-      playTone(1046.5, 0.22, 'square', 0.055, 0.29);
+      playMarimbaNote(523.25, 0.24, 0.085, 0);
+      playMarimbaNote(659.25, 0.26, 0.085, 0.085);
+      playMarimbaNote(783.99, 0.30, 0.09, 0.17);
+      playMarimbaNote(987.77, 0.32, 0.075, 0.255);
+      playMarimbaNote(1046.5, 0.48, 0.095, 0.34);
     }
+
+    // Gentle descending marimba notes when pony escapes
     function sfxLose() {
-      playTone(392, 0.1, 'sawtooth', 0.045, 0);
-      playTone(311, 0.12, 'sawtooth', 0.045, 0.11);
-      playTone(233, 0.24, 'sawtooth', 0.045, 0.23);
+      playMarimbaNote(392.0, 0.22, 0.075, 0);
+      playMarimbaNote(329.63, 0.26, 0.07, 0.12);
+      playMarimbaNote(261.63, 0.36, 0.075, 0.25);
     }
 
     // -----------------------------------------------------------------------
@@ -2210,6 +2417,7 @@
       placedPop: null, // {r, c, start}
       winBloom: null, // {start, rings, maxRing}
       roam: null, // post-win pasture roaming state
+      escapeHintUntil: 0, // tap-pony escape-direction preview timestamp
       particles: [],
       blinkUntil: 0,
       nextBlink: performance.now() + 2600,
@@ -2506,6 +2714,7 @@
       anim.placedPop = null;
       anim.winBloom = null;
       anim.roam = null;
+      anim.escapeHintUntil = 0;
       anim.particles = [];
       updateUI();
       draw();
@@ -2525,22 +2734,47 @@
       state.usedUndo = true;
       anim.ponyFrom = null;
       anim.ponyTo = null;
+      anim.escapeHintUntil = 0;
+      sfxUndo();
       updateUI();
       draw();
     }
 
-    function spawnDust(px, py) {
-      for (var i = 0; i < 6; i++) {
-        var ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
+    function spawnDust(px, py, kind) {
+      var isHoof = kind === 'hoof';
+      var count = isHoof ? 4 : 8;
+      var colors = isHoof
+        ? ['#c7b595', '#8ac284', '#b49a73']
+        : ['#c98650', '#9d4821', '#69c67c', '#46aa61', '#d6b68a'];
+      for (var i = 0; i < count; i++) {
+        var ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.55;
+        var spd = isHoof ? (0.45 + Math.random() * 0.65) : (0.85 + Math.random() * 1.35);
         anim.particles.push({
-          x: px,
-          y: py,
-          vx: Math.cos(ang) * (0.9 + Math.random() * 1.1),
-          vy: Math.sin(ang) * (0.7 + Math.random() * 1.0) - 0.5,
+          x: px + (Math.random() - 0.5) * 4,
+          y: py + (isHoof ? 8 : 2),
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * (spd * 0.75) - (isHoof ? 0.35 : 0.9),
           life: 1,
-          size: 3 + Math.floor(Math.random() * 2),
+          size: isHoof ? 2.5 : (2.5 + Math.floor(Math.random() * 2)),
+          color: colors[i % colors.length],
         });
       }
+    }
+
+    // Read-only trace of the pony's current greedy shortest escape trail (for tap/hover peek)
+    function computePonyEscapeTrail(grid, startR, startC) {
+      var trail = [[startR, startC]];
+      var cr = startR;
+      var cc = startC;
+      for (var step = 0; step < 6; step++) {
+        if (isEdge(cr, cc)) break;
+        var dec = choosePonyMove(grid, cr, cc);
+        if (!dec || dec.trapped || dec.escaped || !dec.move) break;
+        cr = dec.move.r;
+        cc = dec.move.c;
+        trail.push([cr, cc]);
+      }
+      return trail;
     }
 
     function recordDailyWin() {
@@ -2621,9 +2855,17 @@
         return;
       }
       if (!state || state.status !== 'playing') return;
+      if (r === state.ponyR && c === state.ponyC) {
+        // Tap pony to peek its current escape trajectory (inspired by enclose.horse)
+        anim.escapeHintUntil = performance.now() + 2600;
+        sfxPonyTap();
+        draw();
+        return;
+      }
       if (state.steps >= MAX_POSTS) return;
-      if (r === state.ponyR && c === state.ponyC) return;
       if (state.grid[r][c] !== 0) return;
+
+      anim.escapeHintUntil = 0;
 
       // Snapshot for undo
       state.history.push({
@@ -2668,6 +2910,7 @@
         scheduleResultModal();
       } else {
         var oldPos = cellCenter(state.ponyR, state.ponyC);
+        spawnDust(oldPos.x, oldPos.y, 'hoof');
         state.ponyR = decision.move.r;
         state.ponyC = decision.move.c;
         var newPos = cellCenter(state.ponyR, state.ponyC);
@@ -2908,16 +3151,37 @@
       ctx.restore();
     }
 
+    // Deterministic 3-tone natural meadow grass variation per cell
+    var CELL_GRASS_TONE = (function () {
+      var arr = [];
+      for (var r = 0; r < SIZE; r++) {
+        var row = [];
+        for (var c = 0; c < SIZE; c++) {
+          row.push(hashString('tile-tone-' + r + '-' + c) % 3);
+        }
+        arr.push(row);
+      }
+      return arr;
+    })();
+
     function draw(nowTs) {
       if (!state) return;
       var now = nowTs || performance.now();
       ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-      var hexFill = cssVar('--hex-fill');
+      var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      var hexFills = [cssVar('--hex-fill'), cssVar('--hex-fill-alt1'), cssVar('--hex-fill-alt2')];
+      var hexLip = cssVar('--hex-lip');
       var hexEdgeFill = cssVar('--hex-edge-fill');
+      var hexEdgeLip = cssVar('--hex-edge-lip');
+      var hexEdgeStroke = cssVar('--hex-edge-stroke');
       var hexStroke = cssVar('--hex-stroke');
       var hexHover = cssVar('--hex-hover');
+      var hexDim = cssVar('--hex-dim');
+      var hexDimLip = cssVar('--hex-dim-lip');
+      var hexDimStroke = cssVar('--hex-dim-stroke');
       var hexTrapped = cssVar('--hex-trapped');
+      var hexTrappedLip = cssVar('--hex-trapped-lip');
       var hexTrappedStroke = cssVar('--hex-trapped-stroke');
       var mapleColor = cssVar('--maple');
       var mutedColor = cssVar('--muted');
@@ -2927,12 +3191,55 @@
       var editAccent = '#7c3aed';
 
       var encSet = {};
+      var encPerimeterSet = {};
       var bloomMap = {};
+      var winDimProgress = 0;
       if (state.status === 'won') {
-        state.enclosure.forEach(function (p) { encSet[p[0] + ',' + p[1]] = true; });
+        state.enclosure.forEach(function (p) {
+          encSet[p[0] + ',' + p[1]] = true;
+          var nbs = getNeighbors(p[0], p[1]);
+          for (var ni = 0; ni < nbs.length; ni++) {
+            encPerimeterSet[nbs[ni][0] + ',' + nbs[ni][1]] = true;
+          }
+        });
+        winDimProgress = anim.winBloom
+          ? Math.max(0, Math.min(1, (now - anim.winBloom.start) / 420))
+          : 1;
       }
 
-      // Pass 1: Draw all 81 hex tiles (base grass + win bloom ripple)
+      // Compute threatened 1-step-to-edge exit cells when playing
+      var dangerExitSet = {};
+      if (state.status === 'playing' && !isEditActive) {
+        var ponyNbs = getNeighbors(state.ponyR, state.ponyC);
+        for (var di = 0; di < ponyNbs.length; di++) {
+          var dr = ponyNbs[di][0], dc = ponyNbs[di][1];
+          if (isEdge(dr, dc) && state.grid[dr][dc] === 0) {
+            dangerExitSet[dr + ',' + dc] = true;
+          }
+        }
+      }
+
+      // Pass 0: Subtle 3D diorama bevel/lip beneath each hex tile
+      for (var lr = 0; lr < SIZE; lr++) {
+        for (var lc = 0; lc < SIZE; lc++) {
+          var lpos = cellCenter(lr, lc);
+          var lk = lr + ',' + lc;
+          var isTrappedL = Boolean(encSet[lk]);
+          drawHexPath(lpos.x, lpos.y + 3.2, HEX_R - 1.5);
+          if (isTrappedL) {
+            ctx.fillStyle = hexTrappedLip;
+          } else if (state.status === 'won' && winDimProgress > 0.3) {
+            ctx.fillStyle = hexDimLip;
+          } else if (isEdge(lr, lc)) {
+            ctx.fillStyle = hexEdgeLip;
+          } else {
+            ctx.fillStyle = hexLip;
+          }
+          ctx.fill();
+        }
+      }
+
+      // Pass 1: Draw all 81 hex tiles (living 3-tone grass, open edge, spotlight dim, win bloom)
       for (var r = 0; r < SIZE; r++) {
         for (var c = 0; c < SIZE; c++) {
           var pos = cellCenter(r, c);
@@ -2942,6 +3249,8 @@
           var isEditHoverDest = Boolean(isEditActive && previewSelectedStump && hoverCell && hoverCell.r === r && hoverCell.c === c && state.grid[r][c] === 0 && !(r === START_R && c === START_C));
           var isHovered = !isEditActive && hoverCell && hoverCell.r === r && hoverCell.c === c && state.status === 'playing' && state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC);
           var isTrappedCell = Boolean(encSet[k]);
+          var isDangerExit = Boolean(dangerExitSet[k]);
+          var drawY = isHovered ? (pos.y + 1.1) : pos.y;
 
           var bloomProg = isTrappedCell ? 1 : 0;
           if (isTrappedCell && anim.winBloom && anim.winBloom.rings[k] !== undefined) {
@@ -2951,7 +3260,7 @@
           }
           if (isTrappedCell) bloomMap[k] = bloomProg;
 
-          drawHexPath(pos.x, pos.y, HEX_R - 1.5);
+          drawHexPath(pos.x, drawY, HEX_R - 1.5);
           if (isEditSelected) {
             ctx.fillStyle = 'rgba(124, 58, 237, 0.20)';
           } else if (isEditHoverDest) {
@@ -2960,18 +3269,46 @@
             ctx.fillStyle = hexTrapped;
           } else if (isHovered) {
             ctx.fillStyle = hexHover;
+          } else if (state.status === 'won' && !isTrappedCell && winDimProgress > 0.35) {
+            ctx.fillStyle = hexDim;
           } else if (isEdge(r, c)) {
             ctx.fillStyle = hexEdgeFill;
           } else {
-            ctx.fillStyle = hexFill;
+            ctx.fillStyle = hexFills[CELL_GRASS_TONE[r][c]];
           }
           ctx.fill();
+
+          // Soft spotlight recess on outside tiles during win transition
+          if (state.status === 'won' && !isTrappedCell && winDimProgress > 0 && winDimProgress <= 0.35) {
+            ctx.save();
+            ctx.globalAlpha = winDimProgress / 0.35;
+            ctx.fillStyle = hexDim;
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Breathing warm danger halo on 1-step-to-edge threatened exit hexes
+          if (isDangerExit) {
+            var pulse = 0.5 + 0.5 * Math.sin(now / 240);
+            ctx.save();
+            drawHexPath(pos.x, drawY, HEX_R - 2.2);
+            ctx.fillStyle = isDark
+              ? ('rgba(224, 107, 68, ' + (0.14 + 0.14 * pulse).toFixed(3) + ')')
+              : ('rgba(196, 75, 37, ' + (0.10 + 0.11 * pulse).toFixed(3) + ')');
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = isDark
+              ? ('rgba(224, 107, 68, ' + (0.55 + 0.35 * pulse).toFixed(3) + ')')
+              : ('rgba(196, 75, 37, ' + (0.48 + 0.34 * pulse).toFixed(3) + ')');
+            ctx.stroke();
+            ctx.restore();
+          }
 
           // Expanding lush meadow ripple inside newly enclosed hexes
           if (isTrappedCell && bloomProg > 0 && bloomProg < 1) {
             var ease = 1 - Math.pow(1 - bloomProg, 3);
             ctx.save();
-            drawHexPath(pos.x, pos.y, (HEX_R - 1.5) * (0.28 + 0.72 * ease));
+            drawHexPath(pos.x, drawY, (HEX_R - 1.5) * (0.28 + 0.72 * ease));
             ctx.fillStyle = hexTrapped;
             ctx.globalAlpha = 0.4 + 0.6 * ease;
             ctx.fill();
@@ -2985,15 +3322,21 @@
           }
 
           ctx.save();
-          ctx.lineWidth = (isEditSelected || isEditHoverStump || isEditHoverDest) ? 2.1 : ((isTrappedCell && bloomProg > 0.35) ? 1.8 : 1.25);
+          ctx.lineWidth = (isEditSelected || isEditHoverStump || isEditHoverDest) ? 2.1 : ((isTrappedCell && bloomProg > 0.35) ? 1.85 : (isHovered ? 1.9 : 1.15));
           ctx.strokeStyle = (isEditSelected || isEditHoverStump || isEditHoverDest)
             ? editAccent
-            : ((isTrappedCell && bloomProg > 0.35) ? hexTrappedStroke : (isHovered ? mapleColor : hexStroke));
+            : ((isTrappedCell && bloomProg > 0.35)
+                ? hexTrappedStroke
+                : (isHovered
+                    ? mapleColor
+                    : (state.status === 'won' && !isTrappedCell && winDimProgress > 0.35
+                        ? hexDimStroke
+                        : (isEdge(r, c) ? hexEdgeStroke : hexStroke))));
           if (isEditSelected) ctx.setLineDash([4, 3]);
           ctx.stroke();
           ctx.restore();
 
-          // Subtle pixel grass dot on empty cells (replaced by faint r,c coord in edit mode)
+          // Subtle pixel grass speck on empty cells (replaced by faint r,c coord in edit mode)
           if (state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC) && !isHovered && !isEditHoverDest) {
             if (showPreviewCoords) {
               ctx.save();
@@ -3002,13 +3345,56 @@
               ctx.textBaseline = 'middle';
               ctx.fillStyle = mutedColor;
               ctx.globalAlpha = 0.42;
-              ctx.fillText(k, pos.x, pos.y + 1);
+              ctx.fillText(k, pos.x, drawY + 1);
               ctx.restore();
-            } else if (!(isTrappedCell && bloomProg > 0.1)) {
-              ctx.fillStyle = hexStroke;
-              ctx.fillRect(Math.round(pos.x - 1), Math.round(pos.y + 5), 2, 2);
+            } else if (!(isTrappedCell && bloomProg > 0.1) && !(state.status === 'won' && winDimProgress > 0.35)) {
+              ctx.fillStyle = isEdge(r, c) ? hexEdgeStroke : hexStroke;
+              ctx.fillRect(Math.round(pos.x - 1), Math.round(drawY + 5), 2, 2);
             }
           }
+        }
+      }
+
+      // Pass 1.3: Tap / Hover Pony Escape-Route Shimmer (enclose.horse inspired)
+      var isHoveringPony = Boolean(
+        !isEditActive &&
+        state.status === 'playing' &&
+        hoverCell &&
+        hoverCell.r === state.ponyR &&
+        hoverCell.c === state.ponyC
+      );
+      var showEscapeTrail = Boolean(
+        !isEditActive &&
+        state.status === 'playing' &&
+        (isHoveringPony || now < anim.escapeHintUntil)
+      );
+      if (showEscapeTrail) {
+        var trail = computePonyEscapeTrail(state.grid, state.ponyR, state.ponyC);
+        if (trail.length > 1) {
+          var trailFade = isHoveringPony ? 1 : Math.max(0, Math.min(1, (anim.escapeHintUntil - now) / 480));
+          ctx.save();
+          ctx.globalAlpha = 0.78 * trailFade;
+          ctx.strokeStyle = mapleColor;
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.setLineDash([5, 6]);
+          ctx.lineDashOffset = -(now * 0.025);
+          ctx.beginPath();
+          for (var ti = 0; ti < trail.length; ti++) {
+            var tp = cellCenter(trail[ti][0], trail[ti][1]);
+            if (ti === 0) ctx.moveTo(tp.x, tp.y + 3);
+            else ctx.lineTo(tp.x, tp.y + 3);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+          // Highlight exit target ring at trail end
+          var endPt = cellCenter(trail[trail.length - 1][0], trail[trail.length - 1][1]);
+          ctx.fillStyle = mapleColor;
+          ctx.beginPath();
+          ctx.arc(endPt.x, endPt.y + 3, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
       }
 
@@ -3024,23 +3410,29 @@
           var ok = or + ',' + oc;
           var isEditHoverDest3 = Boolean(isEditActive && previewSelectedStump && hoverCell && hoverCell.r === or && hoverCell.c === oc && state.grid[or][oc] === 0 && !(or === START_R && oc === START_C));
           var isHovered3 = !isEditActive && hoverCell && hoverCell.r === or && hoverCell.c === oc && state.status === 'playing' && state.grid[or][oc] === 0 && !(or === state.ponyR && oc === state.ponyC);
+          // Spotlight focus on win: perimeter stumps/posts stay 100% vivid; distant outer obstacles softly recede
+          var obsAlpha = (state.status === 'won' && !encPerimeterSet[ok])
+            ? (1 - 0.44 * winDimProgress)
+            : 1;
 
           if (isEditHoverDest3) {
             drawSpriteCentered(SPRITE_OLD_STUMP, opos.x, opos.y - 2, 36, 0.52);
           } else if (isHovered3) {
-            drawSpriteCentered(SPRITE_PLAYER_POST, opos.x, opos.y - 2, 34, 0.42);
+            drawSpriteCentered(SPRITE_PLAYER_POST, opos.x, opos.y - 1, 35, 0.48);
           }
 
           if (state.grid[or][oc] === 1) {
-            drawSpriteCentered(SPRITE_OLD_STUMP, opos.x, opos.y - 2, 36, 1);
+            drawSpriteCentered(SPRITE_OLD_STUMP, opos.x, opos.y - 2, 36, obsAlpha);
           } else if (state.grid[or][oc] === 2) {
             var popScale = 1;
+            var popDropY = 0;
             if (anim.placedPop && anim.placedPop.r === or && anim.placedPop.c === oc) {
-              var pt = Math.min(1, (now - anim.placedPop.start) / 170);
-              popScale = pt < 0.5 ? (0.65 + 0.52 * (pt / 0.5)) : (1.17 - 0.17 * ((pt - 0.5) / 0.5));
+              var pt = Math.min(1, (now - anim.placedPop.start) / 180);
+              popScale = pt < 0.45 ? (0.72 + 0.42 * (pt / 0.45)) : (1.14 - 0.14 * ((pt - 0.45) / 0.55));
+              popDropY = pt < 0.4 ? (-5.5 * (1 - pt / 0.4)) : 0;
               if (pt >= 1) anim.placedPop = null;
             }
-            drawSpriteCentered(SPRITE_PLAYER_POST, opos.x, opos.y - 2, Math.round(36 * popScale), 1);
+            drawSpriteCentered(SPRITE_PLAYER_POST, opos.x, opos.y - 2 + popDropY, Math.round(36 * popScale), obsAlpha);
             if (replay && replay.active && state.moveOrderMap) {
               var ord = state.moveOrderMap[ok];
               if (ord) {
@@ -3159,8 +3551,8 @@
           continue;
         }
         ctx.save();
-        ctx.globalAlpha = part.life * 0.7;
-        ctx.fillStyle = '#c99b66';
+        ctx.globalAlpha = part.life * 0.78;
+        ctx.fillStyle = part.color || '#c99b66';
         ctx.fillRect(Math.round(part.x), Math.round(part.y), part.size, part.size);
         ctx.restore();
       }
@@ -3286,7 +3678,36 @@
     var elBoardReplayNotice = document.getElementById('board-replay-notice');
     var elHudTop = document.getElementById('hud-top');
     var elPersonalStats = document.getElementById('personal-stats');
+    var elPostRack = document.getElementById('post-rack');
+    var elPostPips = document.getElementById('post-pips');
+    var elMetaStrip = document.getElementById('meta-strip');
     var elBottomActions = document.getElementById('bottom-actions');
+
+    // Export the exact in-game pixel-art maple fence post sprite (16x14 active bounds, 4x crisp scale)
+    // so the 12-post rack indicators match the board posts pixel-for-pixel.
+    function buildPostRackSpriteUrl() {
+      var scale = 4;
+      var c = document.createElement('canvas');
+      c.width = 16 * scale;
+      c.height = 14 * scale;
+      var cctx = c.getContext('2d');
+      cctx.imageSmoothingEnabled = false;
+      cctx.drawImage(SPRITE_PLAYER_POST, 0, 0, 16, 14, 0, 0, 16 * scale, 14 * scale);
+      return c.toDataURL('image/png');
+    }
+
+    var postPipEls = [];
+    if (elPostPips) {
+      try {
+        elPostPips.style.setProperty('--post-sprite-url', 'url("' + buildPostRackSpriteUrl() + '")');
+      } catch (e) {}
+      for (var pIdx = 0; pIdx < MAX_POSTS; pIdx++) {
+        var pip = document.createElement('span');
+        pip.className = 'post-pip';
+        elPostPips.appendChild(pip);
+        postPipEls.push(pip);
+      }
+    }
     var elBtnReplayBar = document.getElementById('btn-replay-bar');
     var elReplayBar = document.getElementById('replay-bar');
     var elReplayTitle = document.getElementById('replay-title');
@@ -3907,6 +4328,7 @@
       if (elHudTop) elHudTop.style.display = 'none';
       if (elStatus) elStatus.style.display = 'none';
       if (elPersonalStats) elPersonalStats.style.display = 'none';
+      if (elMetaStrip) elMetaStrip.style.display = 'none';
       if (elBottomActions) elBottomActions.style.display = 'none';
       if (elReplayBar) elReplayBar.classList.add('is-active');
       if (elReplayControls) elReplayControls.classList.add('is-active');
@@ -3933,6 +4355,7 @@
       if (elHudTop) elHudTop.style.display = '';
       if (elStatus) elStatus.style.display = '';
       if (elPersonalStats) elPersonalStats.style.display = '';
+      if (elMetaStrip) elMetaStrip.style.display = '';
       if (elBottomActions) elBottomActions.style.display = '';
       if (elReplayBar) elReplayBar.classList.remove('is-active');
       if (elReplayControls) elReplayControls.classList.remove('is-active');
@@ -4045,6 +4468,12 @@
       elSteps.textContent = String(remaining);
       if (elSteps.parentElement) {
         elSteps.parentElement.classList.toggle('is-low', remaining <= 3);
+      }
+      if (elPostRack) {
+        elPostRack.classList.toggle('is-low', remaining <= 3 && remaining > 0);
+      }
+      for (var pipI = 0; pipI < postPipEls.length; pipI++) {
+        postPipEls[pipI].classList.toggle('is-used', pipI >= remaining);
       }
       elUndoBtn.disabled = !state.history.length || state.status !== 'playing';
       elCopyToast.textContent = '';
