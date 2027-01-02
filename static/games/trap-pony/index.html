@@ -38,18 +38,18 @@
       --green-bg: #eaf7ee;
       --green-border: #b6dec3;
       --amber: #b4690e;
-      --hex-fill: #75b36c;
-      --hex-lip: #aac5a5;
-      --hex-stroke: #8fc986;
-      --hex-occ-fill: #5f9b57;
-      --hex-occ-lip: #9db998;
-      --hex-occ-stroke: #78b270;
-      --hex-hover: #8cc983;
-      --hex-dim: #b3cbb0;
-      --hex-dim-lip: #bfd4bc;
-      --hex-dim-stroke: #c5dac2;
-      --hex-trapped: #b5ec9f;
-      --hex-trapped-lip: #7abc7b;
+      --hex-fill: #7cb972;
+      --hex-lip: #4d8546;
+      --hex-stroke: #91cb88;
+      --hex-occ-fill: #64a05b;
+      --hex-occ-lip: #3e6f38;
+      --hex-occ-stroke: #78b36f;
+      --hex-hover: #93cf89;
+      --hex-dim: #b4ccb0;
+      --hex-dim-lip: #8da988;
+      --hex-dim-stroke: #c4d8c0;
+      --hex-trapped: #bceca9;
+      --hex-trapped-lip: #58a25b;
       --hex-trapped-stroke: #ffffff;
       --shadow: rgba(24, 56, 28, 0.12);
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -3357,9 +3357,9 @@
         }
       }
 
-      var tileRad = HEX_R - (isDark ? 1.5 : 1.45);
-      var tileLipOffset = isDark ? 3.2 : 2.6;
-      var emptyDotColor = isDark ? hexStroke : '#629e5a';
+      var tileRad = HEX_R - 1.5;
+      var tileLipOffset = 3.2;
+      var emptyDotColor = isDark ? hexStroke : '#64a05b';
 
       // Pass 0: Subtle 3D diorama bevel/lip beneath each hex tile
       for (var lr = 0; lr < SIZE; lr++) {
