@@ -22,7 +22,7 @@
       --stage-rack-border: rgba(33, 54, 37, 0.14);
       --stage-warn: #c44b25;
       --stage-win: #237841;
-      --meadow-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' shape-rendering='crispEdges'%3E%3Crect x='10' y='16' width='2' height='4' fill='%234d7c49' fill-opacity='.14'/%3E%3Crect x='12' y='14' width='2' height='6' fill='%23ffffff' fill-opacity='.28'/%3E%3Crect x='14' y='17' width='2' height='3' fill='%234d7c49' fill-opacity='.12'/%3E%3Crect x='54' y='28' width='2' height='3' fill='%234d7c49' fill-opacity='.12'/%3E%3Crect x='56' y='26' width='2' height='5' fill='%23ffffff' fill-opacity='.26'/%3E%3Crect x='78' y='10' width='4' height='2' fill='%234d7c49' fill-opacity='.10'/%3E%3Crect x='80' y='8' width='2' height='2' fill='%23ffffff' fill-opacity='.24'/%3E%3Crect x='26' y='58' width='2' height='4' fill='%23ffffff' fill-opacity='.26'/%3E%3Crect x='28' y='56' width='2' height='6' fill='%234d7c49' fill-opacity='.13'/%3E%3Crect x='72' y='66' width='2' height='4' fill='%234d7c49' fill-opacity='.13'/%3E%3Crect x='74' y='64' width='2' height='6' fill='%23ffffff' fill-opacity='.24'/%3E%3C/svg%3E");
+      --meadow-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' shape-rendering='crispEdges'%3E%3Crect x='10' y='16' width='2' height='4' fill='%234d7c49' fill-opacity='.09'/%3E%3Crect x='14' y='17' width='2' height='3' fill='%234d7c49' fill-opacity='.07'/%3E%3Crect x='54' y='28' width='2' height='3' fill='%234d7c49' fill-opacity='.08'/%3E%3Crect x='78' y='10' width='4' height='2' fill='%234d7c49' fill-opacity='.07'/%3E%3Crect x='28' y='56' width='2' height='5' fill='%234d7c49' fill-opacity='.08'/%3E%3Crect x='72' y='66' width='2' height='4' fill='%234d7c49' fill-opacity='.08'/%3E%3C/svg%3E");
 
       --bg: #f2f7f1;
       --bg-soft: #e6f0e5;
@@ -121,10 +121,9 @@
       background-color: var(--stage-bg);
       background-image:
         var(--meadow-tile),
-        radial-gradient(ellipse 76% 56% at 50% 45%, rgba(255, 255, 255, 0.34) 0%, rgba(240, 250, 236, 0.14) 48%, rgba(205, 223, 200, 0) 78%),
-        linear-gradient(180deg, var(--stage-bg-top) 0%, var(--stage-bg-mid) 46%, var(--stage-bg-bot) 100%);
-      background-size: 96px 96px, 100% 100%, 100% 100%;
-      background-repeat: repeat, no-repeat, no-repeat;
+        linear-gradient(180deg, var(--stage-bg-top) 0%, var(--stage-bg-mid) 48%, var(--stage-bg-bot) 100%);
+      background-size: 96px 96px, 100% 100%;
+      background-repeat: repeat, no-repeat;
       color: var(--stage-ink);
       font-family: var(--sans);
       font-size: 13.5px;
@@ -155,8 +154,8 @@
       width: 3px;
       height: 3px;
       border-radius: 1px;
-      background: rgba(255, 255, 255, 0.72);
-      box-shadow: 0 0 4px rgba(130, 189, 118, 0.42);
+      background: rgba(92, 148, 86, 0.28);
+      box-shadow: 0 0 4px rgba(117, 179, 108, 0.24);
       opacity: 0;
       animation: meadowDrift var(--dur, 12s) ease-in-out var(--delay, 0s) infinite;
     }
