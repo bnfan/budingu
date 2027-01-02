@@ -37,14 +37,12 @@
       --green-bg: #eaf7ee;
       --green-border: #b6dec3;
       --amber: #b4690e;
-      --hex-fill: #7ac16b;
-      --hex-fill-alt1: #83c873;
-      --hex-fill-alt2: #71b962;
-      --hex-lip: #2d6636;
-      --hex-stroke: #5ea551;
-      --hex-edge-fill: #93d382;
-      --hex-edge-lip: #3a7743;
-      --hex-edge-stroke: #79bf6a;
+      --hex-fill: #7dc46e;
+      --hex-lip: #2e6937;
+      --hex-stroke: #60a653;
+      --hex-occ-fill: #63a857;
+      --hex-occ-lip: #26592f;
+      --hex-occ-stroke: #4e9044;
       --hex-hover: #a5df92;
       --hex-dim: #4c8c54;
       --hex-dim-lip: #306738;
@@ -89,14 +87,12 @@
       --green-bg: rgba(78, 196, 120, 0.14);
       --green-border: rgba(78, 196, 120, 0.34);
       --amber: #e2a246;
-      --hex-fill: #1e452a;
-      --hex-fill-alt1: #234e30;
-      --hex-fill-alt2: #193c24;
-      --hex-lip: #0c1e12;
-      --hex-stroke: #316640;
-      --hex-edge-fill: #295836;
-      --hex-edge-lip: #122919;
-      --hex-edge-stroke: #3e7c4f;
+      --hex-fill: #1f472c;
+      --hex-lip: #0d1f13;
+      --hex-stroke: #326942;
+      --hex-occ-fill: #15341f;
+      --hex-occ-lip: #09170d;
+      --hex-occ-stroke: #265335;
       --hex-hover: #326c42;
       --hex-dim: #152b1c;
       --hex-dim-lip: #0b180f;
@@ -346,6 +342,8 @@
       width: 20px;
       height: 18px;
       flex: 0 0 auto;
+      border-radius: 5px;
+      border: 0;
       background-image: var(--post-sprite-url);
       background-repeat: no-repeat;
       background-position: center bottom;
@@ -357,14 +355,19 @@
     }
 
     .post-pip.is-used {
-      opacity: 0.28;
-      filter: grayscale(1) brightness(0.75);
-      transform: scale(0.84) translateY(1px);
+      background-image: none;
+      background-color: rgba(235, 252, 232, 0.10);
+      border: 1.5px dashed rgba(235, 252, 232, 0.52);
+      opacity: 1;
+      filter: none;
+      transform: scale(0.76);
     }
 
     html[data-theme="dark"] .post-pip.is-used {
-      opacity: 0.24;
-      filter: grayscale(1) brightness(0.7);
+      background-color: rgba(190, 235, 200, 0.06);
+      border-color: rgba(190, 235, 200, 0.38);
+      opacity: 1;
+      filter: none;
     }
 
     .post-rack.is-low .post-pip:not(.is-used) {
@@ -3286,31 +3289,18 @@
       ctx.restore();
     }
 
-    // Deterministic 3-tone natural meadow grass variation per cell
-    var CELL_GRASS_TONE = (function () {
-      var arr = [];
-      for (var r = 0; r < SIZE; r++) {
-        var row = [];
-        for (var c = 0; c < SIZE; c++) {
-          row.push(hashString('tile-tone-' + r + '-' + c) % 3);
-        }
-        arr.push(row);
-      }
-      return arr;
-    })();
-
     function draw(nowTs) {
       if (!state) return;
       var now = nowTs || performance.now();
       ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
       var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-      var hexFills = [cssVar('--hex-fill'), cssVar('--hex-fill-alt1'), cssVar('--hex-fill-alt2')];
+      var hexFill = cssVar('--hex-fill');
       var hexLip = cssVar('--hex-lip');
-      var hexEdgeFill = cssVar('--hex-edge-fill');
-      var hexEdgeLip = cssVar('--hex-edge-lip');
-      var hexEdgeStroke = cssVar('--hex-edge-stroke');
       var hexStroke = cssVar('--hex-stroke');
+      var hexOccFill = cssVar('--hex-occ-fill');
+      var hexOccLip = cssVar('--hex-occ-lip');
+      var hexOccStroke = cssVar('--hex-occ-stroke');
       var hexHover = cssVar('--hex-hover');
       var hexDim = cssVar('--hex-dim');
       var hexDimLip = cssVar('--hex-dim-lip');
@@ -3360,13 +3350,14 @@
           var lpos = cellCenter(lr, lc);
           var lk = lr + ',' + lc;
           var isTrappedL = Boolean(encSet[lk]);
+          var hasPostL = state.grid[lr][lc] === 1 || state.grid[lr][lc] === 2;
           drawHexPath(lpos.x, lpos.y + 3.2, HEX_R - 1.5);
           if (isTrappedL) {
             ctx.fillStyle = hexTrappedLip;
           } else if (state.status === 'won' && winDimProgress > 0.3) {
             ctx.fillStyle = hexDimLip;
-          } else if (isEdge(lr, lc)) {
-            ctx.fillStyle = hexEdgeLip;
+          } else if (hasPostL) {
+            ctx.fillStyle = hexOccLip;
           } else {
             ctx.fillStyle = hexLip;
           }
@@ -3374,7 +3365,7 @@
         }
       }
 
-      // Pass 1: Draw all 81 hex tiles (living 3-tone grass, open edge, spotlight dim, win bloom)
+      // Pass 1: Draw all 81 hex tiles (uniform grass; slightly deeper turf under stumps/posts)
       for (var r = 0; r < SIZE; r++) {
         for (var c = 0; c < SIZE; c++) {
           var pos = cellCenter(r, c);
@@ -3385,6 +3376,7 @@
           var isHovered = !isEditActive && hoverCell && hoverCell.r === r && hoverCell.c === c && state.status === 'playing' && state.grid[r][c] === 0 && !(r === state.ponyR && c === state.ponyC);
           var isTrappedCell = Boolean(encSet[k]);
           var isDangerExit = Boolean(dangerExitSet[k]);
+          var hasPost = state.grid[r][c] === 1 || state.grid[r][c] === 2;
           var drawY = isHovered ? (pos.y + 1.1) : pos.y;
 
           var bloomProg = isTrappedCell ? 1 : 0;
@@ -3406,10 +3398,10 @@
             ctx.fillStyle = hexHover;
           } else if (state.status === 'won' && !isTrappedCell && winDimProgress > 0.35) {
             ctx.fillStyle = hexDim;
-          } else if (isEdge(r, c)) {
-            ctx.fillStyle = hexEdgeFill;
+          } else if (hasPost) {
+            ctx.fillStyle = hexOccFill;
           } else {
-            ctx.fillStyle = hexFills[CELL_GRASS_TONE[r][c]];
+            ctx.fillStyle = hexFill;
           }
           ctx.fill();
 
@@ -3466,7 +3458,7 @@
                     ? mapleColor
                     : (state.status === 'won' && !isTrappedCell && winDimProgress > 0.35
                         ? hexDimStroke
-                        : (isEdge(r, c) ? hexEdgeStroke : hexStroke))));
+                        : (hasPost ? hexOccStroke : hexStroke))));
           if (isEditSelected) ctx.setLineDash([4, 3]);
           ctx.stroke();
           ctx.restore();
@@ -3483,7 +3475,7 @@
               ctx.fillText(k, pos.x, drawY + 1);
               ctx.restore();
             } else if (!(isTrappedCell && bloomProg > 0.1) && !(state.status === 'won' && winDimProgress > 0.35)) {
-              ctx.fillStyle = isEdge(r, c) ? hexEdgeStroke : hexStroke;
+              ctx.fillStyle = hexStroke;
               ctx.fillRect(Math.round(pos.x - 1), Math.round(drawY + 5), 2, 2);
             }
           }
