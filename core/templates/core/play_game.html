@@ -18,7 +18,7 @@
     <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ game_icon_url }}">
   {% endif %}
   {% if slug == 'trap-pony' %}
-    <meta name="theme-color" id="play-theme-color" content="#32723c">
+    <meta name="theme-color" id="play-theme-color" content="#d7e6d2">
   {% endif %}
 {% endblock %}
 
@@ -235,7 +235,7 @@
   function syncThemeColorMeta() {
     if (!themeColorMeta) return;
     var theme = document.documentElement.dataset.theme || 'light';
-    themeColorMeta.setAttribute('content', theme === 'dark' ? '#0d1d13' : '#32723c');
+    themeColorMeta.setAttribute('content', theme === 'dark' ? '#141d17' : '#d7e6d2');
   }
 
   function syncThemeToGame() {
