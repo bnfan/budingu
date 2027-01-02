@@ -1477,9 +1477,9 @@
       </div>
 
       <div class="meta-strip" id="meta-strip">
-        <span class="meta-strip-item">今日最佳 <span class="meta-strip-val" id="stat-best">--</span></span>
+        <span class="meta-strip-item">今日最佳 <span class="meta-strip-val" id="stat-best">--</span><span id="stat-best-unit" style="display:none;">格</span></span>
         <span class="meta-strip-dot">·</span>
-        <span class="meta-strip-item">连胜 <span class="meta-strip-val" id="stat-streak">0 天</span></span>
+        <span class="meta-strip-item">连胜 <span class="meta-strip-val" id="stat-streak">0</span><span>天</span></span>
         <span class="meta-strip-dot">·</span>
         <span class="meta-strip-item" title="点击小野马可预览它当前的逃跑方向">点小马看路线</span>
       </div>
@@ -3754,6 +3754,7 @@
     var elRestartBtn = document.getElementById('btn-restart');
     var elSteps = document.getElementById('stat-steps');
     var elBest = document.getElementById('stat-best');
+    var elBestUnit = document.getElementById('stat-best-unit');
     var elStreak = document.getElementById('stat-streak');
     var elStatus = document.getElementById('status-text');
     var elOverlay = document.getElementById('result-overlay');
@@ -4626,14 +4627,16 @@
 
       var dailyBest = progress.daily[state.dailyKey];
       if (dailyBest && dailyBest.steps <= MAX_POSTS) {
-        elBest.textContent = dailyBest.enclosure + ' 格';
+        elBest.textContent = String(dailyBest.enclosure);
         elBest.classList.add('is-accent');
+        if (elBestUnit) elBestUnit.style.display = '';
       } else {
         elBest.textContent = '--';
         elBest.classList.remove('is-accent');
+        if (elBestUnit) elBestUnit.style.display = 'none';
       }
 
-      elStreak.textContent = String(progress.streak || 0) + ' 天';
+      elStreak.textContent = String(progress.streak || 0);
       elStreak.classList.toggle('is-accent', (progress.streak || 0) > 0);
 
       if (elPreviewToolsBar) {
