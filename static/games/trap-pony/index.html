@@ -1331,21 +1331,19 @@
     @media (max-width: 520px) {
       body { padding: calc(8px + var(--fs-top-inset, 0px)) 6px calc(10px + var(--fs-bottom-inset, 0px)); }
       .hud-top {
-        gap: 6px;
+        gap: 5px 6px;
+        flex-wrap: wrap;
         margin-bottom: 5px;
       }
       .daily-badge {
-        padding: 5px 8px;
-        font-size: 11.5px;
-      }
-      .daily-year {
-        display: none;
+        padding: 4px 7px;
+        font-size: 11px;
       }
       .hud-rank-actions {
         gap: 4px;
       }
       .rank-trigger-btn {
-        padding: 4px 7px;
+        padding: 3px 7px;
         font-size: 11px;
       }
       .sub-status-bar {
@@ -1408,7 +1406,7 @@
   <div class="app" id="app">
     <div class="stage-top">
       <div class="hud-top" id="hud-top">
-        <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-26</span></div>
+        <div class="daily-badge" id="daily-badge" aria-label="全网同局挑战期数">全网同局挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-26</span></div>
         <div class="hud-rank-actions">
           <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日牧场榜">
             <svg class="px-trophy-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
@@ -4232,8 +4230,8 @@
       }
       if (elBoardSub && state && !replay.active) {
         elBoardSub.textContent = unlocked
-          ? '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey
-          : '全网挑战' + state.dailyIssue + ' · ' + state.dailyKey + '（首通解锁防剧透）';
+          ? '全网同局挑战' + state.dailyIssue + ' · ' + state.dailyKey
+          : '全网同局挑战' + state.dailyIssue + ' · ' + state.dailyKey + '（首通解锁防剧透）';
       }
       if (elBoardRankBox) {
         elBoardRankBox.innerHTML = buildRankBoxHtml(liveStats, false);
@@ -4598,7 +4596,7 @@
     function updateUI() {
       if (elDailyBadge) {
         elDailyBadge.classList.toggle('is-preview', Boolean(previewDayKey));
-        var prefix = previewDayKey ? '明日预览' : '全网挑战';
+        var prefix = previewDayKey ? '明日预览' : '全网同局挑战';
         var yearPart = dailyInfo.key.slice(0, 5);
         var mdPart = dailyInfo.key.slice(5);
         elDailyBadge.innerHTML =
