@@ -3161,6 +3161,24 @@
       return { x: x, y: y };
     }
 
+    var INTERNAL_HEX_TRIS = (function () {
+      var tris = [];
+      for (var r = 0; r < SIZE - 1; r++) {
+        var isEven = (r % 2 === 0);
+        for (var c = 0; c < SIZE; c++) {
+          var bl = isEven ? [r + 1, c - 1] : [r + 1, c];
+          var br = isEven ? [r + 1, c] : [r + 1, c + 1];
+          if (bl[1] >= 0 && bl[1] < SIZE && br[1] >= 0 && br[1] < SIZE) {
+            tris.push([[r, c], bl, br]);
+          }
+          if (c + 1 < SIZE && br[1] >= 0 && br[1] < SIZE) {
+            tris.push([[r, c], [r, c + 1], br]);
+          }
+        }
+      }
+      return tris;
+    })();
+
     function drawHexPath(cx, cy, radius) {
       ctx.beginPath();
       for (var i = 0; i < 6; i++) {
@@ -3355,6 +3373,32 @@
           if (isEdge(dr, dc) && state.grid[dr][dc] === 0) {
             dangerExitSet[dr + ',' + dc] = true;
           }
+        }
+      }
+
+      // Pass -1 (Light theme): Harmonious soft-green internal seam fill (#9ec995; zero outer bleed)
+      if (!isDark) {
+        for (var ti = 0; ti < INTERNAL_HEX_TRIS.length; ti++) {
+          var tri = INTERNAL_HEX_TRIS[ti];
+          var tp0 = cellCenter(tri[0][0], tri[0][1]);
+          var tp1 = cellCenter(tri[1][0], tri[1][1]);
+          var tp2 = cellCenter(tri[2][0], tri[2][1]);
+          if (state.status === 'won' && winDimProgress > 0.3) {
+            var allEncTri = Boolean(
+              encSet[tri[0][0] + ',' + tri[0][1]] &&
+              encSet[tri[1][0] + ',' + tri[1][1]] &&
+              encSet[tri[2][0] + ',' + tri[2][1]]
+            );
+            ctx.fillStyle = allEncTri ? '#73bc74' : '#bfd4bc';
+          } else {
+            ctx.fillStyle = '#9ec995';
+          }
+          ctx.beginPath();
+          ctx.moveTo(tp0.x, tp0.y + 1.0);
+          ctx.lineTo(tp1.x, tp1.y + 1.0);
+          ctx.lineTo(tp2.x, tp2.y + 1.0);
+          ctx.closePath();
+          ctx.fill();
         }
       }
 
