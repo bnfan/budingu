@@ -820,7 +820,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
       border: 1px solid var(--stage-glass-border);
       background: var(--stage-glass);
@@ -829,7 +829,15 @@
       font-weight: 600;
       cursor: pointer;
       font-family: inherit;
+      white-space: nowrap;
       transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+
+    .rank-trigger-btn .px-trophy-icon {
+      width: 14px;
+      height: 14px;
+      display: block;
+      flex-shrink: 0;
     }
 
     .rank-trigger-btn:hover {
@@ -1402,7 +1410,22 @@
       <div class="hud-top" id="hud-top">
         <div class="daily-badge" id="daily-badge" aria-label="全网挑战期数">全网挑战<span id="daily-issue">#001</span>&nbsp;·&nbsp;<span id="daily-date">2026-12-26</span></div>
         <div class="hud-rank-actions">
-          <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日全网牧场榜">🏆 今日榜</button>
+          <button type="button" class="rank-trigger-btn" id="btn-open-board" title="查看今日牧场榜">
+            <svg class="px-trophy-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="4" y="2" width="8" height="2" fill="#fbbf24"/>
+              <rect x="2" y="3" width="2" height="3" fill="#f59e0b"/>
+              <rect x="12" y="3" width="2" height="3" fill="#f59e0b"/>
+              <rect x="3" y="6" width="2" height="1" fill="#f59e0b"/>
+              <rect x="11" y="6" width="2" height="1" fill="#f59e0b"/>
+              <rect x="4" y="4" width="8" height="4" fill="#fbbf24"/>
+              <rect x="5" y="4" width="2" height="3" fill="#fef08a"/>
+              <rect x="5" y="8" width="6" height="2" fill="#f59e0b"/>
+              <rect x="7" y="10" width="2" height="2" fill="#d97706"/>
+              <rect x="5" y="12" width="6" height="1" fill="#f59e0b"/>
+              <rect x="4" y="13" width="8" height="2" fill="#d97706"/>
+            </svg>
+            <span id="board-btn-label">今日牧场榜</span>
+          </button>
           <button type="button" class="rank-trigger-btn" id="btn-replay-bar" style="display:none;" title="观看昨日冠军通关回放">🎬 昨日冠军</button>
         </div>
       </div>
@@ -1503,8 +1526,8 @@
   <!-- Live Daily Leaderboard Modal -->
   <div class="result-overlay" id="board-overlay" role="dialog" aria-modal="true" aria-labelledby="board-modal-title">
     <div class="result-modal" id="board-modal-card">
-      <button type="button" class="result-close" id="btn-close-board" aria-label="关闭今日榜">&times;</button>
-      <div class="result-title" id="board-modal-title" style="margin-bottom:4px;">🏆 今日全网牧场榜</div>
+      <button type="button" class="result-close" id="btn-close-board" aria-label="关闭今日牧场榜">&times;</button>
+      <div class="result-title" id="board-modal-title" style="margin-bottom:4px;">🏆 今日牧场榜</div>
       <p class="result-desc" id="board-modal-sub" style="margin-bottom:10px;">每日全网同题，围住草地越大排名越高</p>
       <div class="daily-rank-box" id="board-rank-box" style="margin-bottom:10px;"></div>
       <div class="board-notice" id="board-replay-notice"></div>
@@ -3787,6 +3810,7 @@
     var elCopyToast = document.getElementById('copy-toast');
     var elResultRankBox = document.getElementById('result-rank-box');
     var elBtnOpenBoard = document.getElementById('btn-open-board');
+    var elBoardBtnLabel = document.getElementById('board-btn-label');
     var elBoardOverlay = document.getElementById('board-overlay');
     var elBtnCloseBoard = document.getElementById('btn-close-board');
     var elBtnBoardOk = document.getElementById('btn-board-ok');
@@ -4196,11 +4220,11 @@
 
     function renderLiveStatsUI() {
       var unlocked = hasClearedToday();
-      if (elBtnOpenBoard) {
-        if (liveStats && liveStats.total_players > 0) {
-          elBtnOpenBoard.textContent = '🏆 今日榜(' + liveStats.total_players + '人)';
+      if (elBoardBtnLabel) {
+        if (liveStats && typeof liveStats.total_players === 'number') {
+          elBoardBtnLabel.textContent = '今日牧场榜(' + liveStats.total_players + '人)';
         } else {
-          elBtnOpenBoard.textContent = '🏆 今日榜';
+          elBoardBtnLabel.textContent = '今日牧场榜';
         }
       }
       if (elBtnReplayBar) {
